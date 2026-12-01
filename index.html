@@ -3,399 +3,229 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0b1a12">
-<meta name="description" content="The Verdant Knight: an offline-first naturalist RPG. Touch grass, level up.">
+<meta name="theme-color" content="#0a140f">
+<meta name="description" content="The Verdant Knight: an offline-first naturalist RPG. Touch grass, classify flora on-device, and grow strong.">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 26'%3E%3Crect width='24' height='26' rx='4' fill='%230b1a12'/%3E%3Cpath d='M8 4h8v4h1v8h-3v5h-4v-5H7V8h1V4z' fill='%233f7a4c'/%3E%3Cpath d='M11 4h2v10h4v2H7v-2h4V4z' fill='%23c9a227'/%3E%3C/svg%3E">
-<title>THE VERDANT KNIGHT: CHRONICLES OF THE REALM</title>
-<style>
-:root{
-  --bg:#0b1a12; --bg2:#10241a; --bg3:#16301f;
-  --gold:#cfa72e; --gold-hi:#f5d873; --gold-dk:#7a6114;
-  --green:#4caf50; --green-hi:#7de081; --green-dk:#1f4d2a;
-  --ink:#ebe6d8; --ink-dim:#b4beae;
-  --panel:#0f2016; --panel2:#132a1c;
-  --font-head: Georgia,'Times New Roman',serif;
-  --font-body: 'Courier New',Courier,monospace;
-  --sat: env(safe-area-inset-top,0px);
-  --sab: env(safe-area-inset-bottom,0px);
-}
-*{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
-html,body{height:100%;}
-body{
-  background: linear-gradient(180deg, var(--bg2) 0%, var(--bg) 60%, #08120c 100%);
-  color:var(--ink); font-family:var(--font-body); font-size:14px; overflow-x:hidden;
-  min-height:100dvh;
-}
-:focus-visible{outline:2px solid var(--gold-hi); outline-offset:2px;}
-::selection{background:var(--gold); color:#08120c;}
-canvas.pix{image-rendering:pixelated; image-rendering:crisp-edges;}
-.hidden{display:none !important;}
-svg.ico{display:inline-block; vertical-align:middle; flex-shrink:0;}
-
-/* ---------- screens ---------- */
-.screen{min-height:100dvh; display:flex; flex-direction:column; align-items:center; padding:calc(16px + var(--sat)) 16px calc(96px + var(--sab)); position:relative; z-index:1;}
-#scr-title{justify-content:center; text-align:center;}
-#scr-game{padding-bottom:calc(88px + var(--sab));}
-
-/* ---------- panels ---------- */
-.panel{
-  background:linear-gradient(180deg,var(--panel2),var(--panel));
-  border:3px solid var(--gold); border-radius:8px;
-  box-shadow:0 3px 0 #07100b, 0 10px 24px rgba(0,0,0,.45);
-  padding:16px; width:100%; max-width:960px;
-}
-.panel h2, .panel h3{font-family:var(--font-head); color:var(--gold-hi); letter-spacing:1px;}
-.rune-title{
-  font-family:var(--font-head); font-weight:bold; color:var(--gold-hi);
-  text-shadow:0 2px 0 #000;
-  letter-spacing:2px;
-}
-
-/* ---------- title screen ---------- */
-.game-title{font-size:clamp(1.7rem,6.4vw,3.6rem); line-height:1.12; margin:14px 0 6px;}
-.game-sub{color:var(--green-hi); font-size:clamp(.85rem,2.6vw,1.05rem); letter-spacing:2px; margin-bottom:6px; font-weight:bold;}
-.game-tag{color:var(--ink-dim); font-size:14px; line-height:1.55; margin:10px 0 26px; max-width:520px;}
-.title-emblem{width:120px;height:128px; margin-bottom:8px;}
-
-/* ---------- buttons ---------- */
-.btn{
-  display:inline-flex; align-items:center; justify-content:center; gap:8px;
-  min-height:48px; padding:12px 22px; font-family:var(--font-body); font-weight:bold;
-  font-size:1rem; letter-spacing:1px; color:var(--gold-hi); cursor:pointer;
-  background:linear-gradient(180deg,#2a1f08,#171204);
-  border:3px solid var(--gold); border-radius:6px;
-  box-shadow:0 3px 0 var(--gold-dk);
-  text-transform:uppercase; transition:transform .08s ease-out, background-color .15s ease-out, border-color .15s ease-out;
-  touch-action:manipulation; user-select:none;
-}
-.btn:active:not(:disabled){transform:translateY(2px);}
-.btn:disabled{opacity:.55; cursor:not-allowed;}
-.btn.green{color:#dfffe2; background:linear-gradient(180deg,#1d4d28,#0e2a15); border-color:var(--green); box-shadow:0 3px 0 #12381d;}
-.btn.ghost{background:#0b1810; box-shadow:none; border-color:#4b7157; color:var(--ink);}
-.btn.small{min-height:44px; padding:8px 14px; font-size:.875rem;}
-.btn.block{width:100%;}
-
-/* ---------- forms ---------- */
-label.lbl{display:block; color:var(--green-hi); font-size:.85rem; letter-spacing:2px; text-transform:uppercase; margin:16px 0 8px; font-weight:bold;}
-input[type=text]{
-  width:100%; min-height:48px; padding:10px 14px; font-family:var(--font-body); font-size:1.05rem;
-  background:#08130c; color:var(--ink); border:2px solid var(--green-dk); border-radius:6px; outline:none;
-}
-input[type=text]:focus{border-color:var(--gold);}
-.pill-row{display:flex; flex-wrap:wrap; gap:8px;}
-.pill{
-  min-height:44px; padding:10px 16px; border:2px solid #456850; border-radius:24px; background:#0d1f13;
-  color:var(--ink-dim); font-family:var(--font-body); font-weight:bold; cursor:pointer; font-size:.9rem;
-  transition:border-color .15s ease-out, background-color .15s ease-out, color .15s ease-out;
-}
-.pill.sel{border-color:var(--gold); color:var(--gold-hi); background:#221a06;}
-
-/* class cards */
-.class-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px;}
-.class-card{
-  border:2px solid #456850; border-radius:8px; padding:12px; background:#0d1f13; cursor:pointer;
-  transition:border-color .15s ease-out, background-color .15s ease-out; text-align:left; color:var(--ink); font-family:var(--font-body);
-  min-height:120px;
-}
-.class-card.sel{border-color:var(--gold); background:#1d1606;}
-.class-card .cname{font-family:var(--font-head); font-weight:bold; font-size:1rem; margin-bottom:4px;}
-.class-card .cbonus{color:var(--gold-hi); font-size:.82rem; font-weight:bold;}
-.class-card .cdesc{color:var(--ink-dim); font-size:12px; margin-top:6px; line-height:1.45;}
-
-/* avatar customizer */
-.avatar-wrap{display:flex; gap:16px; align-items:flex-start; flex-wrap:wrap;}
-.avatar-frame{
-  border:3px solid var(--gold); border-radius:8px; background:#0c1c12;
-  padding:10px;
-}
-.avatar-frame canvas{display:block; width:144px; height:192px;}
-.sw-row{display:flex; flex-wrap:wrap; gap:8px;}
-.sw{width:44px; height:44px; border-radius:8px; border:3px solid #456850; cursor:pointer; padding:0;}
-.sw.sel{border-color:var(--gold-hi);}
-.sw.txt{width:auto; min-width:44px; padding:0 12px; color:var(--ink); background:#0d1f13; font-family:var(--font-body); font-weight:bold; font-size:12px; display:inline-flex; align-items:center; justify-content:center;}
-.sw.txt.sel{color:var(--gold-hi); background:#221a06; border-color:var(--gold-hi);}
-
-/* ---------- game header ---------- */
-#game-head{width:100%; max-width:960px; display:flex; align-items:center; gap:12px; padding:12px; margin-bottom:12px;}
-#game-head .mini{width:52px; height:66px; border:2px solid var(--gold); border-radius:6px; background:#0a140d; flex:none;}
-#game-head .mini canvas{width:100%; height:100%;}
-#game-head .who{flex:1; min-width:0;}
-#game-head .who .nm{font-family:var(--font-head); color:var(--gold-hi); font-weight:bold; font-size:1.05rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-#game-head .who .cl{color:var(--green-hi); font-size:12px; margin-top:2px;}
-#game-head .who .lvl{color:var(--ink-dim); font-size:12px; margin-top:2px;}
-.icon-btn{width:48px; height:48px; border:2px solid var(--gold); border-radius:8px; background:#171204; color:var(--gold-hi); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex:none;}
-
-/* ---------- tab nav ---------- */
-#tabnav{
-  position:fixed; left:0; right:0; bottom:0; z-index:50;
-  display:flex; background:linear-gradient(180deg,#10241a,#08120c);
-  border-top:3px solid var(--gold); padding:6px 6px calc(6px + var(--sab));
-}
-#tabnav button{
-  flex:1; min-height:56px; background:none; border:none; color:var(--ink-dim);
-  font-family:var(--font-body); font-size:11px; font-weight:bold; letter-spacing:.4px; cursor:pointer;
-  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border-radius:8px;
-}
-#tabnav button .ic{display:inline-flex; opacity:.75; transition:transform .15s ease-out, opacity .15s ease-out;}
-#tabnav button.sel{color:var(--gold-hi); background:rgba(207,167,46,.14);}
-#tabnav button.sel .ic{opacity:1; transform:scale(1.08);}
-.tab-page{width:100%; max-width:960px;}
-
-/* ---------- trail mode ---------- */
-.trail-hero{display:flex; flex-direction:column; align-items:center; gap:14px; padding:18px 12px;}
-#harvestBtn{
-  width:min(72vw,280px); aspect-ratio:1; border-radius:50%; cursor:pointer;
-  font-family:var(--font-head); font-size:clamp(1.1rem,4.5vw,1.45rem); font-weight:bold; color:#08120c;
-  background:linear-gradient(160deg, var(--gold-hi) 0%, var(--gold) 65%, #c59b25 100%);
-  border:6px solid #f7e6a8; box-shadow:0 3px 0 var(--gold-dk), 0 12px 24px rgba(0,0,0,.55);
-  text-transform:uppercase; letter-spacing:1px; line-height:1.25;
-  touch-action:manipulation; transition:transform .1s ease-out;
-}
-#harvestBtn:active:not(:disabled){transform:translateY(3px);}
-.scan-box{border:2px solid var(--green); border-radius:8px; background:#09170f; padding:20px; text-align:center; color:var(--green-hi); font-size:12px; font-weight:bold; letter-spacing:.5px;}
-.trail-hint{color:var(--ink-dim); font-size:13px; text-align:center; max-width:440px; line-height:1.55;}
-.el-bars{display:grid; gap:10px; margin-top:8px;}
-.el-bar{display:grid; grid-template-columns:34px 1fr 72px; align-items:center; gap:10px; font-size:12px;}
-.el-bar .ic{width:32px; height:32px; border-radius:6px; display:flex; align-items:center; justify-content:center; border:2px solid rgba(255,255,255,.2);}
-.bar{height:14px; background:#08130c; border:2px solid #2c4636; border-radius:7px; overflow:hidden; position:relative;}
-.bar > i{display:block; height:100%; width:0%; background:var(--c,#4caf50);}
-.bar.big{height:20px; border-radius:10px;}
-.bar .txt{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:11px; font-weight:bold; color:#fff;}
-
-/* ---------- stat table / gear / codex / quests ---------- */
-.stat-grid{display:grid; gap:8px;}
-.stat-row{display:grid; grid-template-columns:34px 1fr auto; gap:10px; align-items:center; background:#0d1f13; border:2px solid #2b4e39; border-radius:8px; padding:10px 12px;}
-.stat-row .v{font-family:var(--font-head); font-weight:bold; color:var(--gold-hi); font-size:1.15rem; min-width:44px; text-align:right;}
-.stat-row .sub{color:var(--ink-dim); font-size:12px;}
-.alloc-btns{display:flex; gap:6px;}
-.alloc-btns button{width:44px; height:44px; font-size:1.2rem; font-weight:bold; border-radius:8px; border:2px solid var(--gold); background:#171204; color:var(--gold-hi); cursor:pointer;}
-.gear-row{background:#0d1f13; border:2px solid #2b4e39; border-radius:8px; padding:12px; margin-bottom:10px;}
-.gear-row h4{font-family:var(--font-head); font-size:.95rem; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; gap:8px;}
-.tier-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px;}
-.tier{
-  border:2px solid #335540; border-radius:8px; padding:10px 8px; text-align:center; font-size:12px; color:var(--ink-dim);
-  background:#08130c; min-height:92px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; cursor:pointer;
-}
-.tier .gi{opacity:.65; display:inline-flex;}
-.tier.unlocked{color:var(--ink); border-color:var(--green);}
-.tier.unlocked .gi{opacity:1;}
-.tier.equipped{border-color:var(--gold-hi); background:#1d1606; color:var(--gold-hi);}
-.tier .lock{font-size:11px; color:var(--ink-dim); display:inline-flex; align-items:center; gap:4px;}
-.codex-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:10px;}
-.codex-card{border:2px solid #335540; border-radius:8px; background:#0d1f13; overflow:hidden; font-size:12px;}
-.codex-card img{width:100%; aspect-ratio:1; object-fit:cover; display:block; background:#08130c;}
-.codex-card .cc-body{padding:8px;}
-.codex-card .cc-name{font-weight:bold; color:var(--ink); font-size:12px; line-height:1.25; min-height:2.4em;}
-.codex-card.rar-uncommon{border-color:var(--green);}
-.codex-card.rar-rare{border-color:#6db3e8;}
-.codex-card.rar-legendary{border-color:var(--gold-hi);}
-.quest{background:#0d1f13; border:2px solid #2b4e39; border-radius:8px; padding:12px; margin-bottom:8px; display:flex; gap:10px; align-items:center;}
-.quest.done{border-color:var(--green);}
-.quest.claimed{opacity:.65;}
-.quest .q-body{flex:1;}
-.quest .q-name{font-weight:bold; font-size:13px; color:var(--gold-hi);}
-.quest .q-desc{font-size:12px; color:var(--ink-dim); margin:3px 0 8px;}
-.empty-note{color:var(--ink-dim); font-size:13px; text-align:center; padding:24px 12px; line-height:1.6;}
-
-/* ---------- modal / toast ---------- */
-#modalWrap{position:fixed; inset:0; z-index:200; background:rgba(4,10,6,.84); display:flex; align-items:center; justify-content:center; padding:16px; backdrop-filter:blur(2px);}
-.modal{width:100%; max-width:460px; max-height:88dvh; overflow-y:auto;}
-.find-card{text-align:center;}
-.find-thumb{width:128px; height:128px; object-fit:cover; border:3px solid var(--gold); border-radius:10px; margin:8px auto; display:block; background:#08130c;}
-.rarity{font-size:12px; letter-spacing:2px; text-transform:uppercase; font-weight:bold;}
-.rar-common{color:#c9d1c9;} .rar-uncommon{color:var(--green-hi);} .rar-rare{color:#7cc1f2;} .rar-legendary{color:var(--gold-hi);}
-#toastWrap{position:fixed; top:calc(10px + var(--sat)); left:50%; transform:translateX(-50%); z-index:300; display:flex; flex-direction:column; gap:8px; width:min(92vw,420px); pointer-events:none;}
-.toast{
-  background:linear-gradient(180deg,#1a1405,#0d0902); border:2px solid var(--gold); border-radius:8px; padding:10px 14px;
-  color:var(--gold-hi); font-size:13px; font-weight:bold; text-align:center; box-shadow:0 6px 18px rgba(0,0,0,.6);
-  animation:toastIn .25s ease-out, toastOut .28s ease-out 3.4s forwards;
-}
-@keyframes toastIn{from{opacity:0; transform:translateY(-14px);}to{opacity:1; transform:none;}}
-@keyframes toastOut{to{opacity:0; transform:translateY(-14px);}}
-
-#fx{position:fixed; inset:0; z-index:400; pointer-events:none;}
-.footer-note{color:var(--ink-dim); font-size:12px; text-align:center; margin-top:18px; line-height:1.6;}
-
-@media (hover: hover) and (pointer: fine) {
-  .btn:hover:not(:disabled){border-color:var(--gold-hi);}
-  .btn.green:hover:not(:disabled){border-color:var(--green-hi);}
-  .btn.ghost:hover:not(:disabled){background:#132a1c; border-color:var(--gold);}
-  .pill:hover{border-color:var(--gold);}
-  .class-card:hover{border-color:var(--gold);}
-  #harvestBtn:hover:not(:disabled){transform:translateY(-2px);}
-  .tier.unlocked:hover{border-color:var(--gold-hi);}
-}
-
-@media (min-width:1024px){
-  .avatar-frame canvas{width:192px; height:256px;}
-  #tabnav{max-width:960px; left:50%; transform:translateX(-50%); border:3px solid var(--gold); border-bottom:none; border-radius:12px 12px 0 0;}
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration:.01ms !important;
-    animation-iteration-count:1 !important;
-    transition-duration:.01ms !important;
-  }
-}
-</style>
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="styles.css">
+<title>The Verdant Knight: Chronicles of the Realm</title>
 </head>
 <body>
-<canvas id="fx"></canvas>
-<div id="toastWrap" aria-live="polite"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="toastWrap" aria-live="polite" aria-atomic="true"></div>
 
 <!-- ===================== TITLE ===================== -->
+<main>
 <section id="scr-title" class="screen">
-  <canvas id="titleEmblem" class="title-emblem pix" width="24" height="26"></canvas>
-  <h1 class="game-title rune-title">THE VERDANT KNIGHT</h1>
-  <div class="rune-title" style="font-size:clamp(.95rem,3vw,1.35rem);">CHRONICLES OF THE REALM</div>
-  <p class="game-tag">An offline-first naturalist RPG. Step outside. Photograph the wild. Grow strong on bark, leaf, stone, bloom and spore. No servers. No accounts. Only grass.</p>
-  <div style="display:flex; flex-direction:column; gap:12px; width:min(84vw,320px);">
-    <button class="btn green block" id="btnContinue">Continue Chronicle</button>
-    <button class="btn block" id="btnNew">New Chronicle</button>
+  <div class="title-shell">
+    <div class="crest-medallion">
+      <canvas id="titleEmblem" class="title-emblem pix" width="24" height="26" aria-hidden="true"></canvas>
+    </div>
+    <h1 class="game-title">The Verdant Knight</h1>
+    <div class="title-subtitle">Chronicles of the Realm</div>
+    <p class="game-tag">An offline-first naturalist RPG. Step outside, photograph bark, leaves, stones, flowers, and fungi on-device, and forge your knight through the wild.</p>
+    <div class="title-elements" id="titleElements" aria-label="Five natural elements"></div>
+    <div class="title-actions">
+      <button class="btn green block" id="btnContinue">Continue Chronicle</button>
+      <button class="btn block" id="btnNew">Begin New Chronicle</button>
+    </div>
+    <p class="footer-note">100% offline-capable · On-device WebGPU Vision AI · Zero telemetry</p>
   </div>
-  <p class="footer-note">100% offline · On-device WebGPU Vision AI · Touch Grass Edition</p>
 </section>
 
 <!-- ===================== CHARACTER CREATION ===================== -->
 <section id="scr-create" class="screen hidden">
-  <div class="panel">
-    <h2 class="rune-title" style="font-size:1.3rem;">FORGE YOUR KNIGHT</h2>
-    <p style="color:var(--ink-dim); font-size:13px; margin-top:6px;">Every legend begins with a name spoken to the trees.</p>
-
-    <label class="lbl" for="inpName">Character Name</label>
-    <input type="text" id="inpName" maxlength="18" placeholder="e.g. Rowan Thorncroft" autocomplete="off">
-
-    <label class="lbl">Pronouns / Identity</label>
-    <div class="pill-row" id="pronounRow">
-      <button class="pill" data-p="He/Him">He / Him</button>
-      <button class="pill" data-p="She/Her">She / Her</button>
-      <button class="pill" data-p="They/Them">They / Them</button>
-      <button class="pill" data-p="Wayfarer">Wayfarer</button>
+  <div class="panel brass create-panel">
+    <div class="create-header">
+      <h2>Forge Your Knight</h2>
+      <p class="muted-note">Every legend begins with a name spoken to the trees.</p>
     </div>
 
-    <label class="lbl">Starting Class Archetype</label>
-    <div class="class-grid" id="classGrid"></div>
+    <div class="create-grid">
+      <div>
+        <label class="lbl first" for="inpName">Character Name</label>
+        <input type="text" id="inpName" maxlength="18" placeholder="e.g. Rowan Thorncroft" autocomplete="off">
 
-    <label class="lbl">Visage of the Wild (Avatar)</label>
-    <div class="avatar-wrap">
-      <div class="avatar-frame"><canvas id="createAvatar" class="pix" width="24" height="32"></canvas></div>
-      <div style="flex:1; min-width:240px;">
-        <label class="lbl" style="margin-top:0;">Skin Tone</label>
-        <div class="sw-row" id="skinRow"></div>
-        <label class="lbl">Hairstyle</label>
-        <div class="sw-row" id="hairRow"></div>
-        <label class="lbl">Hair Color</label>
-        <div class="sw-row" id="hairColorRow"></div>
-        <label class="lbl">War Paint / Trail Markings</label>
-        <div class="sw-row" id="paintRow"></div>
+        <label class="lbl">Pronouns / Identity</label>
+        <div class="pill-row" id="pronounRow">
+          <button type="button" class="pill" data-p="He/Him" aria-pressed="false">He / Him</button>
+          <button type="button" class="pill" data-p="She/Her" aria-pressed="false">She / Her</button>
+          <button type="button" class="pill" data-p="They/Them" aria-pressed="false">They / Them</button>
+          <button type="button" class="pill" data-p="Wayfarer" aria-pressed="false">Wayfarer</button>
+        </div>
+
+        <label class="lbl">Starting Class Archetype</label>
+        <div class="class-grid" id="classGrid"></div>
+      </div>
+
+      <div>
+        <label class="lbl first">Visage of the Wild</label>
+        <div class="avatar-wrap">
+          <div class="avatar-frame"><canvas id="createAvatar" class="pix" width="24" height="32" aria-label="Character preview"></canvas></div>
+          <div style="flex:1; min-width:210px;">
+            <label class="lbl first">Skin Tone</label>
+            <div class="sw-row" id="skinRow"></div>
+            <label class="lbl">Hairstyle</label>
+            <div class="sw-row" id="hairRow"></div>
+            <label class="lbl">Hair Color</label>
+            <div class="sw-row" id="hairColorRow"></div>
+            <label class="lbl">War Paint / Trail Markings</label>
+            <div class="sw-row" id="paintRow"></div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <div style="margin-top:22px; display:flex; gap:10px; flex-wrap:wrap;">
-      <button class="btn green" id="btnBegin" style="flex:1; min-width:200px;">Begin the Chronicle</button>
-      <button class="btn ghost" id="btnBackTitle">Back</button>
+    <div class="create-footer">
+      <button type="button" class="btn green" id="btnBegin" style="flex:1; min-width:200px;">Begin the Chronicle</button>
+      <button type="button" class="btn ghost" id="btnBackTitle">Back</button>
     </div>
   </div>
 </section>
 
 <!-- ===================== MAIN GAME ===================== -->
 <section id="scr-game" class="screen hidden">
-  <div id="game-head" class="panel">
-    <div class="mini"><canvas id="headAvatar" class="pix" width="24" height="32"></canvas></div>
+  <header id="game-head" class="panel brass">
+    <div class="mini"><canvas id="headAvatar" class="pix" width="24" height="32" aria-hidden="true"></canvas></div>
     <div class="who">
-      <div class="nm" id="headName">--</div>
+      <div class="who-top">
+        <div class="nm" id="headName">--</div>
+        <span class="lvl-pill" id="headLevel">Lv 5</span>
+      </div>
       <div class="cl" id="headClass">--</div>
-      <div class="lvl" id="headLevel">--</div>
     </div>
-    <button class="icon-btn" id="btnMute" title="Toggle sound" aria-label="Toggle sound"></button>
-    <button class="icon-btn" id="btnReset" title="Reset save" aria-label="Reset save">
-      <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-    </button>
-  </div>
+    <div class="head-actions">
+      <button type="button" class="icon-btn" id="btnMute" title="Toggle sound" aria-label="Toggle sound" aria-pressed="false"></button>
+      <button type="button" class="icon-btn" id="btnReset" title="Reset chronicle" aria-label="Reset chronicle">
+        <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+  </header>
 
   <!-- TRAIL -->
-  <div class="tab-page" id="tab-trail">
-    <div class="panel trail-hero">
-      <h2 class="rune-title" style="font-size:1.15rem;">TRAIL MODE</h2>
-      <button id="harvestBtn" aria-label="Harvest specimen with camera">HARVEST<br>SPECIMEN</button>
-      <input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden">
-      <div id="scanZone" class="hidden" style="width:min(72vw,300px);">
-        <div class="scan-box">
-          ANALYZING SPECIMEN VIA LOCAL AI<span id="scanDots">...</span>
+  <div class="tab-page" id="tab-trail" role="tabpanel" aria-labelledby="tabBtn-trail">
+    <div class="trail-grid">
+      <div class="panel brass trail-hero">
+        <div class="trail-status-row">
+          <div class="status-chip" id="aiStatusChip">Checking Vision AI</div>
+          <div class="status-chip streak mono" id="streakChip">Streak 0x</div>
         </div>
+        <h2 class="rune-title" style="font-size:1.3rem;">Trail Mode</h2>
+        <div class="lens-stage">
+          <button type="button" id="harvestBtn" aria-label="Harvest specimen with camera">
+            <svg class="ico" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            <span class="lens-label">Harvest Specimen</span>
+            <span class="lens-sub">FIELD LENS +25% XP</span>
+          </button>
+        </div>
+        <input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden">
+        <div id="scanZone" class="scan-box hidden" aria-live="polite">
+          <span id="scanText">Analyzing specimen via on-device AI</span><span id="scanDots">...</span>
+        </div>
+        <button type="button" class="btn ghost small" id="btnForage">Forage Nearby (Offline · 60% XP)</button>
+        <p class="trail-hint">Photograph bark, foliage, stones, flowers, or fungi. Switch elements between lens captures to stack your Trail Variety Streak.</p>
       </div>
-      <button class="btn ghost small" id="btnForage">Forage nearby (offline)</button>
-      <p class="trail-hint">Point your camera at bark, leaves, stones, flowers or fungi. The open-weight vision model processes your photo on-device and attunes the find to one of the five natural elements.</p>
-    </div>
-    <div class="panel" style="margin-top:12px;">
-      <h3 style="font-size:1rem; margin-bottom:8px;">Elemental Attunement</h3>
-      <div class="el-bars" id="elBars"></div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Elemental Attunement</h3>
+          <span class="muted-note" id="trailRank">--</span>
+        </div>
+        <div class="el-bars" id="elBars"></div>
+        <div id="trailCallout" class="trial-callout hidden"></div>
+      </div>
     </div>
   </div>
 
   <!-- HERO -->
-  <div class="tab-page hidden" id="tab-hero">
-    <div class="panel">
-      <div style="display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start;">
-        <div class="avatar-frame"><canvas id="heroAvatar" class="pix" width="24" height="32"></canvas></div>
-        <div style="flex:1; min-width:220px;">
-          <h2 class="rune-title" id="heroName" style="font-size:1.2rem;">--</h2>
-          <div style="color:var(--green-hi); font-size:13px;" id="heroTitle">--</div>
-          <div style="color:var(--ink-dim); font-size:12px; margin-top:6px;" id="heroMeta">--</div>
-          <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
-            <button class="btn small green" id="btnAlloc">Allocate Points <span id="allocBadge"></span></button>
+  <div class="tab-page hidden" id="tab-hero" role="tabpanel" aria-labelledby="tabBtn-hero">
+    <div class="hero-split">
+      <div class="panel">
+        <div class="hero-identity">
+          <div class="avatar-frame"><canvas id="heroAvatar" class="pix" width="24" height="32" aria-label="Knight portrait"></canvas></div>
+          <div style="flex:1; min-width:200px;">
+            <h2 class="rune-title" id="heroName" style="font-size:1.35rem;">--</h2>
+            <div style="color:var(--green-hi); font-size:13.5px; font-weight:600; margin-top:2px;" id="heroTitle">--</div>
+            <div class="muted-note" style="margin-top:6px;" id="heroMeta">--</div>
+            <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
+              <button type="button" class="btn small green" id="btnAlloc">Allocate Points <span class="mono" id="allocBadge"></span></button>
+            </div>
           </div>
         </div>
+        <label class="lbl">The Five Elements</label>
+        <div class="stat-grid" id="statGrid"></div>
       </div>
-      <label class="lbl">The Five Elements</label>
-      <div class="stat-grid" id="statGrid"></div>
-    </div>
-    <div class="panel" style="margin-top:12px;">
-      <h3 style="font-size:1rem;">Chronicle Deeds</h3>
-      <div id="deedList" style="font-size:13px; color:var(--ink-dim); line-height:1.8; margin-top:8px;"></div>
+
+      <div style="display:grid; gap:14px;">
+        <div class="panel brass" id="heroRelicCard"></div>
+        <div class="panel">
+          <h3>Realm Seals &amp; Deeds</h3>
+          <div class="seal-list" id="sealList"></div>
+          <div id="deedList" class="muted-note" style="margin-top:10px; line-height:1.75;"></div>
+        </div>
+      </div>
     </div>
   </div>
 
   <!-- GEAR -->
-  <div class="tab-page hidden" id="tab-gear">
+  <div class="tab-page hidden" id="tab-gear" role="tabpanel" aria-labelledby="tabBtn-gear">
     <div class="panel">
-      <h2 class="rune-title" style="font-size:1.15rem;">GEAR OF THE WILD</h2>
-      <p style="color:var(--ink-dim); font-size:13px; margin:6px 0 12px;">Gear is unlocked by leveling each element (Tier I at Lv 2, Tier II at Lv 4, Tier III at Lv 7). Tap an unlocked tier to equip it on your avatar. Each equipped tier grants <b style="color:var(--gold-hi)">+4</b> to its stat.</p>
+      <div class="panel-head">
+        <h2 class="rune-title" style="font-size:1.25rem;">Gear of the Wild</h2>
+      </div>
+      <p class="muted-note" style="margin-bottom:14px;">Relics unlock by element level: Tier I at Lv 2 (<b style="color:var(--gold)">+4</b>), Tier II at Lv 4 (<b style="color:var(--gold)">+8</b>), and Tier III at Lv 7 (<b style="color:var(--gold)">+12</b>). Select an unlocked relic to equip it on your knight.</p>
       <div id="gearList"></div>
     </div>
   </div>
 
   <!-- CODEX -->
-  <div class="tab-page hidden" id="tab-codex">
+  <div class="tab-page hidden" id="tab-codex" role="tabpanel" aria-labelledby="tabBtn-codex">
     <div class="panel">
-      <h2 class="rune-title" style="font-size:1.15rem;">FIELD CODEX</h2>
-      <p style="color:var(--ink-dim); font-size:13px; margin:6px 0 12px;" id="codexCount"></p>
+      <div class="panel-head">
+        <h2 class="rune-title" style="font-size:1.25rem;">Field Codex</h2>
+        <span class="muted-note mono" id="codexCount"></span>
+      </div>
+      <div class="filter-row" id="codexFilters" role="group" aria-label="Filter codex specimens"></div>
       <div class="codex-grid" id="codexGrid"></div>
-      <div class="empty-note" id="codexEmpty">No specimens logged yet.<br>Enter Trail Mode and harvest your first find.</div>
+      <div class="empty-note" id="codexEmpty">No specimens match this filter yet.<br>Enter Trail Mode and harvest your next find.</div>
     </div>
   </div>
 
-  <!-- QUESTS -->
-  <div class="tab-page hidden" id="tab-quests">
-    <div class="panel">
-      <h2 class="rune-title" style="font-size:1.15rem;">QUESTS OF THE REALM</h2>
-      <div id="questList" style="margin-top:12px;"></div>
+  <!-- QUESTS & TRIALS -->
+  <div class="tab-page hidden" id="tab-quests" role="tabpanel" aria-labelledby="tabBtn-quests">
+    <div style="display:grid; gap:14px;">
+      <div class="panel brass">
+        <div class="panel-head">
+          <h2 class="rune-title" style="font-size:1.25rem;">Wildwood Trials</h2>
+          <span class="muted-note" id="trialSummary">0/5 sealed</span>
+        </div>
+        <p class="muted-note" style="margin-bottom:12px;">Stat checks across the realm. Level elements, equip unlocked gear, and allocate points to meet each threshold and claim a permanent Realm Seal.</p>
+        <div id="trialList"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="rune-title" style="font-size:1.25rem;">Quests of the Realm</h2>
+        </div>
+        <div id="questList"></div>
+      </div>
     </div>
   </div>
 
-  <nav id="tabnav" aria-label="Game tabs">
-    <button data-tab="trail" class="sel"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 5 12h4l-3 7h12l-3-7h4Z"/><path d="M12 19v3"/></svg></span>TRAIL</button>
-    <button data-tab="hero"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>HERO</button>
-    <button data-tab="gear"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7Z"/></svg></span>GEAR</button>
-    <button data-tab="codex"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2Z"/><path d="M8 7h7"/></svg></span>CODEX</button>
-    <button data-tab="quests"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg></span>QUESTS</button>
+  <nav id="tabnav" role="tablist" aria-label="Game tabs">
+    <button type="button" id="tabBtn-trail" data-tab="trail" role="tab" aria-selected="true" class="sel"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 5 12h4l-3 7h12l-3-7h4Z"/><path d="M12 19v3"/></svg></span>Trail</button>
+    <button type="button" id="tabBtn-hero" data-tab="hero" role="tab" aria-selected="false"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>Hero<span class="nav-badge hidden" id="badgeHero"></span></button>
+    <button type="button" id="tabBtn-gear" data-tab="gear" role="tab" aria-selected="false"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7Z"/></svg></span>Gear</button>
+    <button type="button" id="tabBtn-codex" data-tab="codex" role="tab" aria-selected="false"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2Z"/><path d="M8 7h7"/></svg></span>Codex</button>
+    <button type="button" id="tabBtn-quests" data-tab="quests" role="tab" aria-selected="false"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg></span>Quests<span class="nav-badge hidden" id="badgeQuests"></span></button>
   </nav>
 </section>
+</main>
 
 <!-- ===================== MODAL ===================== -->
-<div id="modalWrap" class="hidden"><div class="modal panel" id="modalBox"></div></div>
+<div id="modalWrap" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal panel" id="modalBox"></div>
+</div>
 
 <script type="module">
 'use strict';
@@ -417,6 +247,7 @@ import {
   RARITY,
   XP_NEXT,
   QUESTS,
+  TRIALS,
   freshState,
   loadSave as loadSavedState,
   saveState,
@@ -426,9 +257,17 @@ import {
   totalLevel as calcTotalLevel,
   unlockedTier,
   heroTitle as calcHeroTitle,
+  maxStreakFor,
+  wisLuckShift,
   applyElementXP,
-  rollRarity,
+  rollRarityForHarvest,
+  updateTrailStreak,
+  computeHarvestXP,
   makeSpecimen,
+  evaluateTrial,
+  attemptTrial,
+  getClaimableQuestCount,
+  getReadyTrialCount,
   classifyPixelsFallback,
   mapLabelToElement,
   describeFindSource,
@@ -445,11 +284,46 @@ if ('serviceWorker' in navigator) {
 
 /* ---------------- Open-Weight AI Vision Pipeline ---------------- */
 let aiClassifier = null;
-let aiStatus = 'idle';
+let aiStatus = 'idle'; // 'idle' | 'loading' | 'webgpu' | 'wasm' | 'offline'
 
-async function initVisionAI() {
-  if (aiClassifier || aiStatus === 'loading') return;
+function updateAIStatusChip() {
+  const chip = $('aiStatusChip');
+  if (!chip) return;
+  chip.innerHTML = '';
+  chip.className = 'status-chip';
+
+  if (aiStatus === 'webgpu' || aiStatus === 'wasm') {
+    chip.classList.add('ready');
+    chip.innerHTML = `${svgIcon('sparkle', 14)} <span>${aiStatus === 'webgpu' ? 'MobileNetV4 · WebGPU' : 'MobileNetV4 · WASM'}</span>`;
+    return;
+  }
+  if (aiStatus === 'loading') {
+    chip.innerHTML = `${svgIcon('pending', 14)} <span>Loading Vision AI...</span>`;
+    return;
+  }
+  if (aiStatus === 'offline') {
+    chip.innerHTML = `${svgIcon('alert', 14)} <span>Color Lens (Offline)</span>`;
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'status-retry';
+    retry.textContent = 'Retry';
+    retry.addEventListener('click', () => {
+      sfx.click();
+      initVisionAI(true);
+    });
+    chip.appendChild(retry);
+    return;
+  }
+  chip.innerHTML = `${svgIcon('pending', 14)} <span>Vision AI Idle</span>`;
+}
+
+async function initVisionAI(force = false) {
+  if (aiClassifier) return;
+  if (aiStatus === 'loading') return;
+  if (aiStatus === 'offline' && !force) return;
+
   aiStatus = 'loading';
+  updateAIStatusChip();
 
   let pipeline;
   try {
@@ -457,7 +331,8 @@ async function initVisionAI() {
     pipeline = mod.pipeline;
     mod.env.allowLocalModels = false;
   } catch (err) {
-    aiStatus = 'error';
+    aiStatus = 'offline';
+    updateAIStatusChip();
     console.warn('Transformers.js dynamic import failed (offline or blocked):', err);
     return;
   }
@@ -468,8 +343,9 @@ async function initVisionAI() {
       'onnx-community/mobilenetv4_conv_small.e2400_r224_in1k',
       { device: 'webgpu' }
     );
-    aiStatus = 'ready';
-    toast('<b>Open-weight Vision AI loaded.</b> (MobileNetV4 WebGPU ready)');
+    aiStatus = 'webgpu';
+    updateAIStatusChip();
+    toast('Vision AI ready', 'MobileNetV4 WebGPU loaded');
   } catch (err) {
     try {
       aiClassifier = await pipeline(
@@ -477,32 +353,53 @@ async function initVisionAI() {
         'onnx-community/mobilenetv4_conv_small.e2400_r224_in1k',
         { device: 'wasm' }
       );
-      aiStatus = 'ready';
-      toast('<b>Vision AI loaded via WASM.</b>');
+      aiStatus = 'wasm';
+      updateAIStatusChip();
+      toast('Vision AI ready', 'MobileNetV4 WASM loaded');
     } catch (e) {
-      aiStatus = 'error';
+      aiStatus = 'offline';
+      updateAIStatusChip();
       console.warn('Vision AI initialization failed:', e);
     }
   }
 }
-initVisionAI();
+
 window.addEventListener('online', () => {
-  if (!aiClassifier && aiStatus === 'error') initVisionAI();
+  if (S && !aiClassifier && aiStatus === 'offline') {
+    initVisionAI(true);
+  }
 });
 
-/* ---------------- State & Persistence ---------------- */
+/* ---------------- State, Timers & Persistence ---------------- */
 let S = null;
 let draft = null;
+let activeTab = 'trail';
+let codexFilter = 'all';
+let codexRareOnly = false;
+let lastFocusedEl = null;
+const activeTimers = new Set();
+
+function scheduleTimer(fn, ms) {
+  const id = setTimeout(() => {
+    activeTimers.delete(id);
+    fn();
+  }, ms);
+  activeTimers.add(id);
+  return id;
+}
+
+function clearAllTimers() {
+  for (const id of activeTimers) clearTimeout(id);
+  activeTimers.clear();
+}
 
 function handleSaveNotice(notice) {
   if (notice.type === 'pruned') {
-    toast(
-      `Storage full: pruned ${notice.pruned} oldest photo thumbnail${notice.pruned === 1 ? '' : 's'} to keep saving.`
-    );
+    toast('Storage optimized', `Pruned ${notice.pruned} oldest thumbnail${notice.pruned === 1 ? '' : 's'} to keep saving.`);
   } else if (notice.type === 'quota-full') {
-    toast('Browser storage is full: unable to save new progress.');
+    toast('Storage full', 'Browser storage is full: unable to save new progress.');
   } else {
-    toast('Could not save chronicle to local storage.');
+    toast('Save warning', 'Could not save chronicle to local storage.');
   }
 }
 
@@ -519,13 +416,22 @@ function loadSave() {
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const prefersReducedMotion = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function toast(msg) {
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.innerHTML = msg;
-  $('toastWrap').appendChild(t);
-  setTimeout(() => t.remove(), 4000);
+function toast(title, detail = '') {
+  const wrap = $('toastWrap');
+  if (!wrap) return;
+  const el = document.createElement('div');
+  el.className = 'toast';
+  const strong = document.createElement('strong');
+  strong.textContent = title;
+  el.appendChild(strong);
+  if (detail) {
+    el.appendChild(document.createTextNode(` · ${detail}`));
+  }
+  wrap.appendChild(el);
+  scheduleTimer(() => el.remove(), 4000);
 }
 
 /* ---------------- Audio Engine ---------------- */
@@ -533,166 +439,353 @@ let AC = null;
 function ac() {
   if (!AC) {
     try {
-      AC = new (window.AudioContext || window.webkitAudioContext)();
+      const Ctor = window.AudioContext || window.webkitAudioContext;
+      if (Ctor) AC = new Ctor();
     } catch (e) {}
+  }
+  if (AC && AC.state === 'suspended') {
+    AC.resume().catch(() => {});
   }
   return AC;
 }
-function beep(freq = 440, dur = 0.09, type = 'square', vol = 0.12, when = 0) {
+
+function beep(freq = 440, dur = 0.09, type = 'square', vol = 0.11, when = 0) {
   if (S && S.muted) return;
   const a = ac();
   if (!a) return;
-  const o = a.createOscillator();
-  const g = a.createGain();
-  o.type = type;
-  o.frequency.value = freq;
-  g.gain.setValueAtTime(vol, a.currentTime + when);
-  g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + when + dur);
-  o.connect(g);
-  g.connect(a.destination);
-  o.start(a.currentTime + when);
-  o.stop(a.currentTime + when + dur + 0.02);
+  try {
+    const o = a.createOscillator();
+    const g = a.createGain();
+    o.type = type;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, a.currentTime + when);
+    g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + when + dur);
+    o.connect(g);
+    g.connect(a.destination);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+    o.start(a.currentTime + when);
+    o.stop(a.currentTime + when + dur + 0.02);
+  } catch (e) {}
 }
+
 const sfx = {
-  click: () => beep(520, 0.06, 'square', 0.08),
+  click: () => beep(520, 0.06, 'square', 0.07),
   find: () => {
-    beep(392, 0.08, 'triangle', 0.12);
-    beep(523, 0.1, 'triangle', 0.12, 0.09);
-    beep(659, 0.14, 'triangle', 0.12, 0.18);
+    beep(392, 0.08, 'triangle', 0.11);
+    beep(523, 0.1, 'triangle', 0.11, 0.09);
+    beep(659, 0.14, 'triangle', 0.11, 0.18);
   },
   rare: () => {
-    [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.12, 'triangle', 0.13, i * 0.09));
+    [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.12, 'triangle', 0.12, i * 0.09));
   },
   level: () => {
-    [440, 554, 659, 880, 1108].forEach((f, i) => beep(f, 0.12, 'square', 0.1, i * 0.08));
+    [440, 554, 659, 880, 1108].forEach((f, i) => beep(f, 0.12, 'square', 0.09, i * 0.08));
   },
   win: () => {
-    [523, 659, 784, 1046, 1318].forEach((f, i) => beep(f, 0.14, 'triangle', 0.12, i * 0.1));
+    [523, 659, 784, 1046, 1318].forEach((f, i) => beep(f, 0.14, 'triangle', 0.11, i * 0.1));
   },
 };
 
 /* ---------------- Stat Calculation ---------------- */
-function statOf(elKey) {
-  return calcStatOf(S, elKey);
-}
-function totalLevel() {
-  return calcTotalLevel(S);
-}
-function heroTitle() {
-  return calcHeroTitle(S);
-}
+const statOf = (elKey) => calcStatOf(S, elKey);
+const totalLevel = () => calcTotalLevel(S);
+const heroTitle = () => calcHeroTitle(S);
 
-/* ---------------- Paper-doll Avatar Rendering ---------------- */
-function drawAvatar(cv, av, opts={}){
-  const ctx=cv.getContext('2d'); ctx.clearRect(0,0,24,32);
-  const px=(x,y,w,h,c)=>{ ctx.fillStyle=c; ctx.fillRect(x,y,w,h); };
-  const skin=av.skin, hair=av.hairColor;
-  const eq = opts.equipped || {bark:0,leaf:0,stone:0,bloom:0,fungus:0};
+/* ---------------- Paper-Doll Avatar Rendering ---------------- */
+function drawAvatar(cv, av, opts = {}) {
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, 24, 32);
+  const px = (x, y, w, h, c) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(x, y, w, h);
+  };
+  const skin = av.skin;
+  const hair = av.hairColor;
+  const eq = opts.equipped || { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 };
+  const clsKey = opts.cls || 'oak';
   const clsColor = opts.clsColor || '#3a5a44';
 
-  if(eq.leaf>=3){ px(6,9,12,19,'#233d22'); px(7,10,10,17,'#2e5230'); px(8,12,1,14,'#4caf50'); px(15,12,1,14,'#4caf50'); px(11,26,2,2,'#7de081'); }
-
-  const legC = eq.bark>=1 ? ['#7a5230','#4e3a26','#2f5d3a'][eq.bark-1] : '#3d4a3a';
-  px(8,21,3,7,legC); px(13,21,3,7,legC);
-  px(8,28,3,3,'#2a1f14'); px(13,28,3,3,'#2a1f14');
-  if(eq.bark>=3){ px(8,21,3,1,'#c9a227'); px(13,21,3,1,'#c9a227'); }
-
-  let torso=clsColor;
-  if(eq.bark===1) torso='#7a5230'; else if(eq.bark===2) torso='#4e3a26'; else if(eq.bark>=3) torso='#2f5d3a';
-  px(7,11,10,10,torso);
-  if(eq.bark===1){ px(8,12,2,8,'#5d3d22'); px(14,12,2,8,'#5d3d22'); px(7,11,10,1,'#8f6538'); }
-  if(eq.bark===2){ px(7,11,10,1,'#8d8d8d'); px(7,20,10,1,'#8d8d8d'); px(11,11,2,10,'#3a2a1a'); }
-  if(eq.bark>=3){ px(7,11,10,1,'#c9a227'); px(7,20,10,1,'#c9a227'); px(11,12,2,7,'#3f7a4c'); px(12,13,1,2,'#f2d060'); }
-  if(eq.bark>=1){ px(6,10,2,3,torso); px(16,10,2,3,torso); if(eq.bark>=3){ px(6,10,2,1,'#f2d060'); px(16,10,2,1,'#f2d060'); } }
-
-  const armC = eq.leaf>=1 ? '#4a7a3d' : skin;
-  px(5,11,2,8,armC); px(17,11,2,8,armC);
-  if(eq.leaf>=1){ px(5,13,2,1,'#2e5230'); px(17,13,2,1,'#2e5230'); px(5,16,2,1,'#2e5230'); px(17,16,2,1,'#2e5230'); }
-  px(5,19,2,2,skin); px(17,19,2,2,skin);
-
-  if(eq.fungus===1){ px(7,19,10,1,'#7fae5a'); px(11,20,2,2,'#a8d488'); }
-  if(eq.fungus>=2){ px(7,19,10,1,'#5d7a4a'); px(11,19,2,1,'#c9a227'); }
-
-  px(8,3,8,8,skin);
-  px(8,10,8,1,'#00000022');
-  px(10,6,1,1,'#141414'); px(13,6,1,1,'#141414');
-  px(11,9,2,1,'#00000033');
-
-  if(av.hair===0){
-    px(8,2,8,2,hair); px(8,3,8,1,hair); px(7,3,1,9,hair); px(16,3,1,9,hair);
-    px(7,12,1,1,'#c9a227'); px(16,12,1,1,'#c9a227');
-  } else if(av.hair===1){
-    px(7,1,10,3,hair); px(7,4,2,4,hair); px(15,4,2,4,hair);
-    px(9,4,1,1,hair); px(12,4,2,1,hair); px(8,8,1,2,hair); px(15,8,1,2,hair);
-  } else if(av.hair===2){
-    px(8,2,8,2,hair); px(8,3,2,1,hair); px(14,3,2,1,hair);
-    px(16,3,2,9,hair); px(16,12,2,2,hair); px(16,7,2,1,'#c9a227');
-  } else {
-    px(8,2,8,1,hair); px(8,3,8,1,hair+'aa');
+  if (eq.leaf >= 3) {
+    px(6, 9, 12, 19, '#233d22');
+    px(7, 10, 10, 17, '#2e5230');
+    px(8, 12, 1, 14, '#4fb865');
+    px(15, 12, 1, 14, '#4fb865');
+    px(11, 26, 2, 2, '#7ee08d');
   }
 
-  if(av.paint===1){ px(9,7,2,1,'#5d4426'); px(13,7,2,1,'#5d4426'); px(12,5,1,2,'#5d4426'); }
-  if(av.paint===2){ px(10,4,1,3,'#2e7d32'); px(13,4,1,3,'#2e7d32'); px(11,3,2,1,'#4caf50'); }
-  if(av.paint===3){ px(9,5,1,3,'#b9b3a8'); px(14,5,1,3,'#b9b3a8'); px(11,4,2,1,'#8f8a7e'); }
+  const legC = eq.bark >= 1 ? ['#7a5230', '#4e3a26', '#2f5d3a'][eq.bark - 1] : '#3d4a3a';
+  px(8, 21, 3, 7, legC);
+  px(13, 21, 3, 7, legC);
+  px(8, 28, 3, 3, '#2a1f14');
+  px(13, 28, 3, 3, '#2a1f14');
+  if (eq.bark >= 3) {
+    px(8, 21, 3, 1, '#e5bf52');
+    px(13, 21, 3, 1, '#e5bf52');
+  }
 
-  if(eq.bloom===1){ px(11,11,2,1,'#e8d44d'); px(12,12,1,1,'#e8d44d'); }
-  if(eq.bloom===2){ px(11,11,2,1,'#e8a33d'); px(11,12,2,1,'#f2d060'); }
-  if(eq.bloom>=3){ px(8,4,8,1,'#c9a227'); px(11,3,2,2,'#e06ba7'); px(12,4,1,1,'#fff'); }
+  let torso = clsColor;
+  if (eq.bark === 1) torso = '#7a5230';
+  else if (eq.bark === 2) torso = '#4e3a26';
+  else if (eq.bark >= 3) torso = '#2f5d3a';
+  px(7, 11, 10, 10, torso);
+  if (eq.bark === 1) {
+    px(8, 12, 2, 8, '#5d3d22');
+    px(14, 12, 2, 8, '#5d3d22');
+    px(7, 11, 10, 1, '#8f6538');
+  }
+  if (eq.bark === 2) {
+    px(7, 11, 10, 1, '#8d8d8d');
+    px(7, 20, 10, 1, '#8d8d8d');
+    px(11, 11, 2, 10, '#3a2a1a');
+  }
+  if (eq.bark >= 3) {
+    px(7, 11, 10, 1, '#e5bf52');
+    px(7, 20, 10, 1, '#e5bf52');
+    px(11, 12, 2, 7, '#3f7a4c');
+    px(12, 13, 1, 2, '#f5d873');
+  }
+  if (eq.bark >= 1) {
+    px(6, 10, 2, 3, torso);
+    px(16, 10, 2, 3, torso);
+    if (eq.bark >= 3) {
+      px(6, 10, 2, 1, '#f5d873');
+      px(16, 10, 2, 1, '#f5d873');
+    }
+  }
 
-  if(eq.leaf===2){ px(7,2,10,1,'#3d5a2e'); px(7,3,1,8,'#3d5a2e'); px(16,3,1,8,'#3d5a2e'); px(7,11,2,2,'#3d5a2e'); px(15,11,2,2,'#3d5a2e'); }
-  if(eq.leaf>=3){ px(7,2,10,1,'#2e5230'); px(7,3,1,8,'#2e5230'); px(16,3,1,8,'#2e5230'); px(6,10,2,2,'#4caf50'); px(16,10,2,2,'#4caf50'); }
+  const armC = eq.leaf >= 1 ? '#4a7a3d' : skin;
+  px(5, 11, 2, 8, armC);
+  px(17, 11, 2, 8, armC);
+  if (eq.leaf >= 1) {
+    px(5, 13, 2, 1, '#2e5230');
+    px(17, 13, 2, 1, '#2e5230');
+    px(5, 16, 2, 1, '#2e5230');
+    px(17, 16, 2, 1, '#2e5230');
+  }
+  px(5, 19, 2, 2, skin);
+  px(17, 19, 2, 2, skin);
 
-  if(eq.stone===1){ px(19,13,1,3,'#b9c2c9'); px(20,13,1,2,'#dfe6ea'); px(19,16,1,2,'#5d4426'); }
-  if(eq.stone===2){ px(19,11,1,6,'#5d4426'); px(18,8,3,3,'#6e777f'); px(19,9,1,1,'#9aa3ad'); }
-  if(eq.stone>=3){ px(19,4,2,11,'#c7d2da'); px(20,4,1,11,'#eef4f8'); px(19,3,2,1,'#c9a227'); px(17,15,5,1,'#c9a227'); px(19,16,1,3,'#5d4426'); px(19,19,1,1,'#c9a227'); }
+  // Starting Relic Tier-0 accents (replaced cleanly when higher gear tiers equip)
+  if (clsKey === 'oak' && eq.fungus < 2 && eq.bark === 0) {
+    px(2, 14, 3, 5, '#8f6538');
+    px(3, 15, 1, 3, '#dfa160');
+  } else if (clsKey === 'wind' && eq.leaf === 0) {
+    px(7, 10, 10, 1, '#67cc6b');
+    px(15, 11, 2, 3, '#4fb865');
+  } else if (clsKey === 'earth' && eq.stone === 0) {
+    px(17, 17, 2, 4, '#b3bec8');
+    px(17, 18, 2, 1, '#79848f');
+  } else if (clsKey === 'wild' && eq.bloom === 0) {
+    px(11, 12, 2, 2, '#ee84ba');
+    px(11, 11, 2, 1, '#e5bf52');
+  } else if (clsKey === 'marrow' && eq.fungus === 0) {
+    px(7, 19, 10, 1, '#5d7a4a');
+    px(14, 20, 2, 2, '#a2cf83');
+  }
 
-  if(eq.fungus===2){ px(2,12,3,7,'#5d7a4a'); px(3,13,1,5,'#7fa065'); px(2,12,3,1,'#3d5232'); }
-  if(eq.fungus>=3){ px(1,10,4,10,'#6f8f5a'); px(2,11,2,8,'#8fbf6f'); px(1,10,4,1,'#c9a227'); px(2,13,1,1,'#f2d060'); px(3,16,1,1,'#f2d060'); px(1,19,4,1,'#3d5232'); }
+  if (eq.fungus === 1) {
+    px(7, 19, 10, 1, '#7fae5a');
+    px(11, 20, 2, 2, '#a2cf83');
+  }
+  if (eq.fungus >= 2) {
+    px(7, 19, 10, 1, '#5d7a4a');
+    px(11, 19, 2, 1, '#e5bf52');
+  }
+
+  px(8, 3, 8, 8, skin);
+  px(8, 10, 8, 1, '#00000022');
+  px(10, 6, 1, 1, '#141414');
+  px(13, 6, 1, 1, '#141414');
+  px(11, 9, 2, 1, '#00000033');
+
+  if (av.hair === 0) {
+    px(8, 2, 8, 2, hair);
+    px(8, 3, 8, 1, hair);
+    px(7, 3, 1, 9, hair);
+    px(16, 3, 1, 9, hair);
+    px(7, 12, 1, 1, '#e5bf52');
+    px(16, 12, 1, 1, '#e5bf52');
+  } else if (av.hair === 1) {
+    px(7, 1, 10, 3, hair);
+    px(7, 4, 2, 4, hair);
+    px(15, 4, 2, 4, hair);
+    px(9, 4, 1, 1, hair);
+    px(12, 4, 2, 1, hair);
+    px(8, 8, 1, 2, hair);
+    px(15, 8, 1, 2, hair);
+  } else if (av.hair === 2) {
+    px(8, 2, 8, 2, hair);
+    px(8, 3, 2, 1, hair);
+    px(14, 3, 2, 1, hair);
+    px(16, 3, 2, 9, hair);
+    px(16, 12, 2, 2, hair);
+    px(16, 7, 2, 1, '#e5bf52');
+  } else {
+    px(8, 2, 8, 1, hair);
+    px(8, 3, 8, 1, hair + 'aa');
+  }
+
+  if (av.paint === 1) {
+    px(9, 7, 2, 1, '#5d4426');
+    px(13, 7, 2, 1, '#5d4426');
+    px(12, 5, 1, 2, '#5d4426');
+  }
+  if (av.paint === 2) {
+    px(10, 4, 1, 3, '#2e7d32');
+    px(13, 4, 1, 3, '#2e7d32');
+    px(11, 3, 2, 1, '#4fb865');
+  }
+  if (av.paint === 3) {
+    px(9, 5, 1, 3, '#b9b3a8');
+    px(14, 5, 1, 3, '#b9b3a8');
+    px(11, 4, 2, 1, '#8f8a7e');
+  }
+
+  if (eq.bloom === 1) {
+    px(11, 11, 2, 1, '#e8d44d');
+    px(12, 12, 1, 1, '#e8d44d');
+  }
+  if (eq.bloom === 2) {
+    px(11, 11, 2, 1, '#e8a33d');
+    px(11, 12, 2, 1, '#f5d873');
+  }
+  if (eq.bloom >= 3) {
+    px(8, 4, 8, 1, '#e5bf52');
+    px(11, 3, 2, 2, '#ee84ba');
+    px(12, 4, 1, 1, '#ffffff');
+  }
+
+  if (eq.leaf === 2) {
+    px(7, 2, 10, 1, '#3d5a2e');
+    px(7, 3, 1, 8, '#3d5a2e');
+    px(16, 3, 1, 8, '#3d5a2e');
+    px(7, 11, 2, 2, '#3d5a2e');
+    px(15, 11, 2, 2, '#3d5a2e');
+  }
+  if (eq.leaf >= 3) {
+    px(7, 2, 10, 1, '#2e5230');
+    px(7, 3, 1, 8, '#2e5230');
+    px(16, 3, 1, 8, '#2e5230');
+    px(6, 10, 2, 2, '#4fb865');
+    px(16, 10, 2, 2, '#4fb865');
+  }
+
+  if (eq.stone === 1) {
+    px(19, 13, 1, 3, '#b3bec8');
+    px(20, 13, 1, 2, '#dfe6ea');
+    px(19, 16, 1, 2, '#5d4426');
+  }
+  if (eq.stone === 2) {
+    px(19, 11, 1, 6, '#5d4426');
+    px(18, 8, 3, 3, '#6e777f');
+    px(19, 9, 1, 1, '#b3bec8');
+  }
+  if (eq.stone >= 3) {
+    px(19, 4, 2, 11, '#c7d2da');
+    px(20, 4, 1, 11, '#eef4f8');
+    px(19, 3, 2, 1, '#e5bf52');
+    px(17, 15, 5, 1, '#e5bf52');
+    px(19, 16, 1, 3, '#5d4426');
+    px(19, 19, 1, 1, '#e5bf52');
+  }
+
+  if (eq.fungus === 2) {
+    px(2, 12, 3, 7, '#5d7a4a');
+    px(3, 13, 1, 5, '#7fa065');
+    px(2, 12, 3, 1, '#3d5232');
+  }
+  if (eq.fungus >= 3) {
+    px(1, 10, 4, 10, '#6f8f5a');
+    px(2, 11, 2, 8, '#a2cf83');
+    px(1, 10, 4, 1, '#e5bf52');
+    px(2, 13, 1, 1, '#f5d873');
+    px(3, 16, 1, 1, '#f5d873');
+    px(1, 19, 4, 1, '#3d5232');
+  }
 }
 
-/* ---------------- Particle System ---------------- */
+/* ---------------- On-Demand Particle System ---------------- */
 const fxCv = $('fx');
 const fxCtx = fxCv.getContext('2d');
 let fxParts = [];
+let fxRunning = false;
+let fxLastTime = 0;
+let fxViewW = innerWidth;
+let fxViewH = innerHeight;
+
 function fxResize() {
-  fxCv.width = innerWidth;
-  fxCv.height = innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  fxViewW = innerWidth;
+  fxViewH = innerHeight;
+  fxCv.width = Math.floor(fxViewW * dpr);
+  fxCv.height = Math.floor(fxViewH * dpr);
+  fxCv.style.width = `${fxViewW}px`;
+  fxCv.style.height = `${fxViewH}px`;
+  fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-addEventListener('resize', fxResize);
+window.addEventListener('resize', fxResize);
 fxResize();
 
-function burst(x, y, colors, n = 40, spread = 6) {
+function fxLoop(now) {
+  const dt = fxLastTime ? Math.min(0.05, (now - fxLastTime) / 1000) : 1 / 60;
+  fxLastTime = now;
+  const step = dt * 60;
+
+  fxCtx.clearRect(0, 0, fxViewW, fxViewH);
+  const alive = [];
+  for (const p of fxParts) {
+    p.x += p.vx * step;
+    p.y += p.vy * step;
+    p.vy += 0.12 * step;
+    p.life -= step;
+    if (p.life > 0) {
+      alive.push(p);
+      fxCtx.globalAlpha = Math.max(0, p.life / p.max);
+      fxCtx.fillStyle = p.c;
+      fxCtx.fillRect(p.x, p.y, p.s, p.s);
+    }
+  }
+  fxCtx.globalAlpha = 1;
+  fxParts = alive;
+
+  if (fxParts.length > 0) {
+    requestAnimationFrame(fxLoop);
+  } else {
+    fxRunning = false;
+    fxLastTime = 0;
+    fxCtx.clearRect(0, 0, fxViewW, fxViewH);
+  }
+}
+
+function burst(x, y, colors, n = 36, spread = 6) {
+  if (prefersReducedMotion()) return;
   for (let i = 0; i < n; i++) {
     const a = rnd(0, Math.PI * 2);
     const sp = rnd(1, spread);
+    const maxLife = rnd(30, 68);
     fxParts.push({
       x,
       y,
       vx: Math.cos(a) * sp,
       vy: Math.sin(a) * sp - 2,
-      life: rnd(30, 70),
-      max: 70,
+      life: maxLife,
+      max: maxLife,
       c: pick(colors),
       s: rnd(2, 5),
     });
   }
-}
-(function fxLoop() {
-  fxCtx.clearRect(0, 0, fxCv.width, fxCv.height);
-  fxParts = fxParts.filter((p) => p.life > 0);
-  for (const p of fxParts) {
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += 0.12;
-    p.life--;
-    fxCtx.globalAlpha = Math.max(0, p.life / p.max);
-    fxCtx.fillStyle = p.c;
-    fxCtx.fillRect(p.x, p.y, p.s, p.s);
+  if (!fxRunning && fxParts.length > 0) {
+    fxRunning = true;
+    fxLastTime = performance.now();
+    requestAnimationFrame(fxLoop);
   }
-  fxCtx.globalAlpha = 1;
-  requestAnimationFrame(fxLoop);
-})();
-function burstAtEl(el, colors, n = 40) {
+}
+
+function burstAtEl(el, colors, n = 36) {
+  if (!el) return;
   const r = el.getBoundingClientRect();
   burst(r.left + r.width / 2, r.top + r.height / 2, colors, n);
 }
@@ -703,12 +796,19 @@ function show(id) {
   $(id).classList.remove('hidden');
   window.scrollTo(0, 0);
 }
+
 function showTab(t) {
-  document.querySelectorAll('#tabnav button').forEach((b) => b.classList.toggle('sel', b.dataset.tab === t));
+  activeTab = t;
+  document.querySelectorAll('#tabnav button').forEach((b) => {
+    const isSel = b.dataset.tab === t;
+    b.classList.toggle('sel', isSel);
+    b.setAttribute('aria-selected', String(isSel));
+  });
   document.querySelectorAll('.tab-page').forEach((p) => p.classList.add('hidden'));
   $('tab-' + t).classList.remove('hidden');
   renderTab(t);
 }
+
 document.querySelectorAll('#tabnav button').forEach((b) => {
   b.addEventListener('click', () => {
     sfx.click();
@@ -739,56 +839,195 @@ const ICON_PATHS = {
   volOn: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
   volOff: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="m22 9-6 6M16 9l6 6"/>',
 };
+
 function svgIcon(name, size = 18) {
   const path = ICON_PATHS[name] || ICON_PATHS.sparkle;
   return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 }
 
+/* ---------------- Modal System & Accessible Confirm ---------------- */
+function openModal({ locked = false } = {}) {
+  lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  const box = $('modalBox');
+  if (locked) box.dataset.locked = '1';
+  else delete box.dataset.locked;
+  $('modalWrap').classList.remove('hidden');
+
+  const focusable = box.querySelector('button:not(:disabled), input, [tabindex="0"]');
+  if (focusable) focusable.focus();
+}
+
+function closeModal() {
+  const wrap = $('modalWrap');
+  if (wrap.classList.contains('hidden')) return;
+  wrap.classList.add('hidden');
+  delete $('modalBox').dataset.locked;
+  $('modalBox').innerHTML = '';
+  if (lastFocusedEl && typeof lastFocusedEl.focus === 'function' && document.contains(lastFocusedEl)) {
+    lastFocusedEl.focus();
+  }
+  lastFocusedEl = null;
+}
+
+$('modalWrap').addEventListener('click', (e) => {
+  if (e.target === $('modalWrap') && !$('modalBox').dataset.locked) {
+    closeModal();
+  }
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('modalWrap').classList.contains('hidden') && !$('modalBox').dataset.locked) {
+    closeModal();
+  }
+});
+
+function openConfirmModal({ title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, onConfirm }) {
+  const box = $('modalBox');
+  box.innerHTML = `<h2 id="modalTitle" class="rune-title" style="font-size:1.2rem;">${esc(title)}</h2>
+    <p class="muted-note" style="margin:10px 0 18px;">${esc(message)}</p>
+    <div style="display:flex; gap:10px; flex-wrap:wrap;">
+      <button type="button" class="btn ghost" id="btnConfirmCancel" style="flex:1;">${esc(cancelLabel)}</button>
+      <button type="button" class="btn ${danger ? 'danger' : 'green'}" id="btnConfirmOk" style="flex:1;">${esc(confirmLabel)}</button>
+    </div>`;
+  openModal();
+  $('btnConfirmCancel').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+  });
+  $('btnConfirmOk').addEventListener('click', () => {
+    closeModal();
+    onConfirm();
+  });
+}
+
 /* ---------------- Character Creation ---------------- */
-function initCreate(){
-  draft={ name:'', pronouns:'They/Them', cls:'oak', skin:SKINS[2], hair:1, hairColor:HAIRCOL[1], paint:0 };
-  const cg=$('classGrid'); cg.innerHTML='';
-  Object.values(CLASSES).forEach(c=>{
-    const b=document.createElement('button'); b.className='class-card'+(draft.cls===c.key?' sel':'');
-    b.style.borderTopColor=c.color; b.dataset.cls=c.key;
-    b.innerHTML=`<div class="cname" style="color:${c.color}">${c.name}</div>
+function initCreate() {
+  draft = { name: '', pronouns: 'They/Them', cls: 'oak', skin: SKINS[2], hair: 1, hairColor: HAIRCOL[1], paint: 0 };
+  const cg = $('classGrid');
+  cg.innerHTML = '';
+  Object.values(CLASSES).forEach((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'class-card' + (draft.cls === c.key ? ' sel' : '');
+    b.dataset.cls = c.key;
+    b.setAttribute('aria-pressed', String(draft.cls === c.key));
+    b.innerHTML = `<div class="cname" style="color:${c.color}">${svgIcon(ELEMENTS[c.el].icon, 16)} ${c.name}</div>
       <div class="cbonus">+15 ${ELEMENTS[c.el].stat} · ${c.item}</div>
-      <div class="cdesc">${c.desc}</div>`;
-    b.addEventListener('click',()=>{ draft.cls=c.key; sfx.click();
-      cg.querySelectorAll('.class-card').forEach(x=>x.classList.toggle('sel',x.dataset.cls===c.key)); refreshDraftAvatar(); });
+      <div class="cdesc">${c.desc}</div>
+      <div class="cpassive">Relic: ${c.passiveDesc}</div>`;
+    b.addEventListener('click', () => {
+      draft.cls = c.key;
+      sfx.click();
+      cg.querySelectorAll('.class-card').forEach((x) => {
+        const isSel = x.dataset.cls === c.key;
+        x.classList.toggle('sel', isSel);
+        x.setAttribute('aria-pressed', String(isSel));
+      });
+      refreshDraftAvatar();
+    });
     cg.appendChild(b);
   });
-  $('pronounRow').querySelectorAll('.pill').forEach(p=>{
-    p.classList.toggle('sel', p.dataset.p===draft.pronouns);
-    p.onclick=()=>{ draft.pronouns=p.dataset.p; sfx.click();
-      $('pronounRow').querySelectorAll('.pill').forEach(x=>x.classList.toggle('sel',x===p)); };
+
+  $('pronounRow').querySelectorAll('.pill').forEach((p) => {
+    const isSel = p.dataset.p === draft.pronouns;
+    p.classList.toggle('sel', isSel);
+    p.setAttribute('aria-pressed', String(isSel));
+    p.onclick = () => {
+      draft.pronouns = p.dataset.p;
+      sfx.click();
+      $('pronounRow').querySelectorAll('.pill').forEach((x) => {
+        const active = x === p;
+        x.classList.toggle('sel', active);
+        x.setAttribute('aria-pressed', String(active));
+      });
+    };
   });
-  buildSwatches($('skinRow'), SKINS, (c) => { draft.skin = c; refreshDraftAvatar(); }, SKINS.indexOf(draft.skin), (c) => `background:${c}`);
-  buildSwatches($('hairRow'), HAIRS, (c, i) => { draft.hair = i; refreshDraftAvatar(); }, draft.hair, null, true);
-  buildSwatches($('hairColorRow'), HAIRCOL, (c) => { draft.hairColor = c; refreshDraftAvatar(); }, HAIRCOL.indexOf(draft.hairColor), (c) => `background:${c}`);
-  buildSwatches($('paintRow'), PAINTS, (c, i) => { draft.paint = i; refreshDraftAvatar(); }, draft.paint, null, true);
+
+  buildSwatches(
+    $('skinRow'),
+    SKINS,
+    (c) => {
+      draft.skin = c;
+      refreshDraftAvatar();
+    },
+    SKINS.indexOf(draft.skin),
+    (c) => `background:${c}`,
+    false,
+    (c, i) => `Skin tone ${i + 1}`
+  );
+  buildSwatches(
+    $('hairRow'),
+    HAIRS,
+    (c, i) => {
+      draft.hair = i;
+      refreshDraftAvatar();
+    },
+    draft.hair,
+    null,
+    true,
+    (it) => `Hairstyle ${it}`
+  );
+  buildSwatches(
+    $('hairColorRow'),
+    HAIRCOL,
+    (c) => {
+      draft.hairColor = c;
+      refreshDraftAvatar();
+    },
+    HAIRCOL.indexOf(draft.hairColor),
+    (c) => `background:${c}`,
+    false,
+    (c, i) => `Hair color ${i + 1}`
+  );
+  buildSwatches(
+    $('paintRow'),
+    PAINTS,
+    (c, i) => {
+      draft.paint = i;
+      refreshDraftAvatar();
+    },
+    draft.paint,
+    null,
+    true,
+    (it) => `Markings ${it}`
+  );
+
   $('inpName').value = draft.name;
   refreshDraftAvatar();
 }
-function buildSwatches(row, items, cb, selIdx, styleFn, isText) {
+
+function buildSwatches(row, items, cb, selIdx, styleFn, isText, labelFn) {
   row.innerHTML = '';
   items.forEach((it, i) => {
     const b = document.createElement('button');
+    b.type = 'button';
     b.className = 'sw' + (isText ? ' txt' : '') + (i === selIdx ? ' sel' : '');
+    b.setAttribute('aria-pressed', String(i === selIdx));
+    b.setAttribute('aria-label', labelFn ? labelFn(it, i) : String(it));
     if (isText) b.textContent = it;
     else b.setAttribute('style', styleFn(it));
     b.addEventListener('click', () => {
       sfx.click();
-      row.querySelectorAll('.sw').forEach((x) => x.classList.remove('sel'));
+      row.querySelectorAll('.sw').forEach((x) => {
+        x.classList.remove('sel');
+        x.setAttribute('aria-pressed', 'false');
+      });
       b.classList.add('sel');
+      b.setAttribute('aria-pressed', 'true');
       cb(it, i);
     });
     row.appendChild(b);
   });
 }
+
 function refreshDraftAvatar() {
-  drawAvatar($('createAvatar'), draft, { equipped: { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 }, clsColor: CLASSES[draft.cls].color });
+  drawAvatar($('createAvatar'), draft, {
+    equipped: { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 },
+    cls: draft.cls,
+    clsColor: CLASSES[draft.cls].color,
+  });
 }
+
 $('inpName').addEventListener('input', (e) => {
   draft.name = e.target.value;
 });
@@ -796,7 +1035,7 @@ $('inpName').addEventListener('input', (e) => {
 $('btnBegin').addEventListener('click', () => {
   const name = (draft.name || '').trim();
   if (!name) {
-    toast('The trees demand a name. Enter one.');
+    toast('The trees demand a name', 'Enter your knight’s name to begin.');
     $('inpName').focus();
     return;
   }
@@ -805,8 +1044,7 @@ $('btnBegin').addEventListener('click', () => {
   sfx.win();
   show('scr-game');
   enterGame();
-  toast(`Welcome to the Realm, <b>${esc(S.name)}</b> the ${CLASSES[S.cls].name}.`);
-  setTimeout(() => toast(`Starting relic: <b>${CLASSES[S.cls].item}</b>`), 900);
+  toast(`Welcome, ${S.name}`, `${CLASSES[S.cls].name} · Relic: ${CLASSES[S.cls].item}`);
 });
 
 $('btnBackTitle').addEventListener('click', () => {
@@ -816,12 +1054,32 @@ $('btnBackTitle').addEventListener('click', () => {
 });
 
 function syncTitleButtons() {
-  $('btnContinue').disabled = !loadSave();
+  const saved = loadSave();
+  const btn = $('btnContinue');
+  btn.disabled = !saved;
+  btn.textContent = saved ? `Continue as ${saved.name} · Lv ${totalLevelOf(saved)}` : 'Continue Chronicle';
+}
+
+function totalLevelOf(state) {
+  return calcTotalLevel(state);
 }
 
 $('btnNew').addEventListener('click', () => {
   sfx.click();
-  if (loadSave() && !confirm('A chronicle already exists. Begin anew and overwrite it?')) return;
+  const existing = loadSave();
+  if (existing) {
+    openConfirmModal({
+      title: 'Begin New Chronicle?',
+      message: `Starting a new chronicle will overwrite ${existing.name}'s saved Realm Lv ${calcTotalLevel(existing)} progress.`,
+      confirmLabel: 'Overwrite & Begin',
+      danger: true,
+      onConfirm: () => {
+        initCreate();
+        show('scr-create');
+      },
+    });
+    return;
+  }
   initCreate();
   show('scr-create');
 });
@@ -837,29 +1095,60 @@ $('btnContinue').addEventListener('click', () => {
 
 /* ---------------- Render Views ---------------- */
 function enterGame() {
+  activeTab = 'trail';
+  codexFilter = 'all';
+  codexRareOnly = false;
+  initVisionAI();
   renderHeader();
+  updateNavBadges();
   showTab('trail');
-  renderAll();
 }
-function renderAll() {
+
+function renderActiveView() {
   renderHeader();
-  renderElBars();
-  renderHero();
-  renderGear();
-  renderCodex();
-  renderQuests();
+  updateNavBadges();
+  renderTab(activeTab);
 }
+
 function renderTab(t) {
-  ({ trail: () => renderElBars(), hero: renderHero, gear: renderGear, codex: renderCodex, quests: renderQuests }[t] || (() => {}))();
+  ({
+    trail: renderTrail,
+    hero: renderHero,
+    gear: renderGear,
+    codex: renderCodex,
+    quests: renderQuests,
+  }[t] || (() => {}))();
 }
+
 function avatarOpts() {
-  return { equipped: S.equipped, clsColor: CLASSES[S.cls].color };
+  return { equipped: S.equipped, cls: S.cls, clsColor: CLASSES[S.cls].color };
 }
+
+function updateNavBadges() {
+  if (!S) return;
+  const heroBadge = $('badgeHero');
+  const questBadge = $('badgeQuests');
+  if (S.points > 0) {
+    heroBadge.textContent = String(S.points);
+    heroBadge.classList.remove('hidden');
+  } else {
+    heroBadge.classList.add('hidden');
+  }
+  const qCount = getClaimableQuestCount(S) + getReadyTrialCount(S);
+  if (qCount > 0) {
+    questBadge.textContent = String(qCount);
+    questBadge.classList.remove('hidden');
+  } else {
+    questBadge.classList.add('hidden');
+  }
+}
+
 function renderHeader() {
   $('headName').textContent = S.name;
-  $('headClass').textContent = `${CLASSES[S.cls].name} · ${S.pronouns}`;
-  $('headLevel').textContent = `${heroTitle()} · Realm Lv ${totalLevel()}`;
+  $('headLevel').textContent = `Lv ${totalLevel()}`;
+  $('headClass').textContent = `${CLASSES[S.cls].name} · ${heroTitle()}`;
   $('btnMute').innerHTML = svgIcon(S.muted ? 'volOff' : 'volOn', 18);
+  $('btnMute').setAttribute('aria-pressed', String(S.muted));
   drawAvatar($('headAvatar'), S.avatar, avatarOpts());
 }
 
@@ -871,34 +1160,93 @@ $('btnMute').addEventListener('click', () => {
 });
 
 $('btnReset').addEventListener('click', () => {
-  if (!confirm('Burn this chronicle and return to the title? This cannot be undone.')) return;
-  localStorage.removeItem(SAVE_KEY);
-  S = null;
-  location.reload();
+  sfx.click();
+  openConfirmModal({
+    title: 'Burn This Chronicle?',
+    message: 'All codex entries, gear tiers, realm seals, and levels will be permanently deleted from this browser.',
+    confirmLabel: 'Reset Chronicle',
+    danger: true,
+    onConfirm: () => {
+      clearAllTimers();
+      $('toastWrap').innerHTML = '';
+      localStorage.removeItem(SAVE_KEY);
+      S = null;
+      syncTitleButtons();
+      show('scr-title');
+    },
+  });
 });
 
-function renderElBars(){
-  const wrap=$('elBars'); wrap.innerHTML='';
-  EL_KEYS.forEach(k=>{
-    const e=ELEMENTS[k], st=S.elements[k], next=XP_NEXT(st.level);
-    const pct=clamp(st.xp/next*100,0,100);
-    const row=document.createElement('div'); row.className='el-bar';
-    row.innerHTML=`<div class="ic" style="color:${e.color};background:${e.color}22;border-color:${e.color}66">${svgIcon(e.icon, 16)}</div>
-      <div><div style="display:flex;justify-content:space-between;color:${e.color};font-weight:bold;">
-        <span>${e.name}</span><span>Lv ${st.level}</span></div>
-        <div class="bar" style="--c:${e.color}"><i style="width:${pct}%"></i></div></div>
-      <div style="color:var(--ink-dim);text-align:right;">${st.xp}/${next}<br>XP</div>`;
+function renderTrail() {
+  updateAIStatusChip();
+  const streakCount = S.streak ? S.streak.count : 0;
+  const cap = maxStreakFor(S);
+  const streakBonusPct = Math.max(0, streakCount - 1) * 10;
+  $('streakChip').textContent =
+    streakCount > 1
+      ? `Streak ${streakCount}x/${cap} (+${streakBonusPct}% XP)`
+      : `Streak ${streakCount}x/${cap}`;
+
+  $('trailRank').textContent = `${S.stats.finds} logged`;
+
+  const wrap = $('elBars');
+  wrap.innerHTML = '';
+  EL_KEYS.forEach((k) => {
+    const e = ELEMENTS[k];
+    const st = S.elements[k];
+    const next = XP_NEXT(st.level);
+    const pct = clamp((st.xp / next) * 100, 0, 100);
+    const nextTierReq = TIER_REQ.find((r) => st.level < r);
+    const nextHint = nextTierReq ? `Tier at Lv ${nextTierReq}` : 'All gear tiers unlocked';
+    const row = document.createElement('div');
+    row.className = 'el-bar';
+    row.innerHTML = `<div class="ic" style="color:${e.color};background:${e.color}22;border-color:${e.color}55">${svgIcon(e.icon, 16)}</div>
+      <div>
+        <div class="el-meta-row">
+          <span style="color:${e.color};font-weight:700;">${e.name} <span class="muted-note" style="font-size:11.5px;">· ${e.stat}</span></span>
+          <span class="mono" style="color:${e.color};font-weight:700;font-size:12px;">Lv ${st.level}</span>
+        </div>
+        <div class="bar" style="--c:${e.color}"><i style="width:${pct}%"></i></div>
+      </div>
+      <div class="el-xp mono">${st.xp}/${next}<br><span style="font-size:10.5px;">${nextHint}</span></div>`;
     wrap.appendChild(row);
   });
+
+  const callout = $('trailCallout');
+  const readyTrials = getReadyTrialCount(S);
+  const claimableQuests = getClaimableQuestCount(S);
+  if (readyTrials > 0 || claimableQuests > 0 || S.points > 0) {
+    callout.classList.remove('hidden');
+    if (readyTrials > 0) {
+      callout.innerHTML = `<div><strong style="color:var(--gold);">${readyTrials} Wildwood Trial${readyTrials === 1 ? '' : 's'} Ready</strong><div class="muted-note" style="font-size:12px;">Your stats meet the threshold to claim a Realm Seal.</div></div><button type="button" class="btn small gold-solid" id="btnJumpTrials">Open Trials</button>`;
+      $('btnJumpTrials').addEventListener('click', () => {
+        sfx.click();
+        showTab('quests');
+      });
+    } else if (S.points > 0) {
+      callout.innerHTML = `<div><strong style="color:var(--green-hi);">${S.points} Stat Point${S.points === 1 ? '' : 's'} Unspent</strong><div class="muted-note" style="font-size:12px;">Invest points into your elemental stats.</div></div><button type="button" class="btn small green" id="btnJumpHero">Open Hero</button>`;
+      $('btnJumpHero').addEventListener('click', () => {
+        sfx.click();
+        showTab('hero');
+      });
+    } else {
+      callout.innerHTML = `<div><strong style="color:var(--green-hi);">${claimableQuests} Quest Reward${claimableQuests === 1 ? '' : 's'} Ready</strong><div class="muted-note" style="font-size:12px;">Claim earned stat points in Quests.</div></div><button type="button" class="btn small green" id="btnJumpQuests">Claim</button>`;
+      $('btnJumpQuests').addEventListener('click', () => {
+        sfx.click();
+        showTab('quests');
+      });
+    }
+  } else {
+    callout.classList.add('hidden');
+    callout.innerHTML = '';
+  }
 }
 
 function renderHero() {
   $('heroName').textContent = S.name;
   $('heroTitle').textContent = heroTitle();
   const c = CLASSES[S.cls];
-  $('heroMeta').innerHTML =
-    `${c.name} · ${esc(S.pronouns)} · Relic: <b style="color:var(--gold-hi)">${c.item}</b><br>` +
-    `Specimens: ${S.stats.finds} · Realm Lv ${totalLevel()}`;
+  $('heroMeta').innerHTML = `${c.name} · ${esc(S.pronouns)} · Specimens: <span class="mono">${S.stats.finds}</span> · Best Streak: <span class="mono">${(S.streak && S.streak.best) || 0}x</span>`;
   drawAvatar($('heroAvatar'), S.avatar, avatarOpts());
   $('allocBadge').textContent = S.points > 0 ? `(${S.points})` : '';
   $('btnAlloc').disabled = S.points <= 0;
@@ -910,24 +1258,42 @@ function renderHero() {
     const st = S.elements[k];
     const row = document.createElement('div');
     row.className = 'stat-row';
-    row.innerHTML =
-      `<div class="ic" style="width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:${e.color};background:${e.color}22;border:2px solid ${e.color}66">${svgIcon(e.icon, 16)}</div>` +
-      `<div><b style="color:${e.color}">${e.stat}</b> <span class="sub">· ${e.name} · Lv ${st.level}${CLASSES[S.cls].el === k ? ' · <span style="color:var(--gold-hi)">class +15</span>' : ''}</span></div>` +
-      `<div class="v">${statOf(k)}</div>`;
+    row.innerHTML = `<div class="stat-ic" style="color:${e.color};background:${e.color}22;border-color:${e.color}55">${svgIcon(e.icon, 16)}</div>
+      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub">· ${e.name} · Lv ${st.level}${c.el === k ? ' · <span style="color:var(--gold)">Class +15</span>' : ''}</span></div>
+      <div class="v">${statOf(k)}</div>`;
     g.appendChild(row);
   });
 
+  const luck = wisLuckShift(S);
+  const maxSt = maxStreakFor(S);
+  $('heroRelicCard').innerHTML = `<div class="panel-head"><h3>Starting Relic: ${c.item}</h3><span class="seal-badge">${c.passiveTitle}</span></div>
+    <p class="muted-note">${c.passiveDesc}</p>
+    <div class="well" style="margin-top:12px; display:grid; gap:6px; font-size:12.5px;">
+      <div style="display:flex; justify-content:space-between;"><span class="muted-note">WIS Lens Luck Shift</span><span class="mono" style="color:var(--el-bloom); font-weight:700;">+${luck.toFixed(1)}% Rare/Leg</span></div>
+      <div style="display:flex; justify-content:space-between;"><span class="muted-note">END Variety Streak Cap</span><span class="mono" style="color:var(--el-fungus); font-weight:700;">${maxSt}x Max Chain</span></div>
+    </div>`;
+
+  const completedTrials = TRIALS.filter((t) => Array.isArray(S.trialsCompleted) && S.trialsCompleted.includes(t.id));
+  const sealsWrap = $('sealList');
+  sealsWrap.innerHTML = completedTrials.length
+    ? completedTrials.map((t) => `<span class="seal-badge">${svgIcon('crown', 13)} ${t.seal}</span>`).join('')
+    : '<span class="muted-note">No Realm Seals earned yet. Clear a Wildwood Trial in Quests.</span>';
+
   const deeds = [];
-  if (S.stats.finds > 0) deeds.push('First specimen logged: the Realm noticed.');
-  if (S.stats.finds >= 10) deeds.push(`${S.stats.finds} specimens chronicled.`);
-  if (S.equipped && EL_KEYS.some((k) => S.equipped[k] >= 3)) deeds.push('Bearer of Tier III relic-gear.');
-  if (totalLevel() >= 25) deeds.push('The Old Grove whispers your name.');
+  if (S.stats.finds > 0) deeds.push(`Logged ${S.stats.finds} natural specimen${S.stats.finds === 1 ? '' : 's'} (${S.stats.camFinds} via Field Lens).`);
+  if (S.streak && S.streak.best >= 3) deeds.push(`Achieved a ${S.streak.best}x elemental variety streak.`);
+  if (S.equipped && EL_KEYS.some((k) => S.equipped[k] >= 3)) deeds.push('Equipped Tier III masterwork relic gear.');
+  if (totalLevel() >= 25) deeds.push('The Old Grove recognizes your footsteps.');
   $('deedList').innerHTML = deeds.length
-    ? deeds.map((d) => `<div>${d}</div>`).join('')
-    : '<div>No deeds yet. The trail awaits.</div>';
+    ? deeds.map((d) => `<div>${esc(d)}</div>`).join('')
+    : '<div>No deeds recorded yet. Step onto the trail.</div>';
 }
+
 $('btnAlloc').addEventListener('click', () => {
-  if (S.points > 0) openAllocModal();
+  if (S.points > 0) {
+    sfx.click();
+    openAllocModal();
+  }
 });
 
 let allocTmp = null;
@@ -936,20 +1302,29 @@ function openAllocModal() {
   renderAllocModal();
   openModal();
 }
+
 function renderAllocModal() {
   const box = $('modalBox');
   const rows = EL_KEYS.map((k) => {
     const e = ELEMENTS[k];
     return `<div class="stat-row">
-      <div style="width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:${e.color};background:${e.color}22;border:2px solid ${e.color}66">${svgIcon(e.icon, 16)}</div>
-      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub">now ${statOf(k) + allocTmp.add[k]}${allocTmp.add[k] ? ` <span style="color:var(--green-hi)">(+${allocTmp.add[k]})</span>` : ''}</span></div>
-      <div class="alloc-btns"><button data-k="${k}" data-d="-1" ${allocTmp.add[k] <= 0 ? 'disabled' : ''}>-</button><button data-k="${k}" data-d="1" ${allocTmp.pts <= 0 ? 'disabled' : ''}>+</button></div>
+      <div class="stat-ic" style="color:${e.color};background:${e.color}22;border-color:${e.color}55">${svgIcon(e.icon, 16)}</div>
+      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub mono">now ${statOf(k) + allocTmp.add[k]}${allocTmp.add[k] ? ` <span style="color:var(--green-hi)">(+${allocTmp.add[k]})</span>` : ''}</span></div>
+      <div class="alloc-btns">
+        <button type="button" data-k="${k}" data-d="-1" aria-label="Decrease ${e.stat}" ${allocTmp.add[k] <= 0 ? 'disabled' : ''}>-</button>
+        <button type="button" data-k="${k}" data-d="1" aria-label="Increase ${e.stat}" ${allocTmp.pts <= 0 ? 'disabled' : ''}>+</button>
+      </div>
     </div>`;
   }).join('');
-  box.innerHTML = `<h2 class="rune-title" style="font-size:1.1rem;">LEVEL UP: Allocate Points</h2>
-    <p style="color:var(--ink-dim);font-size:13px;margin:8px 0 12px;">The Realm grants you <b style="color:var(--gold-hi)">${allocTmp.pts}</b> point${allocTmp.pts === 1 ? '' : 's'}. Spend them among the five elements.</p>
+
+  box.innerHTML = `<h2 id="modalTitle" class="rune-title" style="font-size:1.2rem;">Allocate Stat Points</h2>
+    <p class="muted-note" style="margin:8px 0 14px;">Remaining points: <b class="mono" style="color:var(--gold)">${allocTmp.pts}</b>. Invest in stats to raise WIS luck, END streak capacity, and Trial power.</p>
     <div class="stat-grid">${rows}</div>
-    <button class="btn green block" id="btnAllocDone" style="margin-top:14px;">Confirm</button>`;
+    <div style="display:flex; gap:10px; margin-top:14px;">
+      <button type="button" class="btn ghost" id="btnAllocCancel" style="flex:1;">Cancel</button>
+      <button type="button" class="btn green" id="btnAllocDone" style="flex:2;">Confirm Allocation</button>
+    </div>`;
+
   box.querySelectorAll('.alloc-btns button').forEach((b) => {
     b.addEventListener('click', () => {
       const k = b.dataset.k;
@@ -957,8 +1332,7 @@ function renderAllocModal() {
       if (d > 0 && allocTmp.pts > 0) {
         allocTmp.add[k]++;
         allocTmp.pts--;
-      }
-      if (d < 0 && allocTmp.add[k] > 0) {
+      } else if (d < 0 && allocTmp.add[k] > 0) {
         allocTmp.add[k]--;
         allocTmp.pts++;
       }
@@ -966,6 +1340,12 @@ function renderAllocModal() {
       renderAllocModal();
     });
   });
+
+  $('btnAllocCancel').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+  });
+
   $('btnAllocDone').addEventListener('click', () => {
     EL_KEYS.forEach((k) => {
       S.alloc[k] += allocTmp.add[k];
@@ -974,7 +1354,7 @@ function renderAllocModal() {
     save();
     closeModal();
     sfx.level();
-    renderAll();
+    renderActiveView();
   });
 }
 
@@ -987,25 +1367,26 @@ function renderGear() {
     const maxT = unlockedTier(st.level);
     const row = document.createElement('div');
     row.className = 'gear-row';
-    row.innerHTML = `<h4 style="color:${e.color}"><span style="display:inline-flex;align-items:center;gap:6px">${svgIcon(e.icon, 16)} ${e.name} <span style="color:var(--ink-dim);font-size:12px;">· ${e.stat}</span></span><span style="color:var(--ink-dim);font-size:12px;">Lv ${st.level}</span></h4>`;
+    row.innerHTML = `<h4 style="color:${e.color}"><span style="display:inline-flex;align-items:center;gap:6px">${svgIcon(e.icon, 16)} ${e.name} <span class="muted-note" style="font-size:12px;">· ${e.stat}</span></span><span class="mono" style="color:var(--ink-dim);font-size:12px;">Lv ${st.level}</span></h4>`;
     const tg = document.createElement('div');
     tg.className = 'tier-grid';
     for (let t = 1; t <= 3; t++) {
       const un = maxT >= t;
       const eqd = S.equipped[k] === t;
       const d = document.createElement('button');
+      d.type = 'button';
       d.className = 'tier' + (un ? ' unlocked' : '') + (eqd ? ' equipped' : '');
+      d.disabled = !un;
+      d.setAttribute('aria-pressed', String(eqd));
       d.innerHTML = `<span class="gi">${svgIcon(e.gicon[t - 1], 22)}</span><span>${e.gear[t - 1]}</span>
-        ${un ? `<span style="color:var(--gold-hi);font-size:11px;">+${TIER_BONUS[t - 1]} ${e.stat}${eqd ? ' · WORN' : ''}</span>` : `<span class="lock">${svgIcon('lock', 12)} Lv ${TIER_REQ[t - 1]}</span>`}`;
+        ${un ? `<span class="mono" style="color:var(--gold);font-size:11px;">+${TIER_BONUS[t - 1]} ${e.stat}${eqd ? ' · WORN' : ''}</span>` : `<span class="lock">${svgIcon('lock', 12)} Lv ${TIER_REQ[t - 1]}</span>`}`;
       if (un) {
         d.addEventListener('click', () => {
           S.equipped[k] = S.equipped[k] === t ? 0 : t;
           sfx.click();
           save();
-          renderGear();
-          renderHeader();
-          renderHero();
-          burstAtEl(d, [e.color, '#f2d060'], 18);
+          renderActiveView();
+          burstAtEl(d, [e.color, '#e5bf52'], 18);
         });
       }
       tg.appendChild(d);
@@ -1016,24 +1397,144 @@ function renderGear() {
 }
 
 function renderCodex() {
+  const filtersWrap = $('codexFilters');
+  filtersWrap.innerHTML = '';
+
+  const filterDefs = [{ key: 'all', label: 'All' }, ...EL_KEYS.map((k) => ({ key: k, label: ELEMENTS[k].name.split(' ')[0] }))];
+  filterDefs.forEach((fd) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const sel = codexFilter === fd.key;
+    b.className = 'pill' + (sel ? ' sel' : '');
+    b.setAttribute('aria-pressed', String(sel));
+    b.textContent = fd.label;
+    b.addEventListener('click', () => {
+      sfx.click();
+      codexFilter = fd.key;
+      renderCodex();
+    });
+    filtersWrap.appendChild(b);
+  });
+
+  const rareBtn = document.createElement('button');
+  rareBtn.type = 'button';
+  rareBtn.className = 'pill' + (codexRareOnly ? ' sel' : '');
+  rareBtn.setAttribute('aria-pressed', String(codexRareOnly));
+  rareBtn.textContent = 'Rare+';
+  rareBtn.addEventListener('click', () => {
+    sfx.click();
+    codexRareOnly = !codexRareOnly;
+    renderCodex();
+  });
+  filtersWrap.appendChild(rareBtn);
+
+  const filtered = [...S.finds]
+    .reverse()
+    .filter((f) => (codexFilter === 'all' || f.el === codexFilter) && (!codexRareOnly || f.rarity === 'rare' || f.rarity === 'legendary'));
+
+  $('codexCount').textContent = `${filtered.length}/${S.finds.length} shown · ${S.stats.camFinds} lens · ${S.stats.forages} forage`;
+  $('codexEmpty').style.display = filtered.length ? 'none' : 'block';
+
   const g = $('codexGrid');
   g.innerHTML = '';
-  $('codexEmpty').style.display = S.finds.length ? 'none' : 'block';
-  $('codexCount').textContent = `${S.finds.length} specimen${S.finds.length === 1 ? '' : 's'} chronicled · ${S.stats.camFinds} by lens, ${S.stats.forages} by hand`;
-  [...S.finds].reverse().forEach((f) => {
+  filtered.forEach((f) => {
     const e = ELEMENTS[f.el];
-    const c = document.createElement('div');
+    const c = document.createElement('button');
+    c.type = 'button';
     c.className = 'codex-card rar-' + f.rarity;
-    c.innerHTML = `${f.thumb ? `<img src="${esc(f.thumb)}" alt="">` : `<div style="aspect-ratio:1;display:flex;align-items:center;justify-content:center;color:${e.color};background:${e.color}18">${svgIcon(e.icon, 36)}</div>`}
-      <div class="cc-body"><div class="cc-name">${esc(f.name)}</div>
-      <div class="rarity rar-${f.rarity}">${RARITY.find((r) => r.key === f.rarity).name}</div>
-      <div style="color:${e.color};margin-top:4px;display:inline-flex;align-items:center;gap:4px;">${svgIcon(e.icon, 13)} +${f.xp} ${e.stat} XP</div>
-      <div style="color:var(--ink-dim);margin-top:2px;">${esc(f.date)}</div></div>`;
+    c.setAttribute('aria-label', `Inspect ${f.name}, ${f.rarity} ${e.name}`);
+    c.innerHTML = `${f.thumb ? `<img src="${esc(f.thumb)}" alt="${esc(f.name)}">` : `<div class="codex-thumb-empty" style="color:${e.color};background:${e.color}18">${svgIcon(e.icon, 36)}</div>`}
+      <div class="cc-body">
+        <div class="cc-name">${esc(f.name)}</div>
+        <div class="rarity rar-${f.rarity}">${RARITY.find((r) => r.key === f.rarity).name}</div>
+        <div class="mono" style="color:${e.color};margin-top:4px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;">${svgIcon(e.icon, 13)} +${f.xp} ${e.stat}</div>
+        <div style="color:var(--ink-dim);margin-top:2px;font-size:11px;">${esc(f.date)}</div>
+      </div>`;
+    c.addEventListener('click', () => {
+      sfx.click();
+      openCodexDetailModal(f);
+    });
     g.appendChild(c);
   });
 }
 
+function openCodexDetailModal(find) {
+  const e = ELEMENTS[find.el];
+  const rar = RARITY.find((r) => r.key === find.rarity);
+  const byCamera = find.method ? find.method !== 'forage' : Boolean(find.thumb);
+  const sourceDesc = describeFindSource(
+    byCamera,
+    find.method === 'ai'
+      ? { method: 'ai', label: find.aiLabel || 'nature', score: find.aiScore }
+      : { method: byCamera ? 'fallback' : 'forage' }
+  );
+
+  const box = $('modalBox');
+  box.innerHTML = `<div class="find-card">
+    <div class="rarity rar-${find.rarity}">${rar ? rar.name : find.rarity} Specimen</div>
+    <h2 id="modalTitle" class="rune-title" style="font-size:1.3rem;margin:6px 0;">${esc(find.name)}</h2>
+    ${find.thumb ? `<img class="find-thumb" src="${esc(find.thumb)}" alt="${esc(find.name)}">` : `<div style="color:${e.color};margin:14px 0;">${svgIcon(e.icon, 48)}</div>`}
+    <div style="font-size:14px;color:${e.color};font-weight:700;display:inline-flex;align-items:center;gap:6px;">${svgIcon(e.icon, 16)} ${e.name} · <span class="mono">+${find.xp} ${e.stat} XP</span></div>
+    <div class="muted-note" style="margin:8px 0 4px;">Logged ${esc(find.date)}</div>
+    <div class="muted-note" style="margin-bottom:16px;">${sourceDesc}</div>
+    <button type="button" class="btn ghost block" id="btnCodexClose">Close Entry</button>
+  </div>`;
+  openModal();
+  $('btnCodexClose').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+  });
+}
+
 function renderQuests() {
+  const trialWrap = $('trialList');
+  trialWrap.innerHTML = '';
+  const sealedCount = Array.isArray(S.trialsCompleted) ? S.trialsCompleted.length : 0;
+  $('trialSummary').textContent = `${sealedCount}/${TRIALS.length} sealed`;
+
+  TRIALS.forEach((t) => {
+    const ev = evaluateTrial(S, t);
+    const card = document.createElement('div');
+    card.className = 'trial-card' + (ev.eligible ? ' ready' : '') + (ev.completed ? ' done' : '');
+    const statLabels = t.elements.length === EL_KEYS.length ? 'All 5 Stats' : t.elements.map((k) => ELEMENTS[k].stat).join(' + ');
+    const pct = clamp((ev.power / ev.required) * 100, 0, 100);
+    const reqExtra = t.minElementLevel ? ` · Min Lv ${t.minElementLevel} each` : '';
+    const relicNote = ev.relicBonus > 0 ? ` (includes +${ev.relicBonus} relic)` : '';
+
+    card.innerHTML = `<div class="q-body">
+        <div class="q-name">${t.name} <span class="muted-note" style="font-size:11.5px;font-weight:600;">· ${statLabels}</span></div>
+        <div class="q-desc">${t.desc}</div>
+        <div class="bar" style="--c:${ev.completed || ev.eligible ? 'var(--green)' : 'var(--gold)'}"><i style="width:${pct}%"></i></div>
+        <div class="mono" style="font-size:11.5px;color:var(--ink-dim);margin-top:6px;">Power ${ev.power}/${ev.required}${relicNote}${reqExtra} · +${t.reward.points} pts · Seal: ${t.seal}</div>
+      </div>`;
+
+    const actionBtn = document.createElement('button');
+    actionBtn.type = 'button';
+    if (ev.completed) {
+      actionBtn.className = 'btn small ghost';
+      actionBtn.disabled = true;
+      actionBtn.textContent = 'Sealed';
+    } else if (ev.eligible) {
+      actionBtn.className = 'btn small gold-solid';
+      actionBtn.textContent = 'Attempt Trial';
+      actionBtn.addEventListener('click', () => {
+        const res = attemptTrial(S, t.id);
+        if (!res.ok) return;
+        save();
+        sfx.win();
+        burstAtEl(actionBtn, ['#e5bf52', '#7ee08d', '#ffffff'], 42);
+        toast(`Trial Cleared: ${t.name}`, `Earned ${t.seal} seal & +${res.rewardPoints} stat points`);
+        renderActiveView();
+      });
+    } else {
+      actionBtn.className = 'btn small ghost';
+      actionBtn.disabled = true;
+      actionBtn.textContent = 'Locked';
+    }
+    card.appendChild(actionBtn);
+    trialWrap.appendChild(card);
+  });
+
   const wrap = $('questList');
   wrap.innerHTML = '';
   QUESTS.forEach((q) => {
@@ -1043,12 +1544,13 @@ function renderQuests() {
     const d = document.createElement('div');
     d.className = 'quest' + (done ? ' done' : '') + (claimed ? ' claimed' : '');
     const statusIcon = claimed ? svgIcon('check', 18) : done ? svgIcon('alert', 18) : svgIcon('pending', 18);
-    d.innerHTML = `<div style="color:${claimed || done ? 'var(--green-hi)' : 'var(--gold-hi)'};display:inline-flex;">${statusIcon}</div>
+    d.innerHTML = `<div style="color:${claimed || done ? 'var(--green-hi)' : 'var(--gold)'};display:inline-flex;">${statusIcon}</div>
       <div class="q-body"><div class="q-name">${q.name}</div><div class="q-desc">${q.desc}</div>
       <div class="bar" style="--c:var(--gold)"><i style="width:${clamp((p / q.target) * 100, 0, 100)}%"></i></div>
-      <div style="font-size:12px;color:var(--ink-dim);margin-top:4px;">${p}/${q.target} · Reward: ${q.rtext}</div></div>`;
+      <div class="mono" style="font-size:11.5px;color:var(--ink-dim);margin-top:6px;">${p}/${q.target} · Reward: ${q.rtext}</div></div>`;
     if (done && !claimed) {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'btn small green';
       b.textContent = 'Claim';
       b.addEventListener('click', () => {
@@ -1057,10 +1559,9 @@ function renderQuests() {
         S.points += q.reward.points || 0;
         save();
         sfx.win();
-        burstAtEl(b, ['#f2d060', '#7de081'], 36);
-        toast(`Quest complete: <b>${q.name}</b> (${q.rtext}).`);
-        renderQuests();
-        renderHero();
+        burstAtEl(b, ['#e5bf52', '#7ee08d'], 36);
+        toast('Quest complete', `${q.name} (${q.rtext})`);
+        renderActiveView();
       });
       d.appendChild(b);
     }
@@ -1068,38 +1569,27 @@ function renderQuests() {
   });
 }
 
-/* ---------------- Modal Helpers ---------------- */
-function openModal() {
-  $('modalWrap').classList.remove('hidden');
-}
-function closeModal() {
-  $('modalWrap').classList.add('hidden');
-  $('modalBox').innerHTML = '';
-}
-$('modalWrap').addEventListener('click', (e) => {
-  if (e.target === $('modalWrap') && !$('modalBox').dataset.locked) closeModal();
-});
-
 /* ---------------- Progression Engine ---------------- */
 let pendingLevelUps = 0;
-function addXP(elKey, amt) {
+function addXP(elKey, amt, { deferSave = false } = {}) {
   const result = applyElementXP(S, elKey, amt);
   if (result.leveled) {
     pendingLevelUps += result.levelsGained;
     sfx.level();
     const e = ELEMENTS[elKey];
-    burst(innerWidth / 2, innerHeight / 2, [e.color, '#f2d060', '#7de081', '#ffffff'], 90, 8);
-    toast(`<b>${e.name}</b> reached <b>Level ${result.newLevel}</b> (+${result.levelsGained * 2} stat points)`);
-    if (result.newlyUnlockedTier) {
-      const tierIdx = result.newlyUnlockedTier - 1;
-      setTimeout(
-        () => toast(`TIER ${['I', 'II', 'III'][tierIdx]} UNLOCKED: <b>${e.gear[tierIdx]}</b>`),
-        1200
+    burst(innerWidth / 2, innerHeight / 2, [e.color, '#e5bf52', '#7ee08d', '#ffffff'], 70, 7);
+    toast(`${e.name} Lv ${result.newLevel}`, `+${result.levelsGained * 2} stat points`);
+    result.newlyUnlockedTiers.forEach((tierNum, idx) => {
+      const tierIdx = tierNum - 1;
+      scheduleTimer(
+        () => toast(`Tier ${['I', 'II', 'III'][tierIdx]} Unlocked`, e.gear[tierIdx]),
+        700 + idx * 500
       );
-    }
+    });
   }
-  save();
+  if (!deferSave) save();
 }
+
 function maybeOpenAlloc() {
   if (pendingLevelUps > 0 && S.points > 0 && $('modalWrap').classList.contains('hidden')) {
     pendingLevelUps = 0;
@@ -1151,11 +1641,13 @@ $('fileInput').addEventListener('change', (e) => {
   if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 
   const rd = new FileReader();
+  rd.onerror = () => toast('Unreadable file', 'Could not read that photo file. Please try another image.');
+  rd.onabort = () => toast('Read cancelled', 'Photo reading was interrupted.');
   rd.onload = () => {
     const img = new Image();
     img.onload = () => {
       if (!img.width || !img.height) {
-        toast('The Realm could not read that image.');
+        toast('Unreadable image', 'The Realm could not decode that photo.');
         return;
       }
       const tc = document.createElement('canvas');
@@ -1169,12 +1661,12 @@ $('fileInput').addEventListener('change', (e) => {
         thumb = tc.toDataURL('image/jpeg', 0.6);
       } catch (err) {}
 
-      runScan(async () => {
+      runScan('lens', async () => {
         const classification = await classifySpecimenImage(tc, rd.result);
         completeFind(classification.elKey, thumb, true, classification);
       });
     };
-    img.onerror = () => toast('The Realm could not read that image.');
+    img.onerror = () => toast('Unreadable image', 'The Realm could not decode that photo.');
     img.src = rd.result;
   };
   rd.readAsDataURL(f);
@@ -1183,80 +1675,133 @@ $('fileInput').addEventListener('change', (e) => {
 $('btnForage').addEventListener('click', () => {
   sfx.click();
   const elKey = pick(EL_KEYS);
-  runScan(() => completeFind(elKey, null, false, { method: 'forage' }));
+  runScan('forage', () => completeFind(elKey, null, false, { method: 'forage' }));
 });
 
-function runScan(cb) {
+async function runScan(mode, cb) {
+  const isLens = mode === 'lens';
+  $('scanText').textContent = isLens
+    ? 'Analyzing specimen via on-device AI'
+    : 'Searching nearby undergrowth';
+  $('scanDots').textContent = '.';
   $('scanZone').classList.remove('hidden');
+  $('harvestBtn').classList.add('scanning');
+  $('harvestBtn').setAttribute('aria-busy', 'true');
   $('harvestBtn').disabled = true;
   $('btnForage').disabled = true;
+
   let dots = 0;
   const iv = setInterval(() => {
     dots = (dots + 1) % 3;
     $('scanDots').textContent = '.'.repeat(1 + dots);
-  }, 240);
-  [392, 440, 494, 587].forEach((f, i) => beep(f, 0.07, 'triangle', 0.07, i * 0.22));
-  setTimeout(async () => {
+  }, 220);
+
+  [392, 440, 494, 587].forEach((f, i) => beep(f, 0.06, 'triangle', 0.06, i * 0.14));
+
+  const minDelayMs = prefersReducedMotion() ? 180 : isLens ? 620 : 380;
+  const minBeat = new Promise((resolve) => setTimeout(resolve, minDelayMs));
+
+  try {
+    await Promise.all([minBeat, Promise.resolve().then(() => cb())]);
+  } catch (err) {
+    console.warn('Harvest scan error:', err);
+    toast('Harvest interrupted', 'Please try capturing again.');
+  } finally {
     clearInterval(iv);
     $('scanZone').classList.add('hidden');
-    try {
-      await cb();
-    } finally {
-      $('harvestBtn').disabled = false;
-      $('btnForage').disabled = false;
-    }
-  }, 1100);
+    $('harvestBtn').classList.remove('scanning');
+    $('harvestBtn').removeAttribute('aria-busy');
+    $('harvestBtn').disabled = false;
+    $('btnForage').disabled = false;
+  }
 }
 
 function completeFind(elKey, thumb, byCamera, classification) {
-  const rarity = rollRarity();
+  const mode = byCamera ? 'lens' : 'forage';
+  const rarity = rollRarityForHarvest(mode, S);
   const spec = makeSpecimen(elKey, rarity);
+
+  let streakRes = null;
+  if (byCamera) {
+    streakRes = updateTrailStreak(S, elKey);
+  }
+
+  const xpResult = computeHarvestXP(spec.xp, {
+    byCamera,
+    aiMatched: classification && classification.method === 'ai',
+    streakCount: byCamera && streakRes ? streakRes.count : 1,
+    isClassElement: CLASSES[S.cls].el === elKey,
+  });
+
   S.finds.push({
     el: elKey,
     name: spec.name,
     rarity: rarity.key,
-    xp: spec.xp,
+    xp: xpResult.finalXp,
     thumb,
+    method: classification ? classification.method : byCamera ? 'fallback' : 'forage',
+    aiLabel: classification && classification.label ? classification.label : null,
+    aiScore: classification && Number.isFinite(classification.score) ? classification.score : null,
     date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
   });
+
   S.stats.finds++;
   if (byCamera) S.stats.camFinds++;
   else S.stats.forages++;
+
   if (rarity.key === 'legendary' || rarity.key === 'rare') sfx.rare();
   else sfx.find();
-  addXP(elKey, spec.xp);
+
+  addXP(elKey, xpResult.finalXp, { deferSave: true });
   save();
-  showFindCard(elKey, spec, rarity, thumb, byCamera, classification);
-  renderAll();
+
+  showFindCard(elKey, spec, xpResult, rarity, thumb, byCamera, classification, streakRes);
+  renderActiveView();
 }
 
-function showFindCard(elKey, spec, rarity, thumb, byCamera, classification) {
+function showFindCard(elKey, spec, xpResult, rarity, thumb, byCamera, classification, streakRes) {
   const e = ELEMENTS[elKey];
   const box = $('modalBox');
-  box.dataset.locked = '1';
   const sourceNote = describeFindSource(byCamera, classification);
+  const bonusChips = xpResult.bonuses
+    .map((b) => `<span class="bonus-chip">${esc(b.label)}</span>`)
+    .join('');
+  const graceNote = streakRes && streakRes.heldByGrace ? '<div class="muted-note" style="color:var(--green-hi);font-size:12px;margin-top:4px;">Leaf Cloak held your variety streak!</div>' : '';
+
   box.innerHTML = `<div class="find-card">
     <div class="rarity rar-${rarity.key}">${rarity.name} Specimen</div>
-    <h2 class="rune-title" style="font-size:1.25rem;margin:6px 0;">${esc(spec.name)}</h2>
-    ${thumb ? `<img class="find-thumb" src="${esc(thumb)}" alt="specimen photo">` : `<div style="color:${e.color};margin:14px 0;">${svgIcon(e.icon, 48)}</div>`}
-    <div style="font-size:14px;color:${e.color};font-weight:bold;display:inline-flex;align-items:center;gap:6px;">${svgIcon(e.icon, 16)} ${e.name}: +${spec.xp} ${e.stat} XP</div>
-    <div style="font-size:12px;color:var(--ink-dim);margin:8px 0 14px;">${sourceNote}</div>
-    <button class="btn green block" id="btnFindOk">Add to Codex</button>
+    <h2 id="modalTitle" class="rune-title" style="font-size:1.3rem;margin:6px 0;">${esc(spec.name)}</h2>
+    ${thumb ? `<img class="find-thumb" src="${esc(thumb)}" alt="${esc(spec.name)}">` : `<div style="color:${e.color};margin:14px 0;">${svgIcon(e.icon, 48)}</div>`}
+    <div style="font-size:15px;color:${e.color};font-weight:700;display:inline-flex;align-items:center;gap:6px;">${svgIcon(e.icon, 16)} ${e.name} · <span class="mono">+${xpResult.finalXp} ${e.stat} XP</span></div>
+    <div class="bonus-chips"><span class="bonus-chip">Base ${xpResult.baseXp} XP</span>${bonusChips}</div>
+    ${graceNote}
+    <div class="muted-note" style="margin:8px 0 16px;">${sourceNote}</div>
+    <button type="button" class="btn green block" id="btnFindOk">Add to Codex</button>
   </div>`;
-  openModal();
+
+  openModal({ locked: true });
   const mc = $('modalBox').getBoundingClientRect();
-  burst(mc.left + mc.width / 2, mc.top + mc.height / 2, [e.color, '#f2d060', '#ffffff'], rarity.key === 'legendary' ? 90 : 40, 7);
+  burst(mc.left + mc.width / 2, mc.top + mc.height / 2, [e.color, '#e5bf52', '#ffffff'], rarity.key === 'legendary' ? 80 : 38, 7);
+
   $('btnFindOk').addEventListener('click', () => {
     sfx.click();
-    delete box.dataset.locked;
     closeModal();
-    setTimeout(maybeOpenAlloc, 250);
+    scheduleTimer(maybeOpenAlloc, 220);
   });
 }
 
 /* ---------------- Boot ---------------- */
 (function boot() {
+  const elRow = $('titleElements');
+  if (elRow) {
+    elRow.innerHTML = EL_KEYS.map((k) => {
+      const e = ELEMENTS[k];
+      return `<span class="el-chip" style="border-color:${e.color}44"><span style="color:${e.color};display:inline-flex;">${svgIcon(e.icon, 14)}</span>${e.stat} · ${e.name.split(' ')[0]}</span>`;
+    }).join('');
+  }
+
   syncTitleButtons();
+
   const cv = $('titleEmblem');
   const ctx = cv.getContext('2d');
   const px = (x, y, w, h, c) => {
@@ -1266,15 +1811,16 @@ function showFindCard(elKey, spec, rarity, thumb, byCamera, classification) {
   px(8, 4, 8, 4, '#2f5d3a');
   px(7, 8, 10, 8, '#3f7a4c');
   px(6, 10, 12, 6, '#2f5d3a');
-  px(9, 10, 6, 2, '#08120c');
-  px(11, 10, 2, 2, '#f2d060');
-  px(11, 4, 2, 10, '#c9a227');
-  px(7, 16, 10, 2, '#c9a227');
+  px(9, 10, 6, 2, '#09130d');
+  px(11, 10, 2, 2, '#f5d873');
+  px(11, 4, 2, 10, '#e5bf52');
+  px(7, 16, 10, 2, '#e5bf52');
   px(10, 18, 4, 3, '#2f5d3a');
-  px(4, 8, 2, 4, '#4caf50');
-  px(18, 8, 2, 4, '#4caf50');
-  px(4, 6, 1, 2, '#7de081');
-  px(19, 6, 1, 2, '#7de081');
+  px(4, 8, 2, 4, '#4fb865');
+  px(18, 8, 2, 4, '#4fb865');
+  px(4, 6, 1, 2, '#7ee08d');
+  px(19, 6, 1, 2, '#7ee08d');
+
   show('scr-title');
 })();
 </script>

@@ -329,7 +329,13 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.equal(/^\s*import\s+[^('"]*https?:\/\//m.test(indexHtml), false);
   assert.match(indexHtml, /await\s+import\(\s*['"]https:\/\/cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers/);
   assert.match(indexHtml, /<link\s+rel="manifest"\s+href="manifest\.json">/);
+  assert.match(indexHtml, /<link\s+rel="stylesheet"\s+href="styles\.css">/);
+  assert.match(indexHtml, /<link\s+rel="icon"[^>]+href="icons\/icon\.svg">/);
   assert.match(indexHtml, /navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js['"]\s*\)/);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'styles.css')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-512.png')), true);
 
   // Verify every symbol imported from ./game-logic.js exists as an export
   const importMatch = indexHtml.match(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/game-logic\.js['"]/);
@@ -351,18 +357,27 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
-  // Verify manifest.json
+  // Verify manifest.json and declared icons
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'manifest.json'), 'utf8'));
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.display, 'standalone');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+  for (const icon of manifest.icons) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
+  }
 
-  // Verify sw.js syntax and required shell assets
+  // Verify sw.js syntax and required v2 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
+  assert.match(swCode, /verdant-knight-shell-v2/);
   assert.match(swCode, /\.\/index\.html/);
+  assert.match(swCode, /\.\/styles\.css/);
   assert.match(swCode, /\.\/game-logic\.js/);
   assert.match(swCode, /\.\/manifest\.json/);
+  assert.match(swCode, /\.\/icons\/icon\.svg/);
+  assert.match(swCode, /\.\/icons\/icon-192\.png/);
+  assert.match(swCode, /\.\/icons\/icon-512\.png/);
 });
 
 test('applyElementXP guards invalid amounts and records multi-tier unlocks', () => {
