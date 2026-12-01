@@ -14,6 +14,9 @@ const {
   SKINS,
   HAIRCOL,
   QUESTS,
+  TRIALS,
+  FORAGE_RARITY,
+  HARVEST_TUNING,
   freshState,
   validateSaveData,
   loadSave,
@@ -23,9 +26,18 @@ const {
   totalLevel,
   unlockedTier,
   heroTitle,
+  maxStreakFor,
+  wisLuckShift,
   applyElementXP,
   rollRarity,
+  rollRarityForHarvest,
+  updateTrailStreak,
+  computeHarvestXP,
   makeSpecimen,
+  evaluateTrial,
+  attemptTrial,
+  getClaimableQuestCount,
+  getReadyTrialCount,
   mapLabelToElement,
   describeFindSource,
   classifyPixelsFallback,
@@ -351,4 +363,156 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.match(swCode, /\.\/index\.html/);
   assert.match(swCode, /\.\/game-logic\.js/);
   assert.match(swCode, /\.\/manifest\.json/);
+});
+
+test('applyElementXP guards invalid amounts and records multi-tier unlocks', () => {
+  const s = freshState(makeDraft({ cls: 'oak' }));
+  assert.deepEqual(applyElementXP(s, 'leaf', 0), {
+    leveled: false,
+    levelsGained: 0,
+    newLevel: 1,
+    newlyUnlockedTier: null,
+    newlyUnlockedTiers: [],
+  });
+  assert.deepEqual(applyElementXP(s, 'leaf', -25), {
+    leveled: false,
+    levelsGained: 0,
+    newLevel: 1,
+    newlyUnlockedTier: null,
+    newlyUnlockedTiers: [],
+  });
+  assert.deepEqual(applyElementXP(s, 'leaf', Number.NaN), {
+    leveled: false,
+    levelsGained: 0,
+    newLevel: 1,
+    newlyUnlockedTier: null,
+    newlyUnlockedTiers: [],
+  });
+
+  // Jump straight from Lv 1 to Lv 5 (needs 100 + 200 + 300 + 400 = 1000 XP)
+  const jump = applyElementXP(s, 'leaf', 1000);
+  assert.equal(jump.newLevel, 5);
+  assert.equal(jump.levelsGained, 4);
+  assert.deepEqual(jump.newlyUnlockedTiers, [1, 2]);
+  assert.equal(jump.newlyUnlockedTier, 2);
+  assert.equal(s.equipped.leaf, 2);
+});
+
+test('validateSaveData normalizes legacy v1 saves and rejects invalid equipped/streak/trial payloads', () => {
+  const valid = freshState(makeDraft());
+  const legacy = { ...valid };
+  delete legacy.streak;
+  delete legacy.trialsCompleted;
+
+  const normalized = validateSaveData(legacy);
+  assert.ok(normalized);
+  assert.deepEqual(normalized.streak, { count: 0, lastEl: null, best: 0, graceUsed: false });
+  assert.deepEqual(normalized.trialsCompleted, []);
+
+  // Equipped tier higher than unlocked tier for current element level must be rejected
+  assert.equal(
+    validateSaveData({ ...freshState(makeDraft()), equipped: { ...valid.equipped, bark: 1 } }),
+    null
+  );
+  assert.equal(
+    validateSaveData({ ...freshState(makeDraft()), trialsCompleted: ['not_a_real_trial'] }),
+    null
+  );
+  assert.equal(
+    validateSaveData({ ...freshState(makeDraft()), streak: { count: -1, lastEl: null, best: 0, graceUsed: false } }),
+    null
+  );
+  assert.equal(
+    validateSaveData({
+      ...freshState(makeDraft()),
+      finds: [{ el: 'bark', name: 'Oak', rarity: 'common', xp: 30, thumb: null, date: 'Oct 9', aiScore: 1.5 }],
+    }),
+    null
+  );
+});
+
+test('Lens vs Forage XP/rarity, WIS luck cap, and Trail Variety Streak work as specified', () => {
+  const oak = freshState(makeDraft({ cls: 'oak' }));
+  const lensXp = computeHarvestXP(35, {
+    byCamera: true,
+    aiMatched: true,
+    streakCount: 3,
+    isClassElement: true,
+  });
+  // round(35 * 1.25 * 1.15 * 1.2 * 1.1) = 66
+  assert.equal(lensXp.finalXp, 66);
+  assert.equal(lensXp.bonuses.length, 4);
+
+  const forageXp = computeHarvestXP(35, {
+    byCamera: false,
+    aiMatched: false,
+    streakCount: 5,
+    isClassElement: false,
+  });
+  assert.equal(forageXp.finalXp, 21);
+  assert.equal(computeHarvestXP(0, { byCamera: false }).finalXp, 1);
+
+  // Forage uses FORAGE_RARITY (common 78%)
+  assert.equal(FORAGE_RARITY[0].w, 78);
+  assert.equal(rollRarityForHarvest('forage', oak, () => 0.75).key, 'common');
+  assert.equal(rollRarityForHarvest('forage', oak, () => 0.996).key, 'legendary');
+
+  // WIS luck shift boundary checks (min 0, cap 6, Wild Mystic +15 WIS = 1.8 + 1.5 Seed Talisman = 3.3)
+  assert.equal(wisLuckShift(oak), 0);
+  const wild = freshState(makeDraft({ cls: 'wild' }));
+  assert.equal(wisLuckShift(wild), 3.3);
+  wild.alloc.bloom = 500;
+  assert.equal(wisLuckShift(wild), HARVEST_TUNING.wisLuckCap + 1.5);
+
+  // Trail streak progression + Wind Strider grace + Marrow Ward cap
+  assert.equal(maxStreakFor(oak), 5);
+  const marrow = freshState(makeDraft({ cls: 'marrow' }));
+  assert.equal(maxStreakFor(marrow), 7); // 5 base + 1 from 25 END (+15 class) + 1 relic
+
+  const wind = freshState(makeDraft({ cls: 'wind' }));
+  assert.equal(updateTrailStreak(wind, 'bark').count, 1);
+  assert.equal(updateTrailStreak(wind, 'leaf').count, 2);
+  // First duplicate held by Wind Strider grace
+  const held = updateTrailStreak(wind, 'leaf');
+  assert.equal(held.count, 2);
+  assert.equal(held.heldByGrace, true);
+  // Second consecutive duplicate breaks streak
+  const broken = updateTrailStreak(wind, 'leaf');
+  assert.equal(broken.count, 1);
+  assert.equal(broken.heldByGrace, false);
+  assert.equal(wind.streak.best, 2);
+});
+
+test('Wildwood Trials, Class Relic Trial bonuses, and HUD badge counters resolve accurately', () => {
+  const oak = freshState(makeDraft({ cls: 'oak' }));
+  // Oak starts at DEF 25 + DEX 10 + Bark Shield (+3) = 38 / 42 for Briar Crossing
+  const initialEval = evaluateTrial(oak, TRIALS[0]);
+  assert.equal(initialEval.power, 38);
+  assert.equal(initialEval.relicBonus, 3);
+  assert.equal(initialEval.eligible, false);
+  assert.equal(attemptTrial(oak, 't_briar').reason, 'requirements-unmet');
+  assert.equal(getReadyTrialCount(oak), 0);
+
+  // Level Bark to 2 -> +3 DEF +4 Tier I Bark Greaves = 32 DEF => 32 + 10 + 3 = 45 >= 42
+  applyElementXP(oak, 'bark', 100);
+  assert.equal(getReadyTrialCount(oak), 1);
+
+  const cleared = attemptTrial(oak, 't_briar');
+  assert.equal(cleared.ok, true);
+  assert.equal(cleared.rewardPoints, 2);
+  assert.equal(cleared.seal, 'Briar-Walker');
+  assert.ok(oak.trialsCompleted.includes('t_briar'));
+  // Idempotent guard
+  assert.equal(attemptTrial(oak, 't_briar').reason, 'already-completed');
+
+  // Crown trial requires minElementLevel 3 across all 5 elements
+  const crown = TRIALS.find((t) => t.id === 't_crown');
+  oak.alloc.bark = 200; // high power, low other levels
+  assert.equal(evaluateTrial(oak, crown).meetsPower, true);
+  assert.equal(evaluateTrial(oak, crown).meetsLevelReq, false);
+  assert.equal(evaluateTrial(oak, crown).eligible, false);
+
+  // Quest q_trial1 becomes claimable
+  assert.equal(QUESTS.find((q) => q.id === 'q_trial1').prog(oak), 1);
+  assert.ok(getClaimableQuestCount(oak) >= 1);
 });

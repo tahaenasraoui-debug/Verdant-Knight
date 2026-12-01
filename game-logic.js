@@ -1,6 +1,6 @@
 /**
- * Pure RPG mechanics, persistence validation, and specimen classification helpers
- * for The Verdant Knight: Chronicles of the Realm.
+ * Pure RPG mechanics, progression formulas, persistence validation, and specimen
+ * classification helpers for The Verdant Knight: Chronicles of the Realm.
  */
 
 export const SAVE_KEY = 'verdantKnightSave_v1';
@@ -11,7 +11,7 @@ export const ELEMENTS = {
     name: 'Bark & Timber',
     stat: 'DEF',
     icon: 'bark',
-    color: '#c98a4a',
+    color: '#dfa160',
     gear: ['Bark Greaves', 'Ironwood Cuirass', 'Ancient Sylvan Plate'],
     gicon: ['greaves', 'timber', 'shield'],
     pre: ['Gnarled', 'Ironbark', 'Mossback', 'Split-Oak', 'Emberwood', 'Whorled', 'Storm-Splintered', 'Elder'],
@@ -23,7 +23,7 @@ export const ELEMENTS = {
     name: 'Foliage & Needles',
     stat: 'DEX',
     icon: 'leaf',
-    color: '#4caf50',
+    color: '#67cc6b',
     gear: ['Leaf Wraps', 'Briar Hood', 'Wind-Runner Mantle'],
     gicon: ['leaf', 'leaf', 'mantle'],
     pre: ['Whisper', 'Silver', 'Dancing', 'Serrated', 'Duskwoven', 'Fleet', 'Emerald', 'Sighing'],
@@ -35,7 +35,7 @@ export const ELEMENTS = {
     name: 'Stones & Minerals',
     stat: 'STR',
     icon: 'stone',
-    color: '#9aa3ad',
+    color: '#b3bec8',
     gear: ['Flint Dagger', 'Basalt Mace', 'Granite Greatsword'],
     gicon: ['sword', 'hammer', 'sword'],
     pre: ['Veined', 'Thunder', 'River-Worn', 'Obsidian', 'Graven', 'Ironvein', 'Slumbering', 'Starfall'],
@@ -47,7 +47,7 @@ export const ELEMENTS = {
     name: 'Flowers & Berries',
     stat: 'WIS',
     icon: 'bloom',
-    color: '#e06ba7',
+    color: '#ee84ba',
     gear: ['Dandelion Charm', 'Amber Amulet', 'Bloom-Rune Circlet'],
     gicon: ['bloom', 'sparkle', 'crown'],
     pre: ['Sunfire', 'Moonpetal', 'Wild', 'Crimson', 'Gilded', 'Dewkiss', 'Humming', 'Twilight'],
@@ -59,7 +59,7 @@ export const ELEMENTS = {
     name: 'Fungi, Moss & Lichen',
     stat: 'END',
     icon: 'fungus',
-    color: '#8fbf6f',
+    color: '#a2cf83',
     gear: ['Lichen Sash', 'Mycelium Shield', 'Spore-Mother Aegis'],
     gicon: ['seed', 'shield', 'crown'],
     pre: ['Pale', 'Lantern', 'Velvet', 'Ancient', 'Speckled', 'Whispercap', 'Deepwood', 'Patient'],
@@ -78,40 +78,50 @@ export const CLASSES = {
     name: 'Oak Sentinel',
     el: 'bark',
     item: 'Bark Shield',
-    color: '#c98a4a',
+    color: '#dfa160',
     desc: 'Rooted and unbowed. The forest’s wall. +15 DEF, starts with the Bark Shield.',
+    passiveTitle: 'Bark Shield Vigil',
+    passiveDesc: '+10% Bark XP and +3 Trial Power on DEF checks.',
   },
   wind: {
     key: 'wind',
     name: 'Wind Strider',
     el: 'leaf',
     item: 'Leaf Cloak',
-    color: '#4caf50',
+    color: '#67cc6b',
     desc: 'Quick as a falling leaf, gone before it lands. +15 DEX, starts with the Leaf Cloak.',
+    passiveTitle: 'Leaf Cloak Grace',
+    passiveDesc: '+10% Foliage XP and holds Trail Streak once on a repeat element.',
   },
   earth: {
     key: 'earth',
     name: 'Earth Breaker',
     el: 'stone',
     item: 'Stone Gauntlet',
-    color: '#9aa3ad',
+    color: '#b3bec8',
     desc: 'Speaks softly, carries a mountain. +15 STR, starts with the Stone Gauntlet.',
+    passiveTitle: 'Stone Gauntlet Might',
+    passiveDesc: '+10% Stone XP and +3 Trial Power on STR checks.',
   },
   wild: {
     key: 'wild',
     name: 'Wild Mystic',
     el: 'bloom',
     item: 'Seed Talisman',
-    color: '#e06ba7',
+    color: '#ee84ba',
     desc: 'Reads omens in petals and berries. +15 WIS, starts with the Seed Talisman.',
+    passiveTitle: 'Seed Talisman Omen',
+    passiveDesc: '+10% Bloom XP and +1.5% Rare/Legendary lens luck.',
   },
   marrow: {
     key: 'marrow',
     name: 'Marrow Ward',
     el: 'fungus',
     item: 'Spore Belt',
-    color: '#8fbf6f',
+    color: '#a2cf83',
     desc: 'Endures what would fell an oak. +15 END, starts with the Spore Belt.',
+    passiveTitle: 'Spore Belt Reserves',
+    passiveDesc: '+10% Fungus XP and +1 Max Trail Variety Streak cap.',
   },
 };
 
@@ -126,9 +136,78 @@ export const RARITY = [
   { key: 'rare', name: 'Rare', w: 8, mult: 2.5 },
   { key: 'legendary', name: 'Legendary', w: 2, mult: 5 },
 ];
+export const FORAGE_RARITY = [
+  { key: 'common', name: 'Common', w: 78, mult: 1 },
+  { key: 'uncommon', name: 'Uncommon', w: 17, mult: 1.5 },
+  { key: 'rare', name: 'Rare', w: 4.5, mult: 2.5 },
+  { key: 'legendary', name: 'Legendary', w: 0.5, mult: 5 },
+];
 const RARITY_KEYS = new Set(RARITY.map((r) => r.key));
+const FIND_METHODS = new Set(['ai', 'fallback', 'forage']);
+
+export const HARVEST_TUNING = {
+  lensBonusMult: 1.25,
+  aiMatchBonusMult: 1.15,
+  forageMult: 0.6,
+  streakStepBonus: 0.1,
+  baseMaxStreak: 5,
+  maxEndStreakBonus: 2,
+  wisLuckPerPoint: 0.12,
+  wisLuckCap: 6,
+  classElementXpBonus: 0.1,
+};
 
 export const XP_NEXT = (lv) => lv * 100;
+
+export const TRIALS = [
+  {
+    id: 't_briar',
+    name: 'Briar Crossing',
+    desc: 'Thread razor-thorned thickets with keen agility and sturdy bark.',
+    elements: ['leaf', 'bark'],
+    threshold: 42,
+    reward: { points: 2 },
+    seal: 'Briar-Walker',
+  },
+  {
+    id: 't_granite',
+    name: 'Granite Gate',
+    desc: 'Heave fallen boundary stones and endure the thin mountain air.',
+    elements: ['stone', 'fungus'],
+    threshold: 54,
+    reward: { points: 2 },
+    seal: 'Stone-Breaker',
+  },
+  {
+    id: 't_glade',
+    name: 'Moonlit Glade',
+    desc: 'Read dusk-petal omens through mist and tangled canopy.',
+    elements: ['bloom', 'leaf'],
+    threshold: 66,
+    reward: { points: 3 },
+    seal: 'Petal-Seer',
+  },
+  {
+    id: 't_hollow',
+    name: 'Spore Hollow',
+    desc: 'Outlast ancient subterranean blooms beneath split-oak roots.',
+    elements: ['fungus', 'bark'],
+    threshold: 78,
+    reward: { points: 3 },
+    seal: 'Hollow-Warden',
+  },
+  {
+    id: 't_crown',
+    name: 'Crown of the Old Grove',
+    desc: 'Unite all five elements to stand before the Elder Sanctuary.',
+    elements: [...EL_KEYS],
+    threshold: 210,
+    minElementLevel: 3,
+    reward: { points: 5 },
+    seal: 'Grove-Crowned',
+  },
+];
+const TRIAL_IDS = new Set(TRIALS.map((t) => t.id));
 
 export const QUESTS = [
   {
@@ -195,6 +274,24 @@ export const QUESTS = [
     rtext: '+3 stat points',
   },
   {
+    id: 'q_streak3',
+    name: 'Trailblazer Variety',
+    desc: 'Reach a 3x elemental variety streak via camera harvests.',
+    target: 3,
+    prog: (s) => Math.min((s.streak && s.streak.best) || 0, 3),
+    reward: { points: 2 },
+    rtext: '+2 stat points',
+  },
+  {
+    id: 'q_trial1',
+    name: 'Tested by the Wild',
+    desc: 'Complete any Wildwood Trial.',
+    target: 1,
+    prog: (s) => Math.min((s.trialsCompleted && s.trialsCompleted.length) || 0, 1),
+    reward: { points: 3 },
+    rtext: '+3 stat points',
+  },
+  {
     id: 'q_apex',
     name: 'Apex Attunement',
     desc: 'Reach element level 7 (Tier III gear) in any element.',
@@ -213,6 +310,10 @@ export const esc = (s) =>
 
 function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
+function defaultStreak() {
+  return { count: 0, lastEl: null, best: 0, graceUsed: false };
 }
 
 /* ---------------- State & Persistence ---------------- */
@@ -242,6 +343,8 @@ export function freshState(draft) {
     equipped: eq,
     finds: [],
     questsClaimed: [],
+    trialsCompleted: [],
+    streak: defaultStreak(),
     muted: false,
     seenUnlocks: [],
     stats: { finds: 0, camFinds: 0, forages: 0 },
@@ -262,6 +365,7 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 /**
  * Validates parsed save data against the v1 chronicle schema.
+ * Normalizes legacy v1 saves missing optional streak/trialsCompleted fields.
  * Returns the validated state object or null if malformed/corrupted.
  */
 export function validateSaveData(data) {
@@ -288,7 +392,9 @@ export function validateSaveData(data) {
     if (!Number.isInteger(el.level) || el.level < 1) return null;
 
     if (!Number.isInteger(data.alloc[k]) || data.alloc[k] < 0) return null;
-    if (!Number.isInteger(data.equipped[k]) || data.equipped[k] < 0 || data.equipped[k] > 3) return null;
+    const eqTier = data.equipped[k];
+    if (!Number.isInteger(eqTier) || eqTier < 0 || eqTier > 3) return null;
+    if (eqTier > unlockedTier(el.level)) return null;
   }
 
   if (!Number.isInteger(data.points) || data.points < 0) return null;
@@ -305,6 +411,15 @@ export function validateSaveData(data) {
       return null;
     }
     if (typeof f.date !== 'string') return null;
+    if (f.method !== undefined && (typeof f.method !== 'string' || !FIND_METHODS.has(f.method))) {
+      return null;
+    }
+    if (f.aiLabel !== undefined && f.aiLabel !== null && typeof f.aiLabel !== 'string') {
+      return null;
+    }
+    if (f.aiScore !== undefined && f.aiScore !== null && (!Number.isFinite(f.aiScore) || f.aiScore < 0 || f.aiScore > 1)) {
+      return null;
+    }
   }
 
   if (!Array.isArray(data.questsClaimed) || !data.questsClaimed.every((q) => typeof q === 'string')) {
@@ -312,6 +427,23 @@ export function validateSaveData(data) {
   }
   if (!Array.isArray(data.seenUnlocks) || !data.seenUnlocks.every((u) => typeof u === 'string')) {
     return null;
+  }
+
+  if (data.trialsCompleted === undefined) {
+    data.trialsCompleted = [];
+  } else if (!Array.isArray(data.trialsCompleted) || !data.trialsCompleted.every((t) => typeof t === 'string' && TRIAL_IDS.has(t))) {
+    return null;
+  }
+
+  if (data.streak === undefined) {
+    data.streak = defaultStreak();
+  } else {
+    if (!isPlainObject(data.streak)) return null;
+    const { count, lastEl, best, graceUsed } = data.streak;
+    if (!Number.isInteger(count) || count < 0) return null;
+    if (lastEl !== null && (typeof lastEl !== 'string' || !EL_KEYS.includes(lastEl))) return null;
+    if (!Number.isInteger(best) || best < 0) return null;
+    if (typeof graceUsed !== 'boolean') return null;
   }
 
   if (!isPlainObject(data.stats)) return null;
@@ -385,7 +517,7 @@ export function saveState(state, storage, onNotice) {
   }
 }
 
-/* ---------------- RPG Progression & Stats ---------------- */
+/* ---------------- RPG Progression, Streaks & Trials ---------------- */
 export function statOf(state, elKey) {
   let v = 10 + (state.elements[elKey].level - 1) * 3 + state.alloc[elKey];
   if (CLASSES[state.cls].el === elKey) v += 15;
@@ -411,8 +543,38 @@ export function heroTitle(state) {
   return 'Greenhorn of the Glade';
 }
 
+export function maxStreakFor(state) {
+  const endStat = state?.elements?.fungus ? statOf(state, 'fungus') : 10;
+  const endBonus = Math.min(
+    HARVEST_TUNING.maxEndStreakBonus,
+    Math.floor(Math.max(0, endStat - 10) / 15)
+  );
+  const relicBonus = state?.cls === 'marrow' ? 1 : 0;
+  return HARVEST_TUNING.baseMaxStreak + endBonus + relicBonus;
+}
+
+export function wisLuckShift(state) {
+  const wisStat = state?.elements?.bloom ? statOf(state, 'bloom') : 10;
+  const statShift = Math.min(
+    HARVEST_TUNING.wisLuckCap,
+    Math.max(0, (wisStat - 10) * HARVEST_TUNING.wisLuckPerPoint)
+  );
+  const relicBonus = state?.cls === 'wild' ? 1.5 : 0;
+  return Math.round((statShift + relicBonus) * 100) / 100;
+}
+
 export function applyElementXP(state, elKey, amt) {
   const st = state.elements[elKey];
+  if (!Number.isFinite(amt) || amt <= 0) {
+    return {
+      leveled: false,
+      levelsGained: 0,
+      newLevel: st.level,
+      newlyUnlockedTier: null,
+      newlyUnlockedTiers: [],
+    };
+  }
+
   st.xp += amt;
   let levelsGained = 0;
   while (st.xp >= XP_NEXT(st.level)) {
@@ -422,14 +584,14 @@ export function applyElementXP(state, elKey, amt) {
     state.points += 2;
   }
 
-  let newlyUnlockedTier = null;
+  const newlyUnlockedTiers = [];
   if (levelsGained > 0) {
     const maxT = unlockedTier(st.level);
     for (let t = 1; t <= maxT; t++) {
       const key = `${elKey}:${t}`;
       if (!state.seenUnlocks.includes(key)) {
         state.seenUnlocks.push(key);
-        newlyUnlockedTier = t;
+        newlyUnlockedTiers.push(t);
       }
     }
     if (maxT > 0 && state.equipped[elKey] < maxT) {
@@ -441,7 +603,8 @@ export function applyElementXP(state, elKey, amt) {
     leveled: levelsGained > 0,
     levelsGained,
     newLevel: st.level,
-    newlyUnlockedTier,
+    newlyUnlockedTier: newlyUnlockedTiers.length ? newlyUnlockedTiers[newlyUnlockedTiers.length - 1] : null,
+    newlyUnlockedTiers,
   };
 }
 
@@ -455,6 +618,109 @@ export function rollRarity(rng = Math.random) {
   return RARITY[0];
 }
 
+function rollFromTable(table, rng = Math.random) {
+  const totalWeight = table.reduce((acc, r) => acc + r.w, 0);
+  const roll = rng() * totalWeight;
+  let acc = 0;
+  for (const r of table) {
+    acc += r.w;
+    if (roll < acc) return r;
+  }
+  return table[0];
+}
+
+export function rollRarityForHarvest(mode, state, rng = Math.random) {
+  if (mode === 'forage') {
+    return rollFromTable(FORAGE_RARITY, rng);
+  }
+  const shift = wisLuckShift(state);
+  if (shift <= 0) {
+    return rollFromTable(RARITY, rng);
+  }
+  const commonW = Math.max(45, RARITY[0].w - shift);
+  const delta = RARITY[0].w - commonW;
+  const shifted = [
+    { ...RARITY[0], w: commonW },
+    { ...RARITY[1], w: RARITY[1].w + delta * 0.5 },
+    { ...RARITY[2], w: RARITY[2].w + delta * 0.35 },
+    { ...RARITY[3], w: RARITY[3].w + delta * 0.15 },
+  ];
+  return rollFromTable(shifted, rng);
+}
+
+export function updateTrailStreak(state, elKey) {
+  if (!isPlainObject(state.streak)) {
+    state.streak = defaultStreak();
+  }
+  const cap = maxStreakFor(state);
+  const prev = state.streak;
+  let extended = false;
+  let heldByGrace = false;
+
+  if (!prev.lastEl || prev.count <= 0) {
+    prev.count = 1;
+    prev.lastEl = elKey;
+    prev.graceUsed = false;
+  } else if (prev.lastEl !== elKey) {
+    prev.count = Math.min(cap, prev.count + 1);
+    prev.lastEl = elKey;
+    prev.graceUsed = false;
+    extended = true;
+  } else if (state.cls === 'wind' && !prev.graceUsed) {
+    prev.graceUsed = true;
+    heldByGrace = true;
+  } else {
+    prev.count = 1;
+    prev.graceUsed = false;
+  }
+
+  prev.best = Math.max(prev.best || 0, prev.count);
+  const multiplier = 1 + Math.max(0, prev.count - 1) * HARVEST_TUNING.streakStepBonus;
+  return {
+    count: prev.count,
+    best: prev.best,
+    cap,
+    extended,
+    heldByGrace,
+    multiplier,
+  };
+}
+
+export function computeHarvestXP(
+  baseXp,
+  { byCamera = true, aiMatched = false, streakCount = 1, isClassElement = false } = {}
+) {
+  const safeBase = Number.isFinite(baseXp) && baseXp > 0 ? baseXp : 0;
+  let multiplier = 1;
+  const bonuses = [];
+
+  if (byCamera) {
+    multiplier *= HARVEST_TUNING.lensBonusMult;
+    bonuses.push({ id: 'lens', label: 'Field Lens +25%' });
+    if (aiMatched) {
+      multiplier *= HARVEST_TUNING.aiMatchBonusMult;
+      bonuses.push({ id: 'ai', label: 'AI Match +15%' });
+    }
+    const clampedStreak = Math.max(1, Math.floor(streakCount || 1));
+    if (clampedStreak > 1) {
+      const sMult = 1 + (clampedStreak - 1) * HARVEST_TUNING.streakStepBonus;
+      multiplier *= sMult;
+      bonuses.push({ id: 'streak', label: `Streak ${clampedStreak}x (+${Math.round((sMult - 1) * 100)}%)` });
+    }
+  } else {
+    multiplier *= HARVEST_TUNING.forageMult;
+    bonuses.push({ id: 'forage', label: 'Offline Forage 60%' });
+  }
+
+  if (isClassElement) {
+    multiplier *= 1 + HARVEST_TUNING.classElementXpBonus;
+    bonuses.push({ id: 'relic', label: 'Relic +10%' });
+  }
+
+  const finalXp = Math.max(1, Math.round(safeBase * multiplier));
+  return { baseXp: safeBase, finalXp, multiplier, bonuses };
+}
+
 export function makeSpecimen(elKey, rarity, rng = Math.random) {
   const e = ELEMENTS[elKey];
   const pickItem = (arr) => arr[Math.floor(rng() * arr.length)];
@@ -462,6 +728,70 @@ export function makeSpecimen(elKey, rarity, rng = Math.random) {
   const bonus = Math.floor(rng() * 16);
   const xp = Math.round((30 + bonus) * rarity.mult);
   return { name, xp };
+}
+
+export function evaluateTrial(state, trial) {
+  const baseSum = trial.elements.reduce((acc, k) => acc + statOf(state, k), 0);
+  let relicBonus = 0;
+  if (state.cls === 'oak' && trial.elements.includes('bark')) relicBonus += 3;
+  if (state.cls === 'earth' && trial.elements.includes('stone')) relicBonus += 3;
+
+  const power = baseSum + relicBonus;
+  const minLv = trial.minElementLevel || 1;
+  const meetsLevelReq = trial.elements.every((k) => state.elements[k].level >= minLv);
+  const meetsPower = power >= trial.threshold;
+  const completed = Array.isArray(state.trialsCompleted) && state.trialsCompleted.includes(trial.id);
+  const eligible = !completed && meetsPower && meetsLevelReq;
+
+  return {
+    id: trial.id,
+    power,
+    relicBonus,
+    required: trial.threshold,
+    minElementLevel: trial.minElementLevel || null,
+    meetsPower,
+    meetsLevelReq,
+    completed,
+    eligible,
+  };
+}
+
+export function attemptTrial(state, trialId) {
+  const trial = TRIALS.find((t) => t.id === trialId);
+  if (!trial) return { ok: false, reason: 'unknown' };
+
+  const evaluation = evaluateTrial(state, trial);
+  if (evaluation.completed) {
+    return { ok: false, reason: 'already-completed', evaluation };
+  }
+  if (!evaluation.eligible) {
+    return { ok: false, reason: 'requirements-unmet', evaluation };
+  }
+
+  if (!Array.isArray(state.trialsCompleted)) {
+    state.trialsCompleted = [];
+  }
+  state.trialsCompleted.push(trial.id);
+  const rewardPoints = trial.reward?.points || 0;
+  state.points += rewardPoints;
+
+  return {
+    ok: true,
+    trial,
+    rewardPoints,
+    seal: trial.seal,
+    evaluation: evaluateTrial(state, trial),
+  };
+}
+
+export function getClaimableQuestCount(state) {
+  if (!state) return 0;
+  return QUESTS.filter((q) => q.prog(state) >= q.target && !state.questsClaimed.includes(q.id)).length;
+}
+
+export function getReadyTrialCount(state) {
+  if (!state) return 0;
+  return TRIALS.filter((t) => evaluateTrial(state, t).eligible).length;
 }
 
 /* ---------------- Vision Label Mapping & Color Fallback ---------------- */
