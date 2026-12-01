@@ -6,13 +6,17 @@
 
 Offline-first naturalist RPG running entirely in the browser with on-device WebGPU vision inference (Transformers.js + quantized MobileNetV4). Built for the Hacktoberfest Open-Source AI Challenge (Week 1: "Touch Grass").
 
-![The Verdant Knight Gameplay Preview](docs/media/screenshot.png)
-
-<video src="docs/media/field-demo.mp4" controls="controls" width="100%"></video>
+![The Verdant Knight Walkthrough](docs/assets/demo.gif)
 
 ## Demo
 
 * **Live Web App:** [Play The Verdant Knight](https://tahaenasraoui-debug.github.io/Verdant-Knight/)
+
+## Screenshots
+
+| Desktop (`1440x900`) | Mobile (`390x844`) |
+| :---: | :---: |
+| ![The Verdant Knight Desktop](docs/assets/desktop.png) | ![The Verdant Knight Mobile](docs/assets/mobile.png) |
 
 ## Overview
 
@@ -52,7 +56,7 @@ Physical flora and landscape elements map directly to your character's RPG attri
   - Full character creation featuring archetypes, skin tones, hairstyles, colors, and war markings.
   - Unlocked and equipped gear visually updates directly on the avatar's canvas.
 - **The Field Codex:**
-  - A collectible field guide recording rarity tiers (Common to Legendary), elemental classifications, and discovery logs *(scientific taxonomy / binomial classification planned — WIP)*.
+  - A collectible field guide recording rarity tiers (Common to Legendary), elemental classifications, and discovery logs *(scientific taxonomy / binomial classification planned - WIP)*.
 - **Offline-First Shell & Persistence:**
   - App shell caching via Service Worker (`sw.js`) and PWA `manifest.json` ensures Forage Mode and progression work cleanly offline.
   - Entire application state, unlocked relics, inventory, and codex entries persist locally via `localStorage` with schema validation and automatic oldest-thumbnail pruning on storage quota limits.
@@ -92,7 +96,7 @@ Open your browser and navigate to:
 http://localhost:8000
 ```
 
-*Note: On your first online load, the browser caches the app shell via `sw.js` and downloads the quantized model weights (~15 MB). Subsequent runs—including Forage Mode without cached weights—function completely offline.*
+*Note: On your first online load, the browser caches the app shell via `sw.js` and downloads the quantized model weights (~15 MB). Subsequent runs, including Forage Mode without cached weights, function completely offline.*
 
 ### 4. Run Tests
 

@@ -10,10 +10,10 @@ export const ELEMENTS = {
     key: 'bark',
     name: 'Bark & Timber',
     stat: 'DEF',
-    icon: '🌳',
-    color: '#b07a3e',
+    icon: 'bark',
+    color: '#c98a4a',
     gear: ['Bark Greaves', 'Ironwood Cuirass', 'Ancient Sylvan Plate'],
-    gicon: ['🥾', '🪵', '🛡'],
+    gicon: ['greaves', 'timber', 'shield'],
     pre: ['Gnarled', 'Ironbark', 'Mossback', 'Split-Oak', 'Emberwood', 'Whorled', 'Storm-Splintered', 'Elder'],
     suf: ['Oak Heart', 'Pine Splinter', 'Cedar Bark', 'Root Twist', 'Timber Knot', 'Birch Curl', 'Hollow Log', 'Acorn Cap'],
     legend: 'Heart of the Old Grove',
@@ -22,10 +22,10 @@ export const ELEMENTS = {
     key: 'leaf',
     name: 'Foliage & Needles',
     stat: 'DEX',
-    icon: '🍃',
+    icon: 'leaf',
     color: '#4caf50',
     gear: ['Leaf Wraps', 'Briar Hood', 'Wind-Runner Mantle'],
-    gicon: ['🍂', '🌿', '🧥'],
+    gicon: ['leaf', 'leaf', 'mantle'],
     pre: ['Whisper', 'Silver', 'Dancing', 'Serrated', 'Duskwoven', 'Fleet', 'Emerald', 'Sighing'],
     suf: ['Fern', 'Pine Needle', 'Ivy Coil', 'Maple Blade', 'Nettle Tuft', 'Clover Sprig', 'Reed Flute', 'Willow Wand'],
     legend: 'The Last Leaf of Autumn Eternal',
@@ -34,10 +34,10 @@ export const ELEMENTS = {
     key: 'stone',
     name: 'Stones & Minerals',
     stat: 'STR',
-    icon: '🪨',
+    icon: 'stone',
     color: '#9aa3ad',
     gear: ['Flint Dagger', 'Basalt Mace', 'Granite Greatsword'],
-    gicon: ['🔪', '🔨', '🗡'],
+    gicon: ['sword', 'hammer', 'sword'],
     pre: ['Veined', 'Thunder', 'River-Worn', 'Obsidian', 'Graven', 'Ironvein', 'Slumbering', 'Starfall'],
     suf: ['Flint Shard', 'Granite Chunk', 'Quartz Chip', 'Basalt Core', 'Pebble Rune', 'Slate Plate', 'Geode Heart', 'Menhir Chip'],
     legend: 'The Mountain’s First Tooth',
@@ -46,10 +46,10 @@ export const ELEMENTS = {
     key: 'bloom',
     name: 'Flowers & Berries',
     stat: 'WIS',
-    icon: '🌸',
+    icon: 'bloom',
     color: '#e06ba7',
     gear: ['Dandelion Charm', 'Amber Amulet', 'Bloom-Rune Circlet'],
-    gicon: ['🌼', '📿', '👑'],
+    gicon: ['bloom', 'sparkle', 'crown'],
     pre: ['Sunfire', 'Moonpetal', 'Wild', 'Crimson', 'Gilded', 'Dewkiss', 'Humming', 'Twilight'],
     suf: ['Dandelion', 'Berry Cluster', 'Foxglove', 'Thistle Bloom', 'Clover Crown', 'Rosehip', 'Bluebell', 'Poppy Tear'],
     legend: 'Bloom of the First Morning',
@@ -58,10 +58,10 @@ export const ELEMENTS = {
     key: 'fungus',
     name: 'Fungi, Moss & Lichen',
     stat: 'END',
-    icon: '🍄',
+    icon: 'fungus',
     color: '#8fbf6f',
     gear: ['Lichen Sash', 'Mycelium Shield', 'Spore-Mother Aegis'],
-    gicon: ['🎗', '🛡', '⚜'],
+    gicon: ['seed', 'shield', 'crown'],
     pre: ['Pale', 'Lantern', 'Velvet', 'Ancient', 'Speckled', 'Whispercap', 'Deepwood', 'Patient'],
     suf: ['Morel', 'Shelf Fungus', 'Lichen Rosette', 'Moss Ball', 'Puffball', 'Chanterelle', 'Turkey Tail', 'Ink Cap'],
     legend: 'The Spore-Mother’s Own Heart',
@@ -78,7 +78,7 @@ export const CLASSES = {
     name: 'Oak Sentinel',
     el: 'bark',
     item: 'Bark Shield',
-    color: '#8a5a2b',
+    color: '#c98a4a',
     desc: 'Rooted and unbowed. The forest’s wall. +15 DEF, starts with the Bark Shield.',
   },
   wind: {
@@ -512,10 +512,10 @@ export function describeFindSource(byCamera, classification) {
   }
   if (classification && classification.reason === 'unmatched') {
     const top = classification.topLabel ? ` (top guess: "${esc(classification.topLabel)}")` : '';
-    return `Classified via color-heuristic fallback — MobileNetV4 found no matching nature label${top}.`;
+    return `Classified via color-heuristic fallback: MobileNetV4 found no matching nature label${top}.`;
   }
   if (classification && classification.reason === 'error') {
-    return 'Classified via color-heuristic fallback — MobileNetV4 inference failed.';
+    return 'Classified via color-heuristic fallback: MobileNetV4 inference failed.';
   }
   return 'Classified via color-heuristic fallback (MobileNetV4 offline or unavailable).';
 }
