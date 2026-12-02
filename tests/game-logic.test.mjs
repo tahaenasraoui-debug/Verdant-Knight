@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import * as gameLogic from '../game-logic.js';
+import * as avatarArt from '../avatar-art.js';
 
 const {
   SAVE_KEY,
@@ -333,9 +334,25 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.match(indexHtml, /<link\s+rel="icon"[^>]+href="icons\/icon\.svg">/);
   assert.match(indexHtml, /navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js['"]\s*\)/);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'styles.css')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'avatar-art.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-512.png')), true);
+
+  for (const fontFile of ['cinzel.woff2', 'lora.woff2', 'lora-italic.woff2', 'jakarta.woff2', 'jbmono.woff2']) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, 'fonts', fontFile)), true, `Missing font ${fontFile}`);
+  }
+  for (const artFile of [
+    'world-bg.webp',
+    'crest.webp',
+    'class-oak.webp',
+    'class-wind.webp',
+    'class-earth.webp',
+    'class-wild.webp',
+    'class-marrow.webp',
+  ]) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, 'art', artFile)), true, `Missing art ${artFile}`);
+  }
 
   // Verify every symbol imported from ./game-logic.js exists as an export
   const importMatch = indexHtml.match(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/game-logic\.js['"]/);
@@ -347,6 +364,17 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     .map((s) => s.split(/\s+as\s+/)[0].trim());
   for (const name of importedNames) {
     assert.ok(Object.hasOwn(gameLogic, name), `Missing export "${name}" in game-logic.js`);
+  }
+
+  const artImportMatch = indexHtml.match(/import\s*\{([^{}]*?)\}\s*from\s*['"]\.\/avatar-art\.js['"]/);
+  assert.ok(artImportMatch, 'Expected named import from ./avatar-art.js in index.html');
+  const artImportedNames = artImportMatch[1]
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => s.split(/\s+as\s+/)[0].trim());
+  for (const name of artImportedNames) {
+    assert.ok(Object.hasOwn(avatarArt, name), `Missing export "${name}" in avatar-art.js`);
   }
 
   // Extract inline module script and validate syntax with Node
@@ -366,18 +394,47 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
   }
 
-  // Verify sw.js syntax and required v2 shell assets
+  // Verify sw.js syntax and required v3 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v2/);
-  assert.match(swCode, /\.\/index\.html/);
-  assert.match(swCode, /\.\/styles\.css/);
-  assert.match(swCode, /\.\/game-logic\.js/);
-  assert.match(swCode, /\.\/manifest\.json/);
-  assert.match(swCode, /\.\/icons\/icon\.svg/);
-  assert.match(swCode, /\.\/icons\/icon-192\.png/);
-  assert.match(swCode, /\.\/icons\/icon-512\.png/);
+  assert.match(swCode, /verdant-knight-shell-v3/);
+  for (const asset of [
+    './index.html',
+    './styles.css',
+    './game-logic.js',
+    './avatar-art.js',
+    './manifest.json',
+    './icons/icon.svg',
+    './icons/icon-192.png',
+    './icons/icon-512.png',
+    './fonts/cinzel.woff2',
+    './art/world-bg.webp',
+    './art/crest.webp',
+  ]) {
+    assert.ok(swCode.includes(asset), `Missing SW asset ${asset}`);
+  }
+});
+
+test('avatar-art.js renders valid illustrated knight and portrait SVGs across all classes and tiers', () => {
+  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'avatar-art.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  for (const cls of ['oak', 'wind', 'earth', 'wild', 'marrow']) {
+    for (let tier = 0; tier <= 3; tier++) {
+      const svg = avatarArt.renderKnightSVG(
+        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
+        { cls, equipped: { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier }, label: 'Knight & "Title"' }
+      );
+      assert.match(svg, /^<svg class="knight-svg"/);
+      assert.match(svg, /<\/svg>$/);
+      assert.equal(svg.includes('undefined'), false);
+      assert.equal(/stroke="[^"]+"\s+[^>]*stroke="/.test(svg), false);
+      const psvg = avatarArt.renderKnightPortraitSVG(
+        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
+        { cls, equipped: { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier } }
+      );
+      assert.match(psvg, /^<svg class="knight-portrait"/);
+    }
+  }
 });
 
 test('applyElementXP guards invalid amounts and records multi-tier unlocks', () => {

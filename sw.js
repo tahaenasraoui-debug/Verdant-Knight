@@ -1,13 +1,26 @@
-const CACHE_NAME = 'verdant-knight-shell-v2';
+const CACHE_NAME = 'verdant-knight-shell-v3';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './game-logic.js',
+  './avatar-art.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './fonts/cinzel.woff2',
+  './fonts/lora.woff2',
+  './fonts/lora-italic.woff2',
+  './fonts/jakarta.woff2',
+  './fonts/jbmono.woff2',
+  './art/world-bg.webp',
+  './art/crest.webp',
+  './art/class-oak.webp',
+  './art/class-wind.webp',
+  './art/class-earth.webp',
+  './art/class-wild.webp',
+  './art/class-marrow.webp',
 ];
 
 self.addEventListener('install', (event) => {

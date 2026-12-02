@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#0a140f">
+<meta name="theme-color" content="#121d16">
 <meta name="description" content="The Verdant Knight: an offline-first naturalist RPG. Touch grass, classify flora on-device, and grow strong.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
@@ -20,15 +20,15 @@
 <section id="scr-title" class="screen">
   <div class="title-shell">
     <div class="crest-medallion">
-      <canvas id="titleEmblem" class="title-emblem pix" width="24" height="26" aria-hidden="true"></canvas>
+      <img src="art/crest.webp" class="crest-img" alt="The Verdant Knight heraldic crest">
     </div>
     <h1 class="game-title">The Verdant Knight</h1>
     <div class="title-subtitle">Chronicles of the Realm</div>
-    <p class="game-tag">An offline-first naturalist RPG. Step outside, photograph bark, leaves, stones, flowers, and fungi on-device, and forge your knight through the wild.</p>
+    <p class="game-tag">An offline-first naturalist RPG. Step outside, photograph bark, foliage, stones, flowers, and fungi on-device, and forge your knight through the wild.</p>
     <div class="title-elements" id="titleElements" aria-label="Five natural elements"></div>
-    <div class="title-actions">
-      <button class="btn green block" id="btnContinue">Continue Chronicle</button>
-      <button class="btn block" id="btnNew">Begin New Chronicle</button>
+    <div class="title-actions-panel">
+      <button type="button" class="btn gold-solid block" id="btnContinue">Continue Chronicle</button>
+      <button type="button" class="btn green block" id="btnNew">Begin New Chronicle</button>
     </div>
     <p class="footer-note">100% offline-capable · On-device WebGPU Vision AI · Zero telemetry</p>
   </div>
@@ -39,7 +39,7 @@
   <div class="panel brass create-panel">
     <div class="create-header">
       <h2>Forge Your Knight</h2>
-      <p class="muted-note">Every legend begins with a name spoken to the trees.</p>
+      <p class="lore-copy">Every legend begins with a name spoken to the ancient trees.</p>
     </div>
 
     <div class="create-grid">
@@ -59,20 +59,18 @@
         <div class="class-grid" id="classGrid"></div>
       </div>
 
-      <div>
+      <div class="avatar-stage">
         <label class="lbl first">Visage of the Wild</label>
-        <div class="avatar-wrap">
-          <div class="avatar-frame"><canvas id="createAvatar" class="pix" width="24" height="32" aria-label="Character preview"></canvas></div>
-          <div style="flex:1; min-width:210px;">
-            <label class="lbl first">Skin Tone</label>
-            <div class="sw-row" id="skinRow"></div>
-            <label class="lbl">Hairstyle</label>
-            <div class="sw-row" id="hairRow"></div>
-            <label class="lbl">Hair Color</label>
-            <div class="sw-row" id="hairColorRow"></div>
-            <label class="lbl">War Paint / Trail Markings</label>
-            <div class="sw-row" id="paintRow"></div>
-          </div>
+        <div class="portrait-arch" id="createAvatar"></div>
+        <div>
+          <label class="lbl first">Skin Tone</label>
+          <div class="sw-row" id="skinRow"></div>
+          <label class="lbl">Hairstyle</label>
+          <div class="sw-row" id="hairRow"></div>
+          <label class="lbl">Hair Color</label>
+          <div class="sw-row" id="hairColorRow"></div>
+          <label class="lbl">Trail Markings</label>
+          <div class="sw-row" id="paintRow"></div>
         </div>
       </div>
     </div>
@@ -86,8 +84,8 @@
 
 <!-- ===================== MAIN GAME ===================== -->
 <section id="scr-game" class="screen hidden">
-  <header id="game-head" class="panel brass">
-    <div class="mini"><canvas id="headAvatar" class="pix" width="24" height="32" aria-hidden="true"></canvas></div>
+  <header id="game-head">
+    <div class="mini"><img id="headPortraitImg" src="art/class-oak.webp" alt=""></div>
     <div class="who">
       <div class="who-top">
         <div class="nm" id="headName">--</div>
@@ -111,7 +109,7 @@
           <div class="status-chip" id="aiStatusChip">Checking Vision AI</div>
           <div class="status-chip streak mono" id="streakChip">Streak 0x</div>
         </div>
-        <h2 class="rune-title" style="font-size:1.3rem;">Trail Mode</h2>
+        <h2 class="rune-title" style="font-size:1.35rem;">Trail Mode</h2>
         <div class="lens-stage">
           <button type="button" id="harvestBtn" aria-label="Harvest specimen with camera">
             <svg class="ico" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3.5"/></svg>
@@ -130,7 +128,7 @@
       <div class="panel">
         <div class="panel-head">
           <h3>Elemental Attunement</h3>
-          <span class="muted-note" id="trailRank">--</span>
+          <span class="muted-note mono" id="trailRank">--</span>
         </div>
         <div class="el-bars" id="elBars"></div>
         <div id="trailCallout" class="trial-callout hidden"></div>
@@ -142,15 +140,17 @@
   <div class="tab-page hidden" id="tab-hero" role="tabpanel" aria-labelledby="tabBtn-hero">
     <div class="hero-split">
       <div class="panel">
-        <div class="hero-identity">
-          <div class="avatar-frame"><canvas id="heroAvatar" class="pix" width="24" height="32" aria-label="Knight portrait"></canvas></div>
-          <div style="flex:1; min-width:200px;">
-            <h2 class="rune-title" id="heroName" style="font-size:1.35rem;">--</h2>
-            <div style="color:var(--green-hi); font-size:13.5px; font-weight:600; margin-top:2px;" id="heroTitle">--</div>
-            <div class="muted-note" style="margin-top:6px;" id="heroMeta">--</div>
-            <div style="display:flex; gap:8px; margin-top:14px; flex-wrap:wrap;">
-              <button type="button" class="btn small green" id="btnAlloc">Allocate Points <span class="mono" id="allocBadge"></span></button>
-            </div>
+        <div style="text-align:center;">
+          <div class="view-toggle" role="group" aria-label="Hero artwork view">
+            <button type="button" id="btnHeroViewPortrait" class="sel" aria-pressed="true">Class Portrait</button>
+            <button type="button" id="btnHeroViewKnight" aria-pressed="false">Equipped Knight</button>
+          </div>
+          <div class="portrait-arch painted" id="heroAvatar"></div>
+          <h2 class="rune-title" id="heroName" style="font-size:1.4rem; margin-top:12px;">--</h2>
+          <div style="color:var(--el-leaf); font-family:var(--font-serif); font-style:italic; font-size:14px; font-weight:600;" id="heroTitle">--</div>
+          <div class="muted-note" style="margin-top:4px;" id="heroMeta">--</div>
+          <div style="margin-top:12px;">
+            <button type="button" class="btn small green" id="btnAlloc">Allocate Points <span class="mono" id="allocBadge"></span></button>
           </div>
         </div>
         <label class="lbl">The Five Elements</label>
@@ -160,9 +160,11 @@
       <div style="display:grid; gap:14px;">
         <div class="panel brass" id="heroRelicCard"></div>
         <div class="panel">
-          <h3>Realm Seals &amp; Deeds</h3>
+          <div class="panel-head">
+            <h3>Realm Seals &amp; Deeds</h3>
+          </div>
           <div class="seal-list" id="sealList"></div>
-          <div id="deedList" class="muted-note" style="margin-top:10px; line-height:1.75;"></div>
+          <div id="deedList" class="lore-copy" style="margin-top:12px;"></div>
         </div>
       </div>
     </div>
@@ -170,12 +172,21 @@
 
   <!-- GEAR -->
   <div class="tab-page hidden" id="tab-gear" role="tabpanel" aria-labelledby="tabBtn-gear">
-    <div class="panel">
-      <div class="panel-head">
-        <h2 class="rune-title" style="font-size:1.25rem;">Gear of the Wild</h2>
+    <div class="gear-split">
+      <div class="panel brass gear-preview-sticky" style="text-align:center;">
+        <div class="panel-head" style="justify-content:center;">
+          <h3>Equipped Knight</h3>
+        </div>
+        <div class="portrait-arch" id="gearKnightPreview"></div>
+        <p class="lore-copy" style="margin-top:10px;">Select any unlocked relic to equip it directly on your knight.</p>
       </div>
-      <p class="muted-note" style="margin-bottom:14px;">Relics unlock by element level: Tier I at Lv 2 (<b style="color:var(--gold)">+4</b>), Tier II at Lv 4 (<b style="color:var(--gold)">+8</b>), and Tier III at Lv 7 (<b style="color:var(--gold)">+12</b>). Select an unlocked relic to equip it on your knight.</p>
-      <div id="gearList"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2 class="rune-title" style="font-size:1.25rem;">Gear of the Wild</h2>
+        </div>
+        <p class="lore-copy" style="margin-bottom:14px;">Relics unlock by element level: Tier I at Lv 2 (<b class="mono">+4</b>), Tier II at Lv 4 (<b class="mono">+8</b>), and Tier III at Lv 7 (<b class="mono">+12</b>).</p>
+        <div id="gearList"></div>
+      </div>
     </div>
   </div>
 
@@ -198,9 +209,9 @@
       <div class="panel brass">
         <div class="panel-head">
           <h2 class="rune-title" style="font-size:1.25rem;">Wildwood Trials</h2>
-          <span class="muted-note" id="trialSummary">0/5 sealed</span>
+          <span class="muted-note mono" id="trialSummary">0/5 sealed</span>
         </div>
-        <p class="muted-note" style="margin-bottom:12px;">Stat checks across the realm. Level elements, equip unlocked gear, and allocate points to meet each threshold and claim a permanent Realm Seal.</p>
+        <p class="lore-copy" style="margin-bottom:12px;">Stat checks across the realm. Level elements, equip unlocked gear, and allocate points to meet each threshold and claim a permanent Realm Seal.</p>
         <div id="trialList"></div>
       </div>
       <div class="panel">
@@ -224,7 +235,7 @@
 
 <!-- ===================== MODAL ===================== -->
 <div id="modalWrap" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-  <div class="modal panel" id="modalBox"></div>
+  <div class="modal panel brass" id="modalBox"></div>
 </div>
 
 <script type="module">
@@ -272,6 +283,7 @@ import {
   mapLabelToElement,
   describeFindSource,
 } from './game-logic.js';
+import { renderKnightSVG } from './avatar-art.js';
 
 /* ---------------- Service Worker Registration ---------------- */
 if ('serviceWorker' in navigator) {
@@ -284,7 +296,7 @@ if ('serviceWorker' in navigator) {
 
 /* ---------------- Open-Weight AI Vision Pipeline ---------------- */
 let aiClassifier = null;
-let aiStatus = 'idle'; // 'idle' | 'loading' | 'webgpu' | 'wasm' | 'offline'
+let aiStatus = 'idle';
 
 function updateAIStatusChip() {
   const chip = $('aiStatusChip');
@@ -376,6 +388,7 @@ let draft = null;
 let activeTab = 'trail';
 let codexFilter = 'all';
 let codexRareOnly = false;
+let heroViewMode = 'portrait'; // 'portrait' | 'knight'
 let lastFocusedEl = null;
 const activeTimers = new Set();
 
@@ -493,219 +506,6 @@ const sfx = {
 const statOf = (elKey) => calcStatOf(S, elKey);
 const totalLevel = () => calcTotalLevel(S);
 const heroTitle = () => calcHeroTitle(S);
-
-/* ---------------- Paper-Doll Avatar Rendering ---------------- */
-function drawAvatar(cv, av, opts = {}) {
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, 24, 32);
-  const px = (x, y, w, h, c) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(x, y, w, h);
-  };
-  const skin = av.skin;
-  const hair = av.hairColor;
-  const eq = opts.equipped || { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 };
-  const clsKey = opts.cls || 'oak';
-  const clsColor = opts.clsColor || '#3a5a44';
-
-  if (eq.leaf >= 3) {
-    px(6, 9, 12, 19, '#233d22');
-    px(7, 10, 10, 17, '#2e5230');
-    px(8, 12, 1, 14, '#4fb865');
-    px(15, 12, 1, 14, '#4fb865');
-    px(11, 26, 2, 2, '#7ee08d');
-  }
-
-  const legC = eq.bark >= 1 ? ['#7a5230', '#4e3a26', '#2f5d3a'][eq.bark - 1] : '#3d4a3a';
-  px(8, 21, 3, 7, legC);
-  px(13, 21, 3, 7, legC);
-  px(8, 28, 3, 3, '#2a1f14');
-  px(13, 28, 3, 3, '#2a1f14');
-  if (eq.bark >= 3) {
-    px(8, 21, 3, 1, '#e5bf52');
-    px(13, 21, 3, 1, '#e5bf52');
-  }
-
-  let torso = clsColor;
-  if (eq.bark === 1) torso = '#7a5230';
-  else if (eq.bark === 2) torso = '#4e3a26';
-  else if (eq.bark >= 3) torso = '#2f5d3a';
-  px(7, 11, 10, 10, torso);
-  if (eq.bark === 1) {
-    px(8, 12, 2, 8, '#5d3d22');
-    px(14, 12, 2, 8, '#5d3d22');
-    px(7, 11, 10, 1, '#8f6538');
-  }
-  if (eq.bark === 2) {
-    px(7, 11, 10, 1, '#8d8d8d');
-    px(7, 20, 10, 1, '#8d8d8d');
-    px(11, 11, 2, 10, '#3a2a1a');
-  }
-  if (eq.bark >= 3) {
-    px(7, 11, 10, 1, '#e5bf52');
-    px(7, 20, 10, 1, '#e5bf52');
-    px(11, 12, 2, 7, '#3f7a4c');
-    px(12, 13, 1, 2, '#f5d873');
-  }
-  if (eq.bark >= 1) {
-    px(6, 10, 2, 3, torso);
-    px(16, 10, 2, 3, torso);
-    if (eq.bark >= 3) {
-      px(6, 10, 2, 1, '#f5d873');
-      px(16, 10, 2, 1, '#f5d873');
-    }
-  }
-
-  const armC = eq.leaf >= 1 ? '#4a7a3d' : skin;
-  px(5, 11, 2, 8, armC);
-  px(17, 11, 2, 8, armC);
-  if (eq.leaf >= 1) {
-    px(5, 13, 2, 1, '#2e5230');
-    px(17, 13, 2, 1, '#2e5230');
-    px(5, 16, 2, 1, '#2e5230');
-    px(17, 16, 2, 1, '#2e5230');
-  }
-  px(5, 19, 2, 2, skin);
-  px(17, 19, 2, 2, skin);
-
-  // Starting Relic Tier-0 accents (replaced cleanly when higher gear tiers equip)
-  if (clsKey === 'oak' && eq.fungus < 2 && eq.bark === 0) {
-    px(2, 14, 3, 5, '#8f6538');
-    px(3, 15, 1, 3, '#dfa160');
-  } else if (clsKey === 'wind' && eq.leaf === 0) {
-    px(7, 10, 10, 1, '#67cc6b');
-    px(15, 11, 2, 3, '#4fb865');
-  } else if (clsKey === 'earth' && eq.stone === 0) {
-    px(17, 17, 2, 4, '#b3bec8');
-    px(17, 18, 2, 1, '#79848f');
-  } else if (clsKey === 'wild' && eq.bloom === 0) {
-    px(11, 12, 2, 2, '#ee84ba');
-    px(11, 11, 2, 1, '#e5bf52');
-  } else if (clsKey === 'marrow' && eq.fungus === 0) {
-    px(7, 19, 10, 1, '#5d7a4a');
-    px(14, 20, 2, 2, '#a2cf83');
-  }
-
-  if (eq.fungus === 1) {
-    px(7, 19, 10, 1, '#7fae5a');
-    px(11, 20, 2, 2, '#a2cf83');
-  }
-  if (eq.fungus >= 2) {
-    px(7, 19, 10, 1, '#5d7a4a');
-    px(11, 19, 2, 1, '#e5bf52');
-  }
-
-  px(8, 3, 8, 8, skin);
-  px(8, 10, 8, 1, '#00000022');
-  px(10, 6, 1, 1, '#141414');
-  px(13, 6, 1, 1, '#141414');
-  px(11, 9, 2, 1, '#00000033');
-
-  if (av.hair === 0) {
-    px(8, 2, 8, 2, hair);
-    px(8, 3, 8, 1, hair);
-    px(7, 3, 1, 9, hair);
-    px(16, 3, 1, 9, hair);
-    px(7, 12, 1, 1, '#e5bf52');
-    px(16, 12, 1, 1, '#e5bf52');
-  } else if (av.hair === 1) {
-    px(7, 1, 10, 3, hair);
-    px(7, 4, 2, 4, hair);
-    px(15, 4, 2, 4, hair);
-    px(9, 4, 1, 1, hair);
-    px(12, 4, 2, 1, hair);
-    px(8, 8, 1, 2, hair);
-    px(15, 8, 1, 2, hair);
-  } else if (av.hair === 2) {
-    px(8, 2, 8, 2, hair);
-    px(8, 3, 2, 1, hair);
-    px(14, 3, 2, 1, hair);
-    px(16, 3, 2, 9, hair);
-    px(16, 12, 2, 2, hair);
-    px(16, 7, 2, 1, '#e5bf52');
-  } else {
-    px(8, 2, 8, 1, hair);
-    px(8, 3, 8, 1, hair + 'aa');
-  }
-
-  if (av.paint === 1) {
-    px(9, 7, 2, 1, '#5d4426');
-    px(13, 7, 2, 1, '#5d4426');
-    px(12, 5, 1, 2, '#5d4426');
-  }
-  if (av.paint === 2) {
-    px(10, 4, 1, 3, '#2e7d32');
-    px(13, 4, 1, 3, '#2e7d32');
-    px(11, 3, 2, 1, '#4fb865');
-  }
-  if (av.paint === 3) {
-    px(9, 5, 1, 3, '#b9b3a8');
-    px(14, 5, 1, 3, '#b9b3a8');
-    px(11, 4, 2, 1, '#8f8a7e');
-  }
-
-  if (eq.bloom === 1) {
-    px(11, 11, 2, 1, '#e8d44d');
-    px(12, 12, 1, 1, '#e8d44d');
-  }
-  if (eq.bloom === 2) {
-    px(11, 11, 2, 1, '#e8a33d');
-    px(11, 12, 2, 1, '#f5d873');
-  }
-  if (eq.bloom >= 3) {
-    px(8, 4, 8, 1, '#e5bf52');
-    px(11, 3, 2, 2, '#ee84ba');
-    px(12, 4, 1, 1, '#ffffff');
-  }
-
-  if (eq.leaf === 2) {
-    px(7, 2, 10, 1, '#3d5a2e');
-    px(7, 3, 1, 8, '#3d5a2e');
-    px(16, 3, 1, 8, '#3d5a2e');
-    px(7, 11, 2, 2, '#3d5a2e');
-    px(15, 11, 2, 2, '#3d5a2e');
-  }
-  if (eq.leaf >= 3) {
-    px(7, 2, 10, 1, '#2e5230');
-    px(7, 3, 1, 8, '#2e5230');
-    px(16, 3, 1, 8, '#2e5230');
-    px(6, 10, 2, 2, '#4fb865');
-    px(16, 10, 2, 2, '#4fb865');
-  }
-
-  if (eq.stone === 1) {
-    px(19, 13, 1, 3, '#b3bec8');
-    px(20, 13, 1, 2, '#dfe6ea');
-    px(19, 16, 1, 2, '#5d4426');
-  }
-  if (eq.stone === 2) {
-    px(19, 11, 1, 6, '#5d4426');
-    px(18, 8, 3, 3, '#6e777f');
-    px(19, 9, 1, 1, '#b3bec8');
-  }
-  if (eq.stone >= 3) {
-    px(19, 4, 2, 11, '#c7d2da');
-    px(20, 4, 1, 11, '#eef4f8');
-    px(19, 3, 2, 1, '#e5bf52');
-    px(17, 15, 5, 1, '#e5bf52');
-    px(19, 16, 1, 3, '#5d4426');
-    px(19, 19, 1, 1, '#e5bf52');
-  }
-
-  if (eq.fungus === 2) {
-    px(2, 12, 3, 7, '#5d7a4a');
-    px(3, 13, 1, 5, '#7fa065');
-    px(2, 12, 3, 1, '#3d5232');
-  }
-  if (eq.fungus >= 3) {
-    px(1, 10, 4, 10, '#6f8f5a');
-    px(2, 11, 2, 8, '#a2cf83');
-    px(1, 10, 4, 1, '#e5bf52');
-    px(2, 13, 1, 1, '#f5d873');
-    px(3, 16, 1, 1, '#f5d873');
-    px(1, 19, 4, 1, '#3d5232');
-  }
-}
 
 /* ---------------- On-Demand Particle System ---------------- */
 const fxCv = $('fx');
@@ -884,8 +684,8 @@ window.addEventListener('keydown', (e) => {
 
 function openConfirmModal({ title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, onConfirm }) {
   const box = $('modalBox');
-  box.innerHTML = `<h2 id="modalTitle" class="rune-title" style="font-size:1.2rem;">${esc(title)}</h2>
-    <p class="muted-note" style="margin:10px 0 18px;">${esc(message)}</p>
+  box.innerHTML = `<h2 id="modalTitle" class="rune-title" style="font-size:1.25rem;">${esc(title)}</h2>
+    <p class="lore-copy" style="margin:10px 0 18px;">${esc(message)}</p>
     <div style="display:flex; gap:10px; flex-wrap:wrap;">
       <button type="button" class="btn ghost" id="btnConfirmCancel" style="flex:1;">${esc(cancelLabel)}</button>
       <button type="button" class="btn ${danger ? 'danger' : 'green'}" id="btnConfirmOk" style="flex:1;">${esc(confirmLabel)}</button>
@@ -912,10 +712,13 @@ function initCreate() {
     b.className = 'class-card' + (draft.cls === c.key ? ' sel' : '');
     b.dataset.cls = c.key;
     b.setAttribute('aria-pressed', String(draft.cls === c.key));
-    b.innerHTML = `<div class="cname" style="color:${c.color}">${svgIcon(ELEMENTS[c.el].icon, 16)} ${c.name}</div>
-      <div class="cbonus">+15 ${ELEMENTS[c.el].stat} · ${c.item}</div>
-      <div class="cdesc">${c.desc}</div>
-      <div class="cpassive">Relic: ${c.passiveDesc}</div>`;
+    b.innerHTML = `<div class="class-portrait-thumb"><img src="${c.portrait}" alt="${c.name}"></div>
+      <div>
+        <div class="cname" style="color:${c.color}">${svgIcon(ELEMENTS[c.el].icon, 16)} ${c.name}</div>
+        <div class="cbonus">+15 ${ELEMENTS[c.el].stat} · ${c.item}</div>
+        <div class="cdesc">${c.desc}</div>
+        <div class="cpassive">Relic: ${c.passiveDesc}</div>
+      </div>`;
     b.addEventListener('click', () => {
       draft.cls = c.key;
       sfx.click();
@@ -1022,10 +825,10 @@ function buildSwatches(row, items, cb, selIdx, styleFn, isText, labelFn) {
 }
 
 function refreshDraftAvatar() {
-  drawAvatar($('createAvatar'), draft, {
+  $('createAvatar').innerHTML = renderKnightSVG(draft, {
     equipped: { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 },
     cls: draft.cls,
-    clsColor: CLASSES[draft.cls].color,
+    label: `Knight preview for ${CLASSES[draft.cls].name}`,
   });
 }
 
@@ -1058,11 +861,7 @@ function syncTitleButtons() {
   const saved = loadSave();
   const btn = $('btnContinue');
   btn.disabled = !saved;
-  btn.textContent = saved ? `Continue as ${saved.name} · Lv ${totalLevelOf(saved)}` : 'Continue Chronicle';
-}
-
-function totalLevelOf(state) {
-  return calcTotalLevel(state);
+  btn.textContent = saved ? `Continue as ${saved.name} · Lv ${calcTotalLevel(saved)}` : 'Continue Chronicle';
 }
 
 $('btnNew').addEventListener('click', () => {
@@ -1099,6 +898,7 @@ function enterGame() {
   activeTab = 'trail';
   codexFilter = 'all';
   codexRareOnly = false;
+  heroViewMode = 'portrait';
   initVisionAI();
   renderHeader();
   updateNavBadges();
@@ -1121,10 +921,6 @@ function renderTab(t) {
   }[t] || (() => {}))();
 }
 
-function avatarOpts() {
-  return { equipped: S.equipped, cls: S.cls, clsColor: CLASSES[S.cls].color };
-}
-
 function updateNavBadges() {
   if (!S) return;
   const heroBadge = $('badgeHero');
@@ -1145,12 +941,14 @@ function updateNavBadges() {
 }
 
 function renderHeader() {
+  const cls = CLASSES[S.cls];
+  $('headPortraitImg').src = cls.portrait;
+  $('headPortraitImg').alt = cls.name;
   $('headName').textContent = S.name;
   $('headLevel').textContent = `Lv ${totalLevel()}`;
-  $('headClass').textContent = `${CLASSES[S.cls].name} · ${heroTitle()}`;
+  $('headClass').textContent = `${cls.name} · ${heroTitle()}`;
   $('btnMute').innerHTML = svgIcon(S.muted ? 'volOff' : 'volOn', 18);
   $('btnMute').setAttribute('aria-pressed', String(S.muted));
-  drawAvatar($('headAvatar'), S.avatar, avatarOpts());
 }
 
 $('btnMute').addEventListener('click', () => {
@@ -1198,10 +996,10 @@ function renderTrail() {
     const next = XP_NEXT(st.level);
     const pct = clamp((st.xp / next) * 100, 0, 100);
     const nextTierReq = TIER_REQ.find((r) => st.level < r);
-    const nextHint = nextTierReq ? `Tier at Lv ${nextTierReq}` : 'All gear tiers unlocked';
+    const nextHint = nextTierReq ? `Tier at Lv ${nextTierReq}` : 'All gear unlocked';
     const row = document.createElement('div');
     row.className = 'el-bar';
-    row.innerHTML = `<div class="ic" style="color:${e.color};background:${e.color}22;border-color:${e.color}55">${svgIcon(e.icon, 16)}</div>
+    row.innerHTML = `<div class="ic" style="color:${e.color};background:${e.color}14;">${svgIcon(e.icon, 16)}</div>
       <div>
         <div class="el-meta-row">
           <span style="color:${e.color};font-weight:700;">${e.name} <span class="muted-note" style="font-size:11.5px;">· ${e.stat}</span></span>
@@ -1219,19 +1017,19 @@ function renderTrail() {
   if (readyTrials > 0 || claimableQuests > 0 || S.points > 0) {
     callout.classList.remove('hidden');
     if (readyTrials > 0) {
-      callout.innerHTML = `<div><strong style="color:var(--gold);">${readyTrials} Wildwood Trial${readyTrials === 1 ? '' : 's'} Ready</strong><div class="muted-note" style="font-size:12px;">Your stats meet the threshold to claim a Realm Seal.</div></div><button type="button" class="btn small gold-solid" id="btnJumpTrials">Open Trials</button>`;
+      callout.innerHTML = `<div><strong style="color:var(--brass-ink);">${readyTrials} Wildwood Trial${readyTrials === 1 ? '' : 's'} Ready</strong><div class="muted-note" style="font-size:12px;">Your stats meet the threshold to claim a Realm Seal.</div></div><button type="button" class="btn small gold-solid" id="btnJumpTrials">Open Trials</button>`;
       $('btnJumpTrials').addEventListener('click', () => {
         sfx.click();
         showTab('quests');
       });
     } else if (S.points > 0) {
-      callout.innerHTML = `<div><strong style="color:var(--green-hi);">${S.points} Stat Point${S.points === 1 ? '' : 's'} Unspent</strong><div class="muted-note" style="font-size:12px;">Invest points into your elemental stats.</div></div><button type="button" class="btn small green" id="btnJumpHero">Open Hero</button>`;
+      callout.innerHTML = `<div><strong style="color:var(--forest);">${S.points} Stat Point${S.points === 1 ? '' : 's'} Unspent</strong><div class="muted-note" style="font-size:12px;">Invest points into your elemental stats.</div></div><button type="button" class="btn small green" id="btnJumpHero">Open Hero</button>`;
       $('btnJumpHero').addEventListener('click', () => {
         sfx.click();
         showTab('hero');
       });
     } else {
-      callout.innerHTML = `<div><strong style="color:var(--green-hi);">${claimableQuests} Quest Reward${claimableQuests === 1 ? '' : 's'} Ready</strong><div class="muted-note" style="font-size:12px;">Claim earned stat points in Quests.</div></div><button type="button" class="btn small green" id="btnJumpQuests">Claim</button>`;
+      callout.innerHTML = `<div><strong style="color:var(--forest);">${claimableQuests} Quest Reward${claimableQuests === 1 ? '' : 's'} Ready</strong><div class="muted-note" style="font-size:12px;">Claim earned stat points in Quests.</div></div><button type="button" class="btn small green" id="btnJumpQuests">Claim</button>`;
       $('btnJumpQuests').addEventListener('click', () => {
         sfx.click();
         showTab('quests');
@@ -1243,12 +1041,45 @@ function renderTrail() {
   }
 }
 
+function renderHeroArtwork() {
+  const c = CLASSES[S.cls];
+  const arch = $('heroAvatar');
+  const isPortrait = heroViewMode === 'portrait';
+  $('btnHeroViewPortrait').classList.toggle('sel', isPortrait);
+  $('btnHeroViewPortrait').setAttribute('aria-pressed', String(isPortrait));
+  $('btnHeroViewKnight').classList.toggle('sel', !isPortrait);
+  $('btnHeroViewKnight').setAttribute('aria-pressed', String(!isPortrait));
+
+  arch.classList.toggle('painted', isPortrait);
+  if (isPortrait) {
+    arch.innerHTML = `<img class="painted-img" src="${c.portrait}" alt="${c.name}">`;
+  } else {
+    arch.innerHTML = renderKnightSVG(S.avatar, {
+      equipped: S.equipped,
+      cls: S.cls,
+      label: `${S.name}, ${c.name}`,
+    });
+  }
+}
+
+$('btnHeroViewPortrait').addEventListener('click', () => {
+  sfx.click();
+  heroViewMode = 'portrait';
+  renderHeroArtwork();
+});
+
+$('btnHeroViewKnight').addEventListener('click', () => {
+  sfx.click();
+  heroViewMode = 'knight';
+  renderHeroArtwork();
+});
+
 function renderHero() {
+  const c = CLASSES[S.cls];
+  renderHeroArtwork();
   $('heroName').textContent = S.name;
   $('heroTitle').textContent = heroTitle();
-  const c = CLASSES[S.cls];
   $('heroMeta').innerHTML = `${c.name} · ${esc(S.pronouns)} · Specimens: <span class="mono">${S.stats.finds}</span> · Best Streak: <span class="mono">${(S.streak && S.streak.best) || 0}x</span>`;
-  drawAvatar($('heroAvatar'), S.avatar, avatarOpts());
   $('allocBadge').textContent = S.points > 0 ? `(${S.points})` : '';
   $('btnAlloc').disabled = S.points <= 0;
 
@@ -1259,16 +1090,16 @@ function renderHero() {
     const st = S.elements[k];
     const row = document.createElement('div');
     row.className = 'stat-row';
-    row.innerHTML = `<div class="stat-ic" style="color:${e.color};background:${e.color}22;border-color:${e.color}55">${svgIcon(e.icon, 16)}</div>
-      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub">· ${e.name} · Lv ${st.level}${c.el === k ? ' · <span style="color:var(--gold)">Class +15</span>' : ''}</span></div>
+    row.innerHTML = `<div class="stat-ic" style="color:${e.color};background:${e.color}14;">${svgIcon(e.icon, 16)}</div>
+      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub">· ${e.name} · Lv ${st.level}${c.el === k ? ' · <span style="color:var(--brass-ink);font-weight:700;">Class +15</span>' : ''}</span></div>
       <div class="v">${statOf(k)}</div>`;
     g.appendChild(row);
   });
 
   const luck = wisLuckShift(S);
   const maxSt = maxStreakFor(S);
-  $('heroRelicCard').innerHTML = `<div class="panel-head"><h3>Starting Relic: ${c.item}</h3><span class="seal-badge">${c.passiveTitle}</span></div>
-    <p class="muted-note">${c.passiveDesc}</p>
+  $('heroRelicCard').innerHTML = `<div class="panel-head"><h3>Starting Relic: ${c.item}</h3><span class="relic-badge">${c.passiveTitle}</span></div>
+    <p class="lore-copy">${c.passiveDesc}</p>
     <div class="well" style="margin-top:12px; display:grid; gap:6px; font-size:12.5px;">
       <div style="display:flex; justify-content:space-between;"><span class="muted-note">WIS Lens Luck Shift</span><span class="mono" style="color:var(--el-bloom); font-weight:700;">+${luck.toFixed(1)}% Rare/Leg</span></div>
       <div style="display:flex; justify-content:space-between;"><span class="muted-note">END Variety Streak Cap</span><span class="mono" style="color:var(--el-fungus); font-weight:700;">${maxSt}x Max Chain</span></div>
@@ -1309,8 +1140,8 @@ function renderAllocModal() {
   const rows = EL_KEYS.map((k) => {
     const e = ELEMENTS[k];
     return `<div class="stat-row">
-      <div class="stat-ic" style="color:${e.color};background:${e.color}22;border-color:${e.color}55">${svgIcon(e.icon, 16)}</div>
-      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub mono">now ${statOf(k) + allocTmp.add[k]}${allocTmp.add[k] ? ` <span style="color:var(--green-hi)">(+${allocTmp.add[k]})</span>` : ''}</span></div>
+      <div class="stat-ic" style="color:${e.color};background:${e.color}14;">${svgIcon(e.icon, 16)}</div>
+      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub mono">now ${statOf(k) + allocTmp.add[k]}${allocTmp.add[k] ? ` <span style="color:var(--el-leaf);font-weight:700;">(+${allocTmp.add[k]})</span>` : ''}</span></div>
       <div class="alloc-btns">
         <button type="button" data-k="${k}" data-d="-1" aria-label="Decrease ${e.stat}" ${allocTmp.add[k] <= 0 ? 'disabled' : ''}>-</button>
         <button type="button" data-k="${k}" data-d="1" aria-label="Increase ${e.stat}" ${allocTmp.pts <= 0 ? 'disabled' : ''}>+</button>
@@ -1318,8 +1149,8 @@ function renderAllocModal() {
     </div>`;
   }).join('');
 
-  box.innerHTML = `<h2 id="modalTitle" class="rune-title" style="font-size:1.2rem;">Allocate Stat Points</h2>
-    <p class="muted-note" style="margin:8px 0 14px;">Remaining points: <b class="mono" style="color:var(--gold)">${allocTmp.pts}</b>. Invest in stats to raise WIS luck, END streak capacity, and Trial power.</p>
+  box.innerHTML = `<h2 id="modalTitle" class="rune-title" style="font-size:1.25rem;">Allocate Stat Points</h2>
+    <p class="lore-copy" style="margin:8px 0 14px;">Remaining points: <b class="mono" style="color:var(--brass-ink)">${allocTmp.pts}</b>. Invest in stats to raise WIS luck, END streak capacity, and Trial power.</p>
     <div class="stat-grid">${rows}</div>
     <div style="display:flex; gap:10px; margin-top:14px;">
       <button type="button" class="btn ghost" id="btnAllocCancel" style="flex:1;">Cancel</button>
@@ -1360,6 +1191,12 @@ function renderAllocModal() {
 }
 
 function renderGear() {
+  $('gearKnightPreview').innerHTML = renderKnightSVG(S.avatar, {
+    equipped: S.equipped,
+    cls: S.cls,
+    label: `${S.name} wearing equipped gear`,
+  });
+
   const wrap = $('gearList');
   wrap.innerHTML = '';
   EL_KEYS.forEach((k) => {
@@ -1380,14 +1217,14 @@ function renderGear() {
       d.disabled = !un;
       d.setAttribute('aria-pressed', String(eqd));
       d.innerHTML = `<span class="gi">${svgIcon(e.gicon[t - 1], 22)}</span><span>${e.gear[t - 1]}</span>
-        ${un ? `<span class="mono" style="color:var(--gold);font-size:11px;">+${TIER_BONUS[t - 1]} ${e.stat}${eqd ? ' · WORN' : ''}</span>` : `<span class="lock">${svgIcon('lock', 12)} Lv ${TIER_REQ[t - 1]}</span>`}`;
+        ${un ? `<span class="mono tier-bonus" style="color:var(--brass-ink);font-size:11px;font-weight:700;">+${TIER_BONUS[t - 1]} ${e.stat}${eqd ? ' · WORN' : ''}</span>` : `<span class="lock">${svgIcon('lock', 12)} Lv ${TIER_REQ[t - 1]}</span>`}`;
       if (un) {
         d.addEventListener('click', () => {
           S.equipped[k] = S.equipped[k] === t ? 0 : t;
           sfx.click();
           save();
           renderActiveView();
-          burstAtEl(d, [e.color, '#e5bf52'], 18);
+          burstAtEl(d, [e.color, '#e5be53'], 18);
         });
       }
       tg.appendChild(d);
@@ -1444,11 +1281,11 @@ function renderCodex() {
     c.type = 'button';
     c.className = 'codex-card rar-' + f.rarity;
     c.setAttribute('aria-label', `Inspect ${f.name}, ${f.rarity} ${e.name}`);
-    c.innerHTML = `${f.thumb ? `<img src="${esc(f.thumb)}" alt="${esc(f.name)}">` : `<div class="codex-thumb-empty" style="color:${e.color};background:${e.color}18">${svgIcon(e.icon, 36)}</div>`}
+    c.innerHTML = `${f.thumb ? `<img src="${esc(f.thumb)}" alt="${esc(f.name)}">` : `<div class="codex-thumb-empty" style="color:${e.color};">${svgIcon(e.icon, 36)}</div>`}
       <div class="cc-body">
         <div class="cc-name">${esc(f.name)}</div>
         <div class="rarity rar-${f.rarity}">${RARITY.find((r) => r.key === f.rarity).name}</div>
-        <div class="mono" style="color:${e.color};margin-top:4px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;">${svgIcon(e.icon, 13)} +${f.xp} ${e.stat}</div>
+        <div class="mono" style="color:${e.color};margin-top:4px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;">${svgIcon(e.icon, 13)} +${f.xp} ${e.stat}</div>
         <div style="color:var(--ink-dim);margin-top:2px;font-size:11px;">${esc(f.date)}</div>
       </div>`;
     c.addEventListener('click', () => {
@@ -1477,7 +1314,7 @@ function openCodexDetailModal(find) {
     ${find.thumb ? `<img class="find-thumb" src="${esc(find.thumb)}" alt="${esc(find.name)}">` : `<div style="color:${e.color};margin:14px 0;">${svgIcon(e.icon, 48)}</div>`}
     <div style="font-size:14px;color:${e.color};font-weight:700;display:inline-flex;align-items:center;gap:6px;">${svgIcon(e.icon, 16)} ${e.name} · <span class="mono">+${find.xp} ${e.stat} XP</span></div>
     <div class="muted-note" style="margin:8px 0 4px;">Logged ${esc(find.date)}</div>
-    <div class="muted-note" style="margin-bottom:16px;">${sourceDesc}</div>
+    <div class="lore-copy" style="margin-bottom:16px;">${sourceDesc}</div>
     <button type="button" class="btn ghost block" id="btnCodexClose">Close Entry</button>
   </div>`;
   openModal();
@@ -1500,22 +1337,23 @@ function renderQuests() {
     const statLabels = t.elements.length === EL_KEYS.length ? 'All 5 Stats' : t.elements.map((k) => ELEMENTS[k].stat).join(' + ');
     const pct = clamp((ev.power / ev.required) * 100, 0, 100);
     const reqExtra = t.minElementLevel ? ` · Min Lv ${t.minElementLevel} each` : '';
-    const relicNote = ev.relicBonus > 0 ? ` (includes +${ev.relicBonus} relic)` : '';
+    const relicNote = ev.relicBonus > 0 ? ` (+${ev.relicBonus} relic)` : '';
 
     card.innerHTML = `<div class="q-body">
         <div class="q-name">${t.name} <span class="muted-note" style="font-size:11.5px;font-weight:600;">· ${statLabels}</span></div>
         <div class="q-desc">${t.desc}</div>
-        <div class="bar" style="--c:${ev.completed || ev.eligible ? 'var(--green)' : 'var(--gold)'}"><i style="width:${pct}%"></i></div>
+        <div class="bar" style="--c:${ev.completed || ev.eligible ? 'var(--el-leaf)' : 'var(--brass-ink)'}"><i style="width:${pct}%"></i></div>
         <div class="mono" style="font-size:11.5px;color:var(--ink-dim);margin-top:6px;">Power ${ev.power}/${ev.required}${relicNote}${reqExtra} · +${t.reward.points} pts · Seal: ${t.seal}</div>
       </div>`;
 
-    const actionBtn = document.createElement('button');
-    actionBtn.type = 'button';
     if (ev.completed) {
-      actionBtn.className = 'btn small ghost';
-      actionBtn.disabled = true;
-      actionBtn.textContent = 'Sealed';
+      const seal = document.createElement('span');
+      seal.className = 'seal-badge';
+      seal.innerHTML = `${svgIcon('check', 13)} Sealed`;
+      card.appendChild(seal);
     } else if (ev.eligible) {
+      const actionBtn = document.createElement('button');
+      actionBtn.type = 'button';
       actionBtn.className = 'btn small gold-solid';
       actionBtn.textContent = 'Attempt Trial';
       actionBtn.addEventListener('click', () => {
@@ -1523,16 +1361,19 @@ function renderQuests() {
         if (!res.ok) return;
         save();
         sfx.win();
-        burstAtEl(actionBtn, ['#e5bf52', '#7ee08d', '#ffffff'], 42);
+        burstAtEl(actionBtn, ['#e5be53', '#1d6634', '#ffffff'], 42);
         toast(`Trial Cleared: ${t.name}`, `Earned ${t.seal} seal & +${res.rewardPoints} stat points`);
         renderActiveView();
       });
+      card.appendChild(actionBtn);
     } else {
-      actionBtn.className = 'btn small ghost';
-      actionBtn.disabled = true;
-      actionBtn.textContent = 'Locked';
+      const lockedBtn = document.createElement('button');
+      lockedBtn.type = 'button';
+      lockedBtn.className = 'btn small ghost';
+      lockedBtn.disabled = true;
+      lockedBtn.textContent = 'Locked';
+      card.appendChild(lockedBtn);
     }
-    card.appendChild(actionBtn);
     trialWrap.appendChild(card);
   });
 
@@ -1545,9 +1386,9 @@ function renderQuests() {
     const d = document.createElement('div');
     d.className = 'quest' + (done ? ' done' : '') + (claimed ? ' claimed' : '');
     const statusIcon = claimed ? svgIcon('check', 18) : done ? svgIcon('alert', 18) : svgIcon('pending', 18);
-    d.innerHTML = `<div style="color:${claimed || done ? 'var(--green-hi)' : 'var(--gold)'};display:inline-flex;">${statusIcon}</div>
+    d.innerHTML = `<div style="color:${claimed || done ? 'var(--el-leaf)' : 'var(--brass-ink)'};display:inline-flex;">${statusIcon}</div>
       <div class="q-body"><div class="q-name">${q.name}</div><div class="q-desc">${q.desc}</div>
-      <div class="bar" style="--c:var(--gold)"><i style="width:${clamp((p / q.target) * 100, 0, 100)}%"></i></div>
+      <div class="bar" style="--c:var(--forest-btn)"><i style="width:${clamp((p / q.target) * 100, 0, 100)}%"></i></div>
       <div class="mono" style="font-size:11.5px;color:var(--ink-dim);margin-top:6px;">${p}/${q.target} · Reward: ${q.rtext}</div></div>`;
     if (done && !claimed) {
       const b = document.createElement('button');
@@ -1560,7 +1401,7 @@ function renderQuests() {
         S.points += q.reward.points || 0;
         save();
         sfx.win();
-        burstAtEl(b, ['#e5bf52', '#7ee08d'], 36);
+        burstAtEl(b, ['#e5be53', '#1d6634'], 36);
         toast('Quest complete', `${q.name} (${q.rtext})`);
         renderActiveView();
       });
@@ -1578,7 +1419,7 @@ function addXP(elKey, amt, { deferSave = false } = {}) {
     pendingLevelUps += result.levelsGained;
     sfx.level();
     const e = ELEMENTS[elKey];
-    burst(innerWidth / 2, innerHeight / 2, [e.color, '#e5bf52', '#7ee08d', '#ffffff'], 70, 7);
+    burst(innerWidth / 2, innerHeight / 2, [e.color, '#e5be53', '#4fb865', '#ffffff'], 70, 7);
     toast(`${e.name} Lv ${result.newLevel}`, `+${result.levelsGained * 2} stat points`);
     result.newlyUnlockedTiers.forEach((tierNum, idx) => {
       const tierIdx = tierNum - 1;
@@ -1767,22 +1608,22 @@ function showFindCard(elKey, spec, xpResult, rarity, thumb, byCamera, classifica
   const bonusChips = xpResult.bonuses
     .map((b) => `<span class="bonus-chip">${esc(b.label)}</span>`)
     .join('');
-  const graceNote = streakRes && streakRes.heldByGrace ? '<div class="muted-note" style="color:var(--green-hi);font-size:12px;margin-top:4px;">Leaf Cloak held your variety streak!</div>' : '';
+  const graceNote = streakRes && streakRes.heldByGrace ? '<div class="muted-note" style="color:var(--el-leaf);font-weight:700;font-size:12px;margin-top:4px;">Leaf Cloak held your variety streak!</div>' : '';
 
   box.innerHTML = `<div class="find-card">
     <div class="rarity rar-${rarity.key}">${rarity.name} Specimen</div>
-    <h2 id="modalTitle" class="rune-title" style="font-size:1.3rem;margin:6px 0;">${esc(spec.name)}</h2>
+    <h2 id="modalTitle" class="rune-title" style="font-size:1.35rem;margin:6px 0;">${esc(spec.name)}</h2>
     ${thumb ? `<img class="find-thumb" src="${esc(thumb)}" alt="${esc(spec.name)}">` : `<div style="color:${e.color};margin:14px 0;">${svgIcon(e.icon, 48)}</div>`}
     <div style="font-size:15px;color:${e.color};font-weight:700;display:inline-flex;align-items:center;gap:6px;">${svgIcon(e.icon, 16)} ${e.name} · <span class="mono">+${xpResult.finalXp} ${e.stat} XP</span></div>
     <div class="bonus-chips"><span class="bonus-chip">Base ${xpResult.baseXp} XP</span>${bonusChips}</div>
     ${graceNote}
-    <div class="muted-note" style="margin:8px 0 16px;">${sourceNote}</div>
+    <div class="lore-copy" style="margin:8px 0 16px;">${sourceNote}</div>
     <button type="button" class="btn green block" id="btnFindOk">Add to Codex</button>
   </div>`;
 
   openModal({ locked: true });
   const mc = $('modalBox').getBoundingClientRect();
-  burst(mc.left + mc.width / 2, mc.top + mc.height / 2, [e.color, '#e5bf52', '#ffffff'], rarity.key === 'legendary' ? 80 : 38, 7);
+  burst(mc.left + mc.width / 2, mc.top + mc.height / 2, [e.color, '#e5be53', '#ffffff'], rarity.key === 'legendary' ? 80 : 38, 7);
 
   $('btnFindOk').addEventListener('click', () => {
     sfx.click();
@@ -1797,31 +1638,11 @@ function showFindCard(elKey, spec, xpResult, rarity, thumb, byCamera, classifica
   if (elRow) {
     elRow.innerHTML = EL_KEYS.map((k) => {
       const e = ELEMENTS[k];
-      return `<span class="el-chip" style="border-color:${e.color}44"><span style="color:${e.color};display:inline-flex;">${svgIcon(e.icon, 14)}</span>${e.stat} · ${e.name.split(/[\s,]+/)[0]}</span>`;
+      return `<span class="el-chip"><span style="color:#e5be53;display:inline-flex;">${svgIcon(e.icon, 14)}</span>${e.stat} · ${e.name.split(/[\s,]+/)[0]}</span>`;
     }).join('');
   }
 
   syncTitleButtons();
-
-  const cv = $('titleEmblem');
-  const ctx = cv.getContext('2d');
-  const px = (x, y, w, h, c) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(x, y, w, h);
-  };
-  px(8, 4, 8, 4, '#2f5d3a');
-  px(7, 8, 10, 8, '#3f7a4c');
-  px(6, 10, 12, 6, '#2f5d3a');
-  px(9, 10, 6, 2, '#09130d');
-  px(11, 10, 2, 2, '#f5d873');
-  px(11, 4, 2, 10, '#e5bf52');
-  px(7, 16, 10, 2, '#e5bf52');
-  px(10, 18, 4, 3, '#2f5d3a');
-  px(4, 8, 2, 4, '#4fb865');
-  px(18, 8, 2, 4, '#4fb865');
-  px(4, 6, 1, 2, '#7ee08d');
-  px(19, 6, 1, 2, '#7ee08d');
-
   show('scr-title');
 })();
 </script>
