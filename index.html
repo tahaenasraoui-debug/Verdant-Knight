@@ -806,6 +806,7 @@ function showTab(t) {
   });
   document.querySelectorAll('.tab-page').forEach((p) => p.classList.add('hidden'));
   $('tab-' + t).classList.remove('hidden');
+  window.scrollTo(0, 0);
   renderTab(t);
 }
 
@@ -1400,7 +1401,7 @@ function renderCodex() {
   const filtersWrap = $('codexFilters');
   filtersWrap.innerHTML = '';
 
-  const filterDefs = [{ key: 'all', label: 'All' }, ...EL_KEYS.map((k) => ({ key: k, label: ELEMENTS[k].name.split(' ')[0] }))];
+  const filterDefs = [{ key: 'all', label: 'All' }, ...EL_KEYS.map((k) => ({ key: k, label: ELEMENTS[k].name.split(/[\s,]+/)[0] }))];
   filterDefs.forEach((fd) => {
     const b = document.createElement('button');
     b.type = 'button';
@@ -1796,7 +1797,7 @@ function showFindCard(elKey, spec, xpResult, rarity, thumb, byCamera, classifica
   if (elRow) {
     elRow.innerHTML = EL_KEYS.map((k) => {
       const e = ELEMENTS[k];
-      return `<span class="el-chip" style="border-color:${e.color}44"><span style="color:${e.color};display:inline-flex;">${svgIcon(e.icon, 14)}</span>${e.stat} · ${e.name.split(' ')[0]}</span>`;
+      return `<span class="el-chip" style="border-color:${e.color}44"><span style="color:${e.color};display:inline-flex;">${svgIcon(e.icon, 14)}</span>${e.stat} · ${e.name.split(/[\s,]+/)[0]}</span>`;
     }).join('');
   }
 

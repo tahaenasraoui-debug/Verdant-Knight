@@ -144,7 +144,7 @@ svg.ico {
 }
 
 #scr-game {
-  padding-bottom: calc(108px + var(--sab));
+  padding-bottom: calc(124px + var(--sab));
 }
 
 /* ---------- Journal Surfaces ---------- */
@@ -316,6 +316,15 @@ svg.ico {
   color: var(--on-gold);
   background: linear-gradient(180deg, #62ca78 0%, var(--green) 100%);
   border-color: var(--green-hi);
+}
+
+.btn.green:disabled,
+.btn.gold-solid:disabled {
+  background: var(--bg-elev);
+  border-color: var(--border);
+  color: var(--ink-dim);
+  opacity: 0.65;
+  box-shadow: none;
 }
 
 .btn.gold-solid {
@@ -1410,6 +1419,18 @@ input[type='text']:focus {
   .trail-grid {
     grid-template-columns: 1.06fr 0.94fr;
     gap: 16px;
+    align-items: stretch;
+  }
+  .trail-grid > .panel {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .trail-grid > .panel.trail-hero {
+    justify-content: center;
+  }
+  .trail-grid .el-bars {
+    margin-bottom: auto;
   }
   .hero-split {
     grid-template-columns: 1.08fr 0.92fr;
