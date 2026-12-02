@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import * as gameLogic from '../game-logic.js';
+import * as avatarArt from '../avatar-art.js';
 
 const {
   SAVE_KEY,
@@ -14,6 +15,9 @@ const {
   SKINS,
   HAIRCOL,
   QUESTS,
+  TRIALS,
+  FORAGE_RARITY,
+  HARVEST_TUNING,
   freshState,
   validateSaveData,
   loadSave,
@@ -23,9 +27,18 @@ const {
   totalLevel,
   unlockedTier,
   heroTitle,
+  maxStreakFor,
+  wisLuckShift,
   applyElementXP,
   rollRarity,
+  rollRarityForHarvest,
+  updateTrailStreak,
+  computeHarvestXP,
   makeSpecimen,
+  evaluateTrial,
+  attemptTrial,
+  getClaimableQuestCount,
+  getReadyTrialCount,
   mapLabelToElement,
   describeFindSource,
   classifyPixelsFallback,
@@ -317,7 +330,29 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.equal(/^\s*import\s+[^('"]*https?:\/\//m.test(indexHtml), false);
   assert.match(indexHtml, /await\s+import\(\s*['"]https:\/\/cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers/);
   assert.match(indexHtml, /<link\s+rel="manifest"\s+href="manifest\.json">/);
+  assert.match(indexHtml, /<link\s+rel="stylesheet"\s+href="styles\.css">/);
+  assert.match(indexHtml, /<link\s+rel="icon"[^>]+href="icons\/icon\.svg">/);
   assert.match(indexHtml, /navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js['"]\s*\)/);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'styles.css')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'avatar-art.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-512.png')), true);
+
+  for (const fontFile of ['cinzel.woff2', 'lora.woff2', 'lora-italic.woff2', 'jakarta.woff2', 'jbmono.woff2']) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, 'fonts', fontFile)), true, `Missing font ${fontFile}`);
+  }
+  for (const artFile of [
+    'world-bg.webp',
+    'crest.webp',
+    'class-oak.webp',
+    'class-wind.webp',
+    'class-earth.webp',
+    'class-wild.webp',
+    'class-marrow.webp',
+  ]) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, 'art', artFile)), true, `Missing art ${artFile}`);
+  }
 
   // Verify every symbol imported from ./game-logic.js exists as an export
   const importMatch = indexHtml.match(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/game-logic\.js['"]/);
@@ -331,6 +366,17 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.ok(Object.hasOwn(gameLogic, name), `Missing export "${name}" in game-logic.js`);
   }
 
+  const artImportMatch = indexHtml.match(/import\s*\{([^{}]*?)\}\s*from\s*['"]\.\/avatar-art\.js['"]/);
+  assert.ok(artImportMatch, 'Expected named import from ./avatar-art.js in index.html');
+  const artImportedNames = artImportMatch[1]
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((s) => s.split(/\s+as\s+/)[0].trim());
+  for (const name of artImportedNames) {
+    assert.ok(Object.hasOwn(avatarArt, name), `Missing export "${name}" in avatar-art.js`);
+  }
+
   // Extract inline module script and validate syntax with Node
   const scriptMatch = indexHtml.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(scriptMatch, 'Expected <script type="module"> block in index.html');
@@ -339,16 +385,206 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
-  // Verify manifest.json
+  // Verify manifest.json and declared icons
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'manifest.json'), 'utf8'));
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.display, 'standalone');
+  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
+  for (const icon of manifest.icons) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
+  }
 
-  // Verify sw.js syntax and required shell assets
+  // Verify sw.js syntax and required v3 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /\.\/index\.html/);
-  assert.match(swCode, /\.\/game-logic\.js/);
-  assert.match(swCode, /\.\/manifest\.json/);
+  assert.match(swCode, /verdant-knight-shell-v3/);
+  for (const asset of [
+    './index.html',
+    './styles.css',
+    './game-logic.js',
+    './avatar-art.js',
+    './manifest.json',
+    './icons/icon.svg',
+    './icons/icon-192.png',
+    './icons/icon-512.png',
+    './fonts/cinzel.woff2',
+    './art/world-bg.webp',
+    './art/crest.webp',
+  ]) {
+    assert.ok(swCode.includes(asset), `Missing SW asset ${asset}`);
+  }
+});
+
+test('avatar-art.js renders valid illustrated knight and portrait SVGs across all classes and tiers', () => {
+  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'avatar-art.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  for (const cls of ['oak', 'wind', 'earth', 'wild', 'marrow']) {
+    for (let tier = 0; tier <= 3; tier++) {
+      const svg = avatarArt.renderKnightSVG(
+        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
+        { cls, equipped: { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier }, label: 'Knight & "Title"' }
+      );
+      assert.match(svg, /^<svg class="knight-svg"/);
+      assert.match(svg, /<\/svg>$/);
+      assert.equal(svg.includes('undefined'), false);
+      assert.equal(/stroke="[^"]+"\s+[^>]*stroke="/.test(svg), false);
+      const psvg = avatarArt.renderKnightPortraitSVG(
+        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
+        { cls, equipped: { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier } }
+      );
+      assert.match(psvg, /^<svg class="knight-portrait"/);
+    }
+  }
+});
+
+test('applyElementXP guards invalid amounts and records multi-tier unlocks', () => {
+  const s = freshState(makeDraft({ cls: 'oak' }));
+  assert.deepEqual(applyElementXP(s, 'leaf', 0), {
+    leveled: false,
+    levelsGained: 0,
+    newLevel: 1,
+    newlyUnlockedTier: null,
+    newlyUnlockedTiers: [],
+  });
+  assert.deepEqual(applyElementXP(s, 'leaf', -25), {
+    leveled: false,
+    levelsGained: 0,
+    newLevel: 1,
+    newlyUnlockedTier: null,
+    newlyUnlockedTiers: [],
+  });
+  assert.deepEqual(applyElementXP(s, 'leaf', Number.NaN), {
+    leveled: false,
+    levelsGained: 0,
+    newLevel: 1,
+    newlyUnlockedTier: null,
+    newlyUnlockedTiers: [],
+  });
+
+  // Jump straight from Lv 1 to Lv 5 (needs 100 + 200 + 300 + 400 = 1000 XP)
+  const jump = applyElementXP(s, 'leaf', 1000);
+  assert.equal(jump.newLevel, 5);
+  assert.equal(jump.levelsGained, 4);
+  assert.deepEqual(jump.newlyUnlockedTiers, [1, 2]);
+  assert.equal(jump.newlyUnlockedTier, 2);
+  assert.equal(s.equipped.leaf, 2);
+});
+
+test('validateSaveData normalizes legacy v1 saves and rejects invalid equipped/streak/trial payloads', () => {
+  const valid = freshState(makeDraft());
+  const legacy = { ...valid };
+  delete legacy.streak;
+  delete legacy.trialsCompleted;
+
+  const normalized = validateSaveData(legacy);
+  assert.ok(normalized);
+  assert.deepEqual(normalized.streak, { count: 0, lastEl: null, best: 0, graceUsed: false });
+  assert.deepEqual(normalized.trialsCompleted, []);
+
+  // Equipped tier higher than unlocked tier for current element level must be rejected
+  assert.equal(
+    validateSaveData({ ...freshState(makeDraft()), equipped: { ...valid.equipped, bark: 1 } }),
+    null
+  );
+  assert.equal(
+    validateSaveData({ ...freshState(makeDraft()), trialsCompleted: ['not_a_real_trial'] }),
+    null
+  );
+  assert.equal(
+    validateSaveData({ ...freshState(makeDraft()), streak: { count: -1, lastEl: null, best: 0, graceUsed: false } }),
+    null
+  );
+  assert.equal(
+    validateSaveData({
+      ...freshState(makeDraft()),
+      finds: [{ el: 'bark', name: 'Oak', rarity: 'common', xp: 30, thumb: null, date: 'Oct 9', aiScore: 1.5 }],
+    }),
+    null
+  );
+});
+
+test('Lens vs Forage XP/rarity, WIS luck cap, and Trail Variety Streak work as specified', () => {
+  const oak = freshState(makeDraft({ cls: 'oak' }));
+  const lensXp = computeHarvestXP(35, {
+    byCamera: true,
+    aiMatched: true,
+    streakCount: 3,
+    isClassElement: true,
+  });
+  // round(35 * 1.25 * 1.15 * 1.2 * 1.1) = 66
+  assert.equal(lensXp.finalXp, 66);
+  assert.equal(lensXp.bonuses.length, 4);
+
+  const forageXp = computeHarvestXP(35, {
+    byCamera: false,
+    aiMatched: false,
+    streakCount: 5,
+    isClassElement: false,
+  });
+  assert.equal(forageXp.finalXp, 21);
+  assert.equal(computeHarvestXP(0, { byCamera: false }).finalXp, 1);
+
+  // Forage uses FORAGE_RARITY (common 78%)
+  assert.equal(FORAGE_RARITY[0].w, 78);
+  assert.equal(rollRarityForHarvest('forage', oak, () => 0.75).key, 'common');
+  assert.equal(rollRarityForHarvest('forage', oak, () => 0.996).key, 'legendary');
+
+  // WIS luck shift boundary checks (min 0, cap 6, Wild Mystic +15 WIS = 1.8 + 1.5 Seed Talisman = 3.3)
+  assert.equal(wisLuckShift(oak), 0);
+  const wild = freshState(makeDraft({ cls: 'wild' }));
+  assert.equal(wisLuckShift(wild), 3.3);
+  wild.alloc.bloom = 500;
+  assert.equal(wisLuckShift(wild), HARVEST_TUNING.wisLuckCap + 1.5);
+
+  // Trail streak progression + Wind Strider grace + Marrow Ward cap
+  assert.equal(maxStreakFor(oak), 5);
+  const marrow = freshState(makeDraft({ cls: 'marrow' }));
+  assert.equal(maxStreakFor(marrow), 7); // 5 base + 1 from 25 END (+15 class) + 1 relic
+
+  const wind = freshState(makeDraft({ cls: 'wind' }));
+  assert.equal(updateTrailStreak(wind, 'bark').count, 1);
+  assert.equal(updateTrailStreak(wind, 'leaf').count, 2);
+  // First duplicate held by Wind Strider grace
+  const held = updateTrailStreak(wind, 'leaf');
+  assert.equal(held.count, 2);
+  assert.equal(held.heldByGrace, true);
+  // Second consecutive duplicate breaks streak
+  const broken = updateTrailStreak(wind, 'leaf');
+  assert.equal(broken.count, 1);
+  assert.equal(broken.heldByGrace, false);
+  assert.equal(wind.streak.best, 2);
+});
+
+test('Wildwood Trials, Class Relic Trial bonuses, and HUD badge counters resolve accurately', () => {
+  const oak = freshState(makeDraft({ cls: 'oak' }));
+  // Oak starts at DEF 25 + DEX 10 + Bark Shield (+3) = 38 / 42 for Briar Crossing
+  const initialEval = evaluateTrial(oak, TRIALS[0]);
+  assert.equal(initialEval.power, 38);
+  assert.equal(initialEval.relicBonus, 3);
+  assert.equal(initialEval.eligible, false);
+  assert.equal(attemptTrial(oak, 't_briar').reason, 'requirements-unmet');
+  assert.equal(getReadyTrialCount(oak), 0);
+
+  // Level Bark to 2 -> +3 DEF +4 Tier I Bark Greaves = 32 DEF => 32 + 10 + 3 = 45 >= 42
+  applyElementXP(oak, 'bark', 100);
+  assert.equal(getReadyTrialCount(oak), 1);
+
+  const cleared = attemptTrial(oak, 't_briar');
+  assert.equal(cleared.ok, true);
+  assert.equal(cleared.rewardPoints, 2);
+  assert.equal(cleared.seal, 'Briar-Walker');
+  assert.ok(oak.trialsCompleted.includes('t_briar'));
+  // Idempotent guard
+  assert.equal(attemptTrial(oak, 't_briar').reason, 'already-completed');
+
+  // Crown trial requires minElementLevel 3 across all 5 elements
+  const crown = TRIALS.find((t) => t.id === 't_crown');
+  oak.alloc.bark = 200; // high power, low other levels
+  assert.equal(evaluateTrial(oak, crown).meetsPower, true);
+  assert.equal(evaluateTrial(oak, crown).meetsLevelReq, false);
+  assert.equal(evaluateTrial(oak, crown).eligible, false);
+
+  // Quest q_trial1 becomes claimable
+  assert.equal(QUESTS.find((q) => q.id === 'q_trial1').prog(oak), 1);
+  assert.ok(getClaimableQuestCount(oak) >= 1);
 });
