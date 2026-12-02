@@ -20,7 +20,7 @@ Offline-first naturalist RPG running in the browser with on-device WebGPU vision
 
 ## Overview
 
-Photograph bark, foliage, stones, flowers, or fungi on a walk; the on-device vision model classifies the specimen locally, maps it to one of five elemental stats, builds your Trail Variety Streak, unlocks tiered pixel-art gear, and logs the entry in a filterable Field Codex.
+Photograph bark, foliage, stones, flowers, or fungi on a walk; the on-device vision model classifies the specimen locally, maps it to one of five elemental stats, builds your Trail Variety Streak, equips tiered naturalist relics on your illustrated knight, and logs each find in a filterable herbarium Field Codex.
 
 ## Gameplay Loop & Systems
 
@@ -56,11 +56,12 @@ You can install **The Verdant Knight** on Android as an offline-capable Progress
 
 ## Key Technical Features
 
+* **Illuminated Botanical Grimoire UI:** Sunlit woodland canopy backdrop framing warm parchment-and-vellum folios, an astrolabe Field Lens shutter, pressed herbarium Codex plates, wax-sealed Wildwood Trials, and self-hosted variable typography (`Cinzel`, `Lora`, `Plus Jakarta Sans`, `JetBrains Mono` in `fonts/`).
+* **Hand-Painted Archetypes & Illustrated Storybook Knight:** Painted class portraits (`art/class-*.webp`) paired with an interactive layered SVG paper-doll (`avatar-art.js`) featuring skin tones, hairstyles, hair colors, war markings, and live Tier I–III armor, cloaks, weapons, circlets, and fungal shields.
 * **Client-Side Open-Weight Vision Model:** Evaluates photos using quantized **MobileNetV4** (`onnx-community/mobilenetv4_conv_small.e2400_r224_in1k`) loaded dynamically on game entry via **Transformers.js v3** and **WebGPU** (with WASM fallback and an offline HSV color-heuristic fallback). Zero photos or telemetry leave the device.
-* **Tactile Trail Controls:** Centerpiece shutter control with `navigator.vibrate([100, 50, 100])` haptic pulses, live AI engine status indicator, and on-demand particle bursts that respect `prefers-reduced-motion`.
-* **Dynamic Pixel-Art Avatars:** Character creator with archetypes, starting relic details, skin tones, hairstyles, colors, and war markings; Tier I–III gear updates directly on the canvas.
-* **Filterable Field Codex:** Filter specimens by element or `Rare+` tier and tap any card to inspect harvest provenance and AI confidence metadata.
-* **Offline-First Shell & Persistence:** Service Worker (`sw.js`, `verdant-knight-shell-v2`) with network-first HTML navigation and `localStorage` persistence featuring strict schema validation, legacy `v1` save normalization, and automatic oldest-thumbnail pruning on `QuotaExceededError`.
+* **Tactile Trail Controls:** Astrolabe shutter control with `navigator.vibrate([100, 50, 100])` haptic pulses, live AI engine status indicator, and on-demand particle bursts that respect `prefers-reduced-motion`.
+* **Filterable Herbarium Codex:** Filter specimens by element or `Rare+` tier and open any specimen plate to inspect harvest provenance and AI confidence metadata.
+* **Offline-First Shell & Persistence:** Service Worker (`sw.js`, `verdant-knight-shell-v3`) caching scripts, fonts, icons, and artwork with network-first HTML navigation, plus `localStorage` persistence featuring strict schema validation, legacy `v1` save normalization, and automatic oldest-thumbnail pruning on `QuotaExceededError`.
 
 ## Quickstart & Local Setup
 
@@ -78,14 +79,15 @@ Open `http://localhost:8000` in your browser, then run local checks:
 node --test
 node --check sw.js
 node --check game-logic.js
+node --check avatar-art.js
 ```
 
 ## Architecture & Stack
 
-* **Static App Shell:** Zero-build `index.html`, `styles.css`, `game-logic.js`, `manifest.json`, `sw.js`, and `icons/`
+* **Static App Shell:** Zero-build `index.html`, `styles.css`, `game-logic.js`, `avatar-art.js`, `manifest.json`, `sw.js`, `icons/`, `fonts/`, and `art/`
 * **Runtime & AI Pipeline:** [Transformers.js v3](https://github.com/huggingface/transformers.js) (`@huggingface/transformers`, loaded dynamically)
 * **Model Backbone:** `onnx-community/mobilenetv4_conv_small.e2400_r224_in1k`
-* **Graphics & Audio:** HTML5 Canvas (Pixel-Art Engine) & Web Audio API (procedural 8-bit chimes)
+* **Graphics & Audio:** Layered SVG storybook knight renderer (`avatar-art.js`), hand-painted WebP key art & class portraits (`art/`), and Web Audio API procedural sound effects
 * **Testing:** Node built-in test runner (`node --test`, zero external dependencies)
 
 ## Contributing
@@ -100,9 +102,10 @@ Contributions, bug reports, and feature suggestions are welcome. For larger chan
    node --test
    node --check sw.js
    node --check game-logic.js
+   node --check avatar-art.js
    ```
 
-4. Open a Pull Request describing what changed and why (include screenshots or a GIF for UI/canvas changes, and link any related issue).
+4. Open a Pull Request describing what changed and why (include screenshots or a GIF for UI changes, and link any related issue).
 
 Preserve the offline-first, zero-build static web architecture.
 
