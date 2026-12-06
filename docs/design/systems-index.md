@@ -13,9 +13,9 @@
 | System | Category | Layer | Spec Document | Implementation Owner |
 |---|---|---|---|---|
 | Harvest, Lens AI & Trail Streak | `Gameplay` | `Feature` | [harvest-and-classification.md](harvest-and-classification.md) | `game-logic.js`, `index.html` |
-| Progression, Class Relics & Wildwood Trials | `Progression` | `Core` | [progression-and-trials.md](progression-and-trials.md) | `game-logic.js`, `index.html` |
+| Progression, Class Relics & Wildwood Trials | `Progression` | `Core` | [progression-and-trials.md](progression-and-trials.md) | `game-logic.js`, `expedition-logic.js`, `index.html` |
 | Field Codex & Chronicle Persistence | `Persistence` | `Foundation` | [codex-and-persistence.md](codex-and-persistence.md) | `game-logic.js`, `sw.js`, `index.html` |
-| Visual Design System & HUD | `UI` | `Presentation` | [../../DESIGN.md](../../DESIGN.md) | `styles.css`, `index.html` |
+| Visual Design System, Sprites & Live World | `UI` | `Presentation` | [../../DESIGN.md](../../DESIGN.md) | `styles.css`, `pixel-art.js`, `pixel-world.js`, `index.html` |
 
 ## Cross-System Contracts
 

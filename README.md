@@ -20,17 +20,21 @@ Offline-first naturalist RPG running in the browser with on-device WebGPU vision
 
 ## Overview
 
-Photograph bark, foliage, stones, flowers, or fungi on a walk; the on-device vision model classifies the specimen locally, maps it to one of five elemental stats, builds your Trail Variety Streak, equips tiered naturalist relics on your illustrated knight, and logs each find in a filterable herbarium Field Codex.
+Photograph bark, foliage, stones, flowers, or fungi on a walk; the on-device vision model classifies the specimen locally, unlocks plates in a 45-entry **Silhouette Herbarium**, fills your **Botanical Satchel**, brews **Campfire Alchemy** elixirs, equips tiered relics with branching perks on your pixel knight, and fuels playable turn-based **Wildwood Expeditions** against pixel bosses inside an evolving **Sanctuary Glade**.
 
 ## Gameplay Loop & Systems
 
-* **Field Lens vs. Offline Forage:**
-  * **Field Lens Harvest:** Camera captures earn `+25%` Field Lens XP, `+15%` AI Match bonus when MobileNetV4 matches a nature class, WIS-scaled Rare/Legendary odds, and increment a **Trail Variety Streak** when switching elements between harvests.
-  * **Offline Forage:** Works anywhere without a camera or cached model weights at `60%` XP and conservative rarity odds.
-* **Class Archetypes & Starting Relics:**
-  * Each class grants `+15` to its primary stat plus a permanent starting relic passive (`+10%` class-element XP alongside Trial bonuses, Streak Grace, WIS luck shift, or higher streak caps).
-* **Wildwood Trials & Quests:**
-  * Five escalating **Wildwood Trials** (`Briar Crossing`, `Granite Gate`, `Moonlit Glade`, `Spore Hollow`, and `Crown of the Old Grove`) test your combined stats and equipment tiers to award bonus stat points and permanent **Realm Seals**, paired with 10 progression quests.
+* **Field Lens vs. Camp Forage (Anti-Cheese Protected):**
+  * **Field Lens Harvest:** Camera captures earn `+25%` Field Lens XP, `+15%` AI Match bonus when MobileNetV4 matches a nature class, WIS-scaled Rare/Legendary odds, Botanical Satchel charges, and increment your **Trail Variety Streak**. An 8x8 perceptual average-hash detects duplicate frames taken the same day and awards reduced `35%` Field Study XP.
+  * **Camp Forage:** Works offline anywhere at `60%` XP, capped at `3` charges per day (`2` Field Lens captures replenish `+1` Forage charge).
+* **Daily Retention Loop:**
+  * Three deterministic **Daily Field Bounties** seeded per calendar day (`YYYY-MM-DD`) plus a **Walk Streak Calendar** with a forgiving 1-day **Campfire Rest Grace** (recharges after 3 consecutive active days).
+* **Playable Wildwood Expeditions (`expedition-logic.js`):**
+  * Enter turn-based encounters inside the live arena canvas against a daily rotating **Wildwood Hunt** and five Realm Boss Guardians (`Briar Thornhound`, `Moss Granite Golem`, `Moonlit Moth Wraith`, `Sporecap Wyrm`, and `Elder Antler Guardian`) featuring telegraphed boss intents, Guard/Thorns/Poison/Evade tactical play, Satchel elemental skills, and swift Alchemy elixirs.
+* **45-Plate Herbarium, Campfire Alchemy & Gear Perks:**
+  * Collect 45 distinct pixel botanical species (9 per element) with sighting mastery and natural history notes, brew 4 Campfire recipes (`Heartwood Tonic`, `Briarvenom Draught`, `Ironstone Brew`, `Sunpetal Dew`), and pick branching Tier I+ combat perks per element.
+* **Evolving Sanctuary Glade & Keepsakes:**
+  * Your campsite visibly evolves from a Mossy Campfire to an Elder Flowering Glade, attracting animated companions (`Grove Fireflies`, `Hearth Red Fox`, `Lantern Barn Owl`, `Elder Forest Fawn`), with 1-tap **Walk Chronicle PNG** export and **JSON Save Export/Import**.
 
 Full system specifications and visual design rules live in [`DESIGN.md`](DESIGN.md) and [`docs/design/systems-index.md`](docs/design/systems-index.md).
 
@@ -56,12 +60,11 @@ You can install **The Verdant Knight** on Android as an offline-capable Progress
 
 ## Key Technical Features
 
-* **Illuminated Botanical Grimoire UI:** Sunlit woodland canopy backdrop framing warm parchment-and-vellum folios, an astrolabe Field Lens shutter, pressed herbarium Codex plates, wax-sealed Wildwood Trials, and self-hosted variable typography (`Cinzel`, `Lora`, `Plus Jakarta Sans`, `JetBrains Mono` in `fonts/`).
-* **Hand-Painted Archetypes & Illustrated Storybook Knight:** Painted class portraits (`art/class-*.webp`) paired with an interactive layered SVG paper-doll (`avatar-art.js`) featuring skin tones, hairstyles, hair colors, war markings, and live Tier I–III armor, cloaks, weapons, circlets, and fungal shields.
+* **Stardew x Terraria 16-Bit Pixel RPG Interface:** Nine-slice carved honey-oak and dark cedar wooden borders (`styles.css`), square inventory/skill slots, live 60fps virtual-pixel Sanctuary & Battle Arena viewport (`pixel-world.js`), `64x64` Stardew-style dialogue portraits (`art/px-portrait-*.png`), chroma-keyed boss sprites (`art/px-boss-*.png`), and self-hosted pixel typography (`Pixelify Sans`, `Silkscreen`, `Plus Jakarta Sans` in `fonts/`).
+* **Modular 16-Bit Sprite & Atlas Engine (`pixel-art.js`):** 32x36 animated modular Pixel Knight displaying Tier I–III armor, cloaks, weapons, circlets, and fungal shields; 33 crisp 16x16 pixel UI/companion icons; 45 color and silhouette Herbarium botanical plates; and an offscreen `640x380` Walk Chronicle PNG postcard renderer.
 * **Client-Side Open-Weight Vision Model:** Evaluates photos using quantized **MobileNetV4** (`onnx-community/mobilenetv4_conv_small.e2400_r224_in1k`) loaded dynamically on game entry via **Transformers.js v3** and **WebGPU** (with WASM fallback and an offline HSV color-heuristic fallback). Zero photos or telemetry leave the device.
-* **Tactile Trail Controls:** Astrolabe shutter control with `navigator.vibrate([100, 50, 100])` haptic pulses, live AI engine status indicator, and on-demand particle bursts that respect `prefers-reduced-motion`.
-* **Filterable Herbarium Codex:** Filter specimens by element or `Rare+` tier and open any specimen plate to inspect harvest provenance and AI confidence metadata.
-* **Offline-First Shell & Persistence:** Service Worker (`sw.js`, `verdant-knight-shell-v3`) caching scripts, fonts, icons, and artwork with network-first HTML navigation, plus `localStorage` persistence featuring strict schema validation, legacy `v1` save normalization, and automatic oldest-thumbnail pruning on `QuotaExceededError`.
+* **Tactile Feedback & Retro Chiptune SFX:** Web Audio API synthesized combat/camp/discovery sound effects, haptic shutter pulses, and reduced-motion/background-tab support.
+* **Offline-First Shell & Persistence:** Service Worker (`sw.js`, `verdant-knight-shell-v4`) caching scripts, fonts, icons, and pixel sprites with network-first HTML navigation, plus validated `localStorage` saves, legacy `v1` auto-normalization, oldest-thumbnail pruning on `QuotaExceededError`, and JSON Save Export/Import.
 
 ## Quickstart & Local Setup
 
@@ -79,15 +82,17 @@ Open `http://localhost:8000` in your browser, then run local checks:
 node --test
 node --check sw.js
 node --check game-logic.js
-node --check avatar-art.js
+node --check expedition-logic.js
+node --check pixel-art.js
+node --check pixel-world.js
 ```
 
 ## Architecture & Stack
 
-* **Static App Shell:** Zero-build `index.html`, `styles.css`, `game-logic.js`, `avatar-art.js`, `manifest.json`, `sw.js`, `icons/`, `fonts/`, and `art/`
+* **Static App Shell:** Zero-build `index.html`, `styles.css`, `game-logic.js`, `expedition-logic.js`, `pixel-art.js`, `pixel-world.js`, `manifest.json`, `sw.js`, `icons/`, `fonts/`, and `art/`
 * **Runtime & AI Pipeline:** [Transformers.js v3](https://github.com/huggingface/transformers.js) (`@huggingface/transformers`, loaded dynamically)
 * **Model Backbone:** `onnx-community/mobilenetv4_conv_small.e2400_r224_in1k`
-* **Graphics & Audio:** Layered SVG storybook knight renderer (`avatar-art.js`), hand-painted WebP key art & class portraits (`art/`), and Web Audio API procedural sound effects
+* **Graphics & Audio:** Live 16-bit HTML5 Canvas engine (`pixel-world.js`, `pixel-art.js`), quantized pixel portraits & boss sprites (`art/`), and Web Audio API procedural chiptune sound effects
 * **Testing:** Node built-in test runner (`node --test`, zero external dependencies)
 
 ## Contributing
@@ -102,7 +107,9 @@ Contributions, bug reports, and feature suggestions are welcome. For larger chan
    node --test
    node --check sw.js
    node --check game-logic.js
-   node --check avatar-art.js
+   node --check expedition-logic.js
+   node --check pixel-art.js
+   node --check pixel-world.js
    ```
 
 4. Open a Pull Request describing what changed and why (include screenshots or a GIF for UI changes, and link any related issue).

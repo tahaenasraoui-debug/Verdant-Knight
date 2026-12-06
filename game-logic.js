@@ -1,6 +1,7 @@
 /**
- * Pure RPG mechanics, progression formulas, persistence validation, and specimen
- * classification helpers for The Verdant Knight: Chronicles of the Realm.
+ * Pure RPG mechanics, daily retention loop, 45-plate Herbarium, Campfire Alchemy,
+ * branching gear perks, persistence validation, and specimen classification helpers
+ * for The Verdant Knight: Chronicles of the Realm.
  */
 
 export const SAVE_KEY = 'verdantKnightSave_v1';
@@ -11,9 +12,9 @@ export const ELEMENTS = {
     name: 'Bark & Timber',
     stat: 'DEF',
     icon: 'bark',
-    color: '#7b4214',
+    color: '#8c4b1e',
     gear: ['Bark Greaves', 'Ironwood Cuirass', 'Ancient Sylvan Plate'],
-    gicon: ['greaves', 'timber', 'shield'],
+    gicon: ['bark', 'shield', 'seal'],
     pre: ['Gnarled', 'Ironbark', 'Mossback', 'Split-Oak', 'Emberwood', 'Whorled', 'Storm-Splintered', 'Elder'],
     suf: ['Oak Heart', 'Pine Splinter', 'Cedar Bark', 'Root Twist', 'Timber Knot', 'Birch Curl', 'Hollow Log', 'Acorn Cap'],
     legend: 'Heart of the Old Grove',
@@ -23,9 +24,9 @@ export const ELEMENTS = {
     name: 'Foliage & Needles',
     stat: 'DEX',
     icon: 'leaf',
-    color: '#1d6634',
+    color: '#2c8c42',
     gear: ['Leaf Wraps', 'Briar Hood', 'Wind-Runner Mantle'],
-    gicon: ['leaf', 'leaf', 'mantle'],
+    gicon: ['leaf', 'trail', 'spark'],
     pre: ['Whisper', 'Silver', 'Dancing', 'Serrated', 'Duskwoven', 'Fleet', 'Emerald', 'Sighing'],
     suf: ['Fern', 'Pine Needle', 'Ivy Coil', 'Maple Blade', 'Nettle Tuft', 'Clover Sprig', 'Reed Flute', 'Willow Wand'],
     legend: 'The Last Leaf of Autumn Eternal',
@@ -35,9 +36,9 @@ export const ELEMENTS = {
     name: 'Stones & Minerals',
     stat: 'STR',
     icon: 'stone',
-    color: '#3b4d5c',
+    color: '#4c6d82',
     gear: ['Flint Dagger', 'Basalt Mace', 'Granite Greatsword'],
-    gicon: ['sword', 'hammer', 'sword'],
+    gicon: ['sword', 'stone', 'sword'],
     pre: ['Veined', 'Thunder', 'River-Worn', 'Obsidian', 'Graven', 'Ironvein', 'Slumbering', 'Starfall'],
     suf: ['Flint Shard', 'Granite Chunk', 'Quartz Chip', 'Basalt Core', 'Pebble Rune', 'Slate Plate', 'Geode Heart', 'Menhir Chip'],
     legend: 'The Mountain’s First Tooth',
@@ -47,9 +48,9 @@ export const ELEMENTS = {
     name: 'Flowers & Berries',
     stat: 'WIS',
     icon: 'bloom',
-    color: '#962354',
+    color: '#c43b68',
     gear: ['Dandelion Charm', 'Amber Amulet', 'Bloom-Rune Circlet'],
-    gicon: ['bloom', 'sparkle', 'crown'],
+    gicon: ['bloom', 'spark', 'star'],
     pre: ['Sunfire', 'Moonpetal', 'Wild', 'Crimson', 'Gilded', 'Dewkiss', 'Humming', 'Twilight'],
     suf: ['Dandelion', 'Berry Cluster', 'Foxglove', 'Thistle Bloom', 'Clover Crown', 'Rosehip', 'Bluebell', 'Poppy Tear'],
     legend: 'Bloom of the First Morning',
@@ -59,9 +60,9 @@ export const ELEMENTS = {
     name: 'Fungi, Moss & Lichen',
     stat: 'END',
     icon: 'fungus',
-    color: '#3d611e',
+    color: '#5a8f29',
     gear: ['Lichen Sash', 'Mycelium Shield', 'Spore-Mother Aegis'],
-    gicon: ['seed', 'shield', 'crown'],
+    gicon: ['fungus', 'shield', 'seal'],
     pre: ['Pale', 'Lantern', 'Velvet', 'Ancient', 'Speckled', 'Whispercap', 'Deepwood', 'Patient'],
     suf: ['Morel', 'Shelf Fungus', 'Lichen Rosette', 'Moss Ball', 'Puffball', 'Chanterelle', 'Turkey Tail', 'Ink Cap'],
     legend: 'The Spore-Mother’s Own Heart',
@@ -71,6 +72,8 @@ export const ELEMENTS = {
 export const EL_KEYS = Object.keys(ELEMENTS);
 export const TIER_REQ = [2, 4, 7];
 export const TIER_BONUS = [4, 8, 12];
+export const DAILY_FORAGE_CAP = 3;
+export const SATCHEL_MAX = 5;
 
 export const CLASSES = {
   oak: {
@@ -78,8 +81,8 @@ export const CLASSES = {
     name: 'Oak Sentinel',
     el: 'bark',
     item: 'Bark Shield',
-    portrait: 'art/class-oak.webp',
-    color: '#7b4214',
+    portrait: 'art/px-portrait-oak.png',
+    color: '#8c4b1e',
     desc: 'Rooted and unbowed. The forest’s wall. +15 DEF, starts with the Bark Shield.',
     passiveTitle: 'Bark Shield Vigil',
     passiveDesc: '+10% Bark XP and +3 Trial Power on DEF checks.',
@@ -89,8 +92,8 @@ export const CLASSES = {
     name: 'Wind Strider',
     el: 'leaf',
     item: 'Leaf Cloak',
-    portrait: 'art/class-wind.webp',
-    color: '#1d6634',
+    portrait: 'art/px-portrait-wind.png',
+    color: '#2c8c42',
     desc: 'Quick as a falling leaf, gone before it lands. +15 DEX, starts with the Leaf Cloak.',
     passiveTitle: 'Leaf Cloak Grace',
     passiveDesc: '+10% Foliage XP and holds Trail Streak once on a repeat element.',
@@ -100,8 +103,8 @@ export const CLASSES = {
     name: 'Earth Breaker',
     el: 'stone',
     item: 'Stone Gauntlet',
-    portrait: 'art/class-earth.webp',
-    color: '#3b4d5c',
+    portrait: 'art/px-portrait-earth.png',
+    color: '#4c6d82',
     desc: 'Speaks softly, carries a mountain. +15 STR, starts with the Stone Gauntlet.',
     passiveTitle: 'Stone Gauntlet Might',
     passiveDesc: '+10% Stone XP and +3 Trial Power on STR checks.',
@@ -111,8 +114,8 @@ export const CLASSES = {
     name: 'Wild Mystic',
     el: 'bloom',
     item: 'Seed Talisman',
-    portrait: 'art/class-wild.webp',
-    color: '#962354',
+    portrait: 'art/px-portrait-wild.png',
+    color: '#c43b68',
     desc: 'Reads omens in petals and berries. +15 WIS, starts with the Seed Talisman.',
     passiveTitle: 'Seed Talisman Omen',
     passiveDesc: '+10% Bloom XP and +1.5% Rare/Legendary lens luck.',
@@ -122,8 +125,8 @@ export const CLASSES = {
     name: 'Marrow Ward',
     el: 'fungus',
     item: 'Spore Belt',
-    portrait: 'art/class-marrow.webp',
-    color: '#3d611e',
+    portrait: 'art/px-portrait-marrow.png',
+    color: '#5a8f29',
     desc: 'Endures what would fell an oak. +15 END, starts with the Spore Belt.',
     passiveTitle: 'Spore Belt Reserves',
     passiveDesc: '+10% Fungus XP and +1 Max Trail Variety Streak cap.',
@@ -148,12 +151,14 @@ export const FORAGE_RARITY = [
   { key: 'legendary', name: 'Legendary', w: 0.5, mult: 5 },
 ];
 const RARITY_KEYS = new Set(RARITY.map((r) => r.key));
+const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
 const FIND_METHODS = new Set(['ai', 'fallback', 'forage']);
 
 export const HARVEST_TUNING = {
   lensBonusMult: 1.25,
   aiMatchBonusMult: 1.15,
   forageMult: 0.6,
+  duplicateStudyMult: 0.35,
   streakStepBonus: 0.1,
   baseMaxStreak: 5,
   maxEndStreakBonus: 2,
@@ -163,6 +168,132 @@ export const HARVEST_TUNING = {
 };
 
 export const XP_NEXT = (lv) => lv * 100;
+
+/**
+ * 45-Plate Structured Herbarium Compendium (9 plates per element:
+ * 4 common, 3 uncommon, 1 rare, 1 legendary).
+ */
+export const HERBARIUM = [
+  // Bark & Timber (DEF)
+  { id: 'bark_acorn', el: 'bark', name: 'Gilded Acorn Cap', tier: 'common', icon: 'bark', timeHint: 'day', matchRegex: /\bacorns?\b/i, note: 'Dropped cleanly by ancient oaks before autumn squalls.' },
+  { id: 'bark_pinecone', el: 'bark', name: 'Pitch Pine Cone', tier: 'common', icon: 'bark', timeHint: 'day', matchRegex: /\bpine\s?cones?\b/i, note: 'Resin-sealed scales guard mountain conifer seeds through frost.' },
+  { id: 'bark_birch', el: 'bark', name: 'Silver Birch Curl', tier: 'common', icon: 'bark', timeHint: 'dawn', matchRegex: /\bbirch(?:es)?\b/i, note: 'Papery bark scrolls prized by trail scouts for dry tinder.' },
+  { id: 'bark_willow', el: 'bark', name: 'Stream Willow Bough', tier: 'common', icon: 'bark', timeHint: 'dusk', matchRegex: /\bwillows?|twigs?|branch(?:es)?\b/i, note: 'Supple streamside timber that bends cleanly in floodwater.' },
+  { id: 'bark_chestnut', el: 'bark', name: 'Glossy Horse Chestnut', tier: 'uncommon', icon: 'bark', timeHint: 'day', matchRegex: /\bbuckeyes?|chestnuts?|conkers?\b/i, note: 'Polished mahogany seed carried as a lucky pocket charm.' },
+  { id: 'bark_driftwood', el: 'bark', name: 'River-Scoured Driftwood', tier: 'uncommon', icon: 'bark', timeHint: 'dusk', matchRegex: /\bdriftwood|logs?|stumps?\b/i, note: 'Bleached heartwood smoothed by years of rapids and shingle.' },
+  { id: 'bark_cedar', el: 'bark', name: 'Red Cedar Shingle', tier: 'uncommon', icon: 'bark', timeHint: 'dawn', matchRegex: /\bcedars?|redwood|ironwood\b/i, note: 'Aromatic reddish timber naturally resistant to forest rot.' },
+  { id: 'bark_redwood', el: 'bark', name: 'Sentinel Sequoia Bark', tier: 'rare', icon: 'bark', timeHint: 'day', matchRegex: /\bredwood|oaks?|trees?|trunks?\b/i, note: 'Thick fire-forged plates from giants old enough to remember kings.' },
+  { id: 'bark_oldgrove', el: 'bark', name: 'Heart of the Old Grove', tier: 'legendary', icon: 'bark', timeHint: 'night', matchRegex: /\bwoodlands?\b/i, note: 'Amber-veined relic timber warming softly in the hand like embers.' },
+
+  // Foliage & Needles (DEX)
+  { id: 'leaf_clover', el: 'leaf', name: 'Meadow Clover Sprig', tier: 'common', icon: 'leaf', timeHint: 'day', matchRegex: /\bclovers?|grass(?:es)?|meadows?\b/i, note: 'Tri-lobed trailside greens that turn their faces toward midday sun.' },
+  { id: 'leaf_fern', el: 'leaf', name: 'Fiddlehead Fern Frond', tier: 'common', icon: 'leaf', timeHint: 'dawn', matchRegex: /\bferns?|fronds?\b/i, note: 'Coiled emerald spirals unfurling in cool canyon shade.' },
+  { id: 'leaf_pine', el: 'leaf', name: 'Frost-Tip Pine Needle', tier: 'common', icon: 'leaf', timeHint: 'day', matchRegex: /\bpine\s?needles?|needles?|conifers?\b/i, note: 'Bundled evergreen spires that sing softly when wind crosses the ridge.' },
+  { id: 'leaf_ivy', el: 'leaf', name: 'Wall-Climber Ivy Coil', tier: 'common', icon: 'leaf', timeHint: 'dusk', matchRegex: /\biv(?:y|ies)|vines?\b/i, note: 'Glossy dark climbers anchoring old ruins back into the living woods.' },
+  { id: 'leaf_maple', el: 'leaf', name: 'Scarlet Maple Blade', tier: 'uncommon', icon: 'leaf', timeHint: 'dusk', matchRegex: /\bmaples?|leaves|leaflets?\b/i, note: 'Star-cut leaf blade spinning swiftly down sunlit paths.' },
+  { id: 'leaf_reed', el: 'leaf', name: 'Pondside Reed Plume', tier: 'uncommon', icon: 'leaf', timeHint: 'dawn', matchRegex: /\breeds?|cattails?|bamboos?\b/i, note: 'Hollow marsh reeds harvested for ranger signal whistles.' },
+  { id: 'leaf_mantis', el: 'leaf', name: 'Green Mantis Stalker', tier: 'uncommon', icon: 'leaf', timeHint: 'day', matchRegex: /\bmantis(?:es)?|grasshoppers?|lacewings?\b/i, note: 'Still as a bent stem until prey wanders within arm’s reach.' },
+  { id: 'leaf_silverfrond', el: 'leaf', name: 'Silver-Frost Bracken', tier: 'rare', icon: 'leaf', timeHint: 'night', matchRegex: /\bshrubs?|foliage|herbs?\b/i, note: 'Pale dew-dusted fronds that shimmer like moonlit blades.' },
+  { id: 'leaf_autumn', el: 'leaf', name: 'Last Leaf of Autumn Eternal', tier: 'legendary', icon: 'leaf', timeHint: 'dusk', matchRegex: /\bsaplings?\b/i, note: 'Weightless golden-green leaf that refuses to ever wither or tear.' },
+
+  // Stones & Minerals (STR)
+  { id: 'stone_flint', el: 'stone', name: 'Knapped Flint Shard', tier: 'common', icon: 'stone', timeHint: 'day', matchRegex: /\bflint\b/i, note: 'Glass-sharp chert edge that throws bright sparks against iron.' },
+  { id: 'stone_pebble', el: 'stone', name: 'Creek-Tumbled Pebble', tier: 'common', icon: 'stone', timeHint: 'day', matchRegex: /\bpebbles?|rocks?|stones?\b/i, note: 'Smooth speckled river stone worn round by endless currents.' },
+  { id: 'stone_granite', el: 'stone', name: 'Speckled Granite Block', tier: 'common', icon: 'stone', timeHint: 'dawn', matchRegex: /\bgranite|boulders?|cobble(?:stone)?s?\b/i, note: 'Dense feldspar stone anchored in mountain talus slopes.' },
+  { id: 'stone_slate', el: 'stone', name: 'Blue Ridge Slate Plate', tier: 'common', icon: 'stone', timeHint: 'dusk', matchRegex: /\bslate|limestone|sandbar\b/i, note: 'Layered cool slate cleaved cleanly along ancient cliff seams.' },
+  { id: 'stone_quartz', el: 'stone', name: 'Milk Quartz Cluster', tier: 'uncommon', icon: 'stone', timeHint: 'dawn', matchRegex: /\bquartz|crystals?|marble\b/i, note: 'Hexagonal stone prisms catching pale dawn sun along quartz veins.' },
+  { id: 'stone_basalt', el: 'stone', name: 'Volcanic Basalt Core', tier: 'uncommon', icon: 'stone', timeHint: 'night', matchRegex: /\bbasalt|obsidian|volcan\b/i, note: 'Heavy iron-rich stone cooled fast beneath cold upland stars.' },
+  { id: 'stone_geode', el: 'stone', name: 'Cleft Amethyst Geode', tier: 'uncommon', icon: 'stone', timeHint: 'night', matchRegex: /\bgeodes?|minerals?|fossils?\b/i, note: 'Plain gray rind hiding glittering mineral teeth inside.' },
+  { id: 'stone_starfall', el: 'stone', name: 'Starfall Iron Meteor', tier: 'rare', icon: 'stone', timeHint: 'night', matchRegex: /\bcliffs?|megaliths?|cairns?\b/i, note: 'Thumb-pitted sky metal magnetic enough to pull a trail compass.' },
+  { id: 'stone_firsttooth', el: 'stone', name: 'The Mountain’s First Tooth', tier: 'legendary', icon: 'stone', timeHint: 'dawn', matchRegex: /\balps?\b/i, note: 'Cold granite fang ringing with a deep bell tone when struck.' },
+
+  // Flowers & Berries (WIS)
+  { id: 'bloom_daisy', el: 'bloom', name: 'White Trail Daisy', tier: 'common', icon: 'bloom', timeHint: 'day', matchRegex: /\bdais(?:y|ies)\b/i, note: 'Bright golden disc petals opening wide only in open sun.' },
+  { id: 'bloom_dandelion', el: 'bloom', name: 'Sunfire Dandelion', tier: 'common', icon: 'bloom', timeHint: 'day', matchRegex: /\bdandelions?|rapeseed\b/i, note: 'Stout golden rosettes brewed into bitter spring tonics.' },
+  { id: 'bloom_berry', el: 'bloom', name: 'Hedgerow Wildberry', tier: 'common', icon: 'bloom', timeHint: 'dusk', matchRegex: /\b(?:straw|black|blue|rasp|cran|elder|mul)?berr(?:y|ies)|figs?\b/i, note: 'Plump dark woodland berries relished by foxes and scouts alike.' },
+  { id: 'bloom_rosehip', el: 'bloom', name: 'Briar Rosehip Pod', tier: 'common', icon: 'bloom', timeHint: 'dawn', matchRegex: /\brose\s?hips?|hip|roses?\b/i, note: 'Ruby winter fruit lingering bright on thorny briar canes.' },
+  { id: 'bloom_foxglove', el: 'bloom', name: 'Bell-Tower Foxglove', tier: 'uncommon', icon: 'bloom', timeHint: 'dusk', matchRegex: /\bfoxgloves?|bluebells?|violets?\b/i, note: 'Speckled woodland bells humming with visiting bumblebees.' },
+  { id: 'bloom_bluebell', el: 'bloom', name: 'Canopy Bluebell', tier: 'uncommon', icon: 'bloom', timeHint: 'dawn', matchRegex: /\blavender|iris(?:es)?|lil(?:y|ies)\b/i, note: 'Nodding violet-blue clusters blanketing old beech floors in spring.' },
+  { id: 'bloom_monarch', el: 'bloom', name: 'Sun-Wing Monarch', tier: 'uncommon', icon: 'bloom', timeHint: 'day', matchRegex: /\bmonarchs?|butterfl(?:y|ies)|bees?|ladybug\b/i, note: 'Amber-stained wings resting lightly atop nectar clover.' },
+  { id: 'bloom_ladyslipper', el: 'bloom', name: 'Golden Lady’s Slipper', tier: 'rare', icon: 'bloom', timeHint: 'dawn', matchRegex: /\blady(?:'?s)?[- ]slippers?|orchids?\b/i, note: 'Elusive woodland orchid requiring undisturbed fungal soil to bloom.' },
+  { id: 'bloom_firstmorning', el: 'bloom', name: 'Bloom of the First Morning', tier: 'legendary', icon: 'bloom', timeHint: 'dawn', matchRegex: /\blotus(?:es)?\b/i, note: 'Dew-crowned blossom whose petals never drop in wind or rain.' },
+
+  // Fungi, Moss & Lichen (END)
+  { id: 'fungus_morel', el: 'fungus', name: 'Honeycomb Black Morel', tier: 'common', icon: 'fungus', timeHint: 'dawn', matchRegex: /\bmorels?\b/i, note: 'Hollow honeycombed cap emerging beneath warming elm roots.' },
+  { id: 'fungus_shelf', el: 'fungus', name: 'Dryad’s Shelf Conk', tier: 'common', icon: 'fungus', timeHint: 'day', matchRegex: /\bbracket fungus|hen[- ]of[- ]the[- ]woods|polyporus\b/i, note: 'Tiered woody fans recycling fallen logs into fertile loam.' },
+  { id: 'fungus_moss', el: 'fungus', name: 'Cushion Pillow Moss', tier: 'common', icon: 'fungus', timeHint: 'day', matchRegex: /\bmoss(?:es)?\b/i, note: 'Velvet emerald tufts holding morning rain like green sponges.' },
+  { id: 'fungus_lichen', el: 'fungus', name: 'Old Man’s Beard Lichen', tier: 'common', icon: 'fungus', timeHint: 'dawn', matchRegex: /\blichens?\b/i, note: 'Pale silver strands thriving only where mountain air runs pure.' },
+  { id: 'fungus_chanterelle', el: 'fungus', name: 'Apricot Chanterelle', tier: 'uncommon', icon: 'fungus', timeHint: 'dusk', matchRegex: /\bchanterelles?|boletes?\b/i, note: 'Fluted golden trumpets scenting damp oak floors with apricot.' },
+  { id: 'fungus_puffball', el: 'fungus', name: 'Pearled Puffball Sphere', tier: 'uncommon', icon: 'fungus', timeHint: 'day', matchRegex: /\bpuffballs?|earthstars?\b/i, note: 'Stout cream globe that puffs cloudy bronze spores in rain drops.' },
+  { id: 'fungus_agaric', el: 'fungus', name: 'Ruby Woods Agaric', tier: 'uncommon', icon: 'fungus', timeHint: 'night', matchRegex: /\bagarics?|toadstools?|mushrooms?\b/i, note: 'White-spotted scarlet cap warning forest grazers to keep clear.' },
+  { id: 'fungus_lantern', el: 'fungus', name: 'Glowcap Jack-o’-Lantern', tier: 'rare', icon: 'fungus', timeHint: 'night', matchRegex: /\bcoral fungus|gyromitras?|stinkhorns?\b/i, note: 'Eerie chartreuse gills pulsing faintly once twilight blankets the logs.' },
+  { id: 'fungus_sporemother', el: 'fungus', name: 'The Spore-Mother’s Heart', tier: 'legendary', icon: 'fungus', timeHint: 'night', matchRegex: /\bmycelium|truffles?\b/i, note: 'Ancient luminous mycelial knot binding every root across the grove.' },
+];
+
+export const HERBARIUM_BY_ID = Object.fromEntries(HERBARIUM.map((s) => [s.id, s]));
+
+export const RECIPES = {
+  tonic: {
+    id: 'tonic',
+    name: 'Heartwood Tonic',
+    cost: { bark: 1, bloom: 1 },
+    icon: 'heart',
+    color: '#c43b68',
+    desc: 'Restores 28 HP and grants +5 Guard in battle (Swift action).',
+    battleOnly: true,
+  },
+  venom: {
+    id: 'venom',
+    name: 'Briarvenom Draught',
+    cost: { leaf: 1, fungus: 1 },
+    icon: 'flask',
+    color: '#5a8f29',
+    desc: 'Inflicts 3 Poison & 1 Weaken on the boss (Swift action).',
+    battleOnly: true,
+  },
+  ironstone: {
+    id: 'ironstone',
+    name: 'Ironstone Brew',
+    cost: { stone: 1, bark: 1 },
+    icon: 'shield',
+    color: '#4c6d82',
+    desc: 'Grants +12 Guard and +3 Thorns for 2 turns (Swift action).',
+    battleOnly: true,
+  },
+  sunpetal: {
+    id: 'sunpetal',
+    name: 'Sunpetal Dew',
+    cost: { bloom: 1, leaf: 1 },
+    icon: 'spark',
+    color: '#d99a1e',
+    desc: 'Trail Charm: +20% Rare/Legendary Lens luck on your next 2 captures.',
+    battleOnly: false,
+  },
+};
+export const RECIPE_KEYS = Object.keys(RECIPES);
+
+export const GEAR_PERKS = {
+  bark: {
+    bastion: { key: 'bastion', name: 'Bastion Vigil', desc: '+6 extra Guard and +2 Thorns when using Oak Bastion.' },
+    bramble: { key: 'bramble', name: 'Brambleplate', desc: 'Start every expedition with 3 Thorns already active.' },
+  },
+  leaf: {
+    galestep: { key: 'galestep', name: 'Gale Step', desc: '+25% Evade chance on Gale Slash and Brace.' },
+    razorvine: { key: 'razorvine', name: 'Razor Vine', desc: 'Gale Slash strikes cleanly twice for 65% + 50% power.' },
+  },
+  stone: {
+    shaker: { key: 'shaker', name: 'Earthshaker', desc: 'Granite Crush shatters Boss Guard and applies Weaken.' },
+    quarry: { key: 'quarry', name: 'Quarry Might', desc: '+15% damage on all Strikes and Granite Crush hits.' },
+  },
+  bloom: {
+    sunmend: { key: 'sunmend', name: 'Sunmend Bloom', desc: 'Sunpetal Mend heals +30% more HP and cleanses Poison.' },
+    omen: { key: 'omen', name: 'Omen Spark', desc: 'Sunpetal Mend empowers your next hit for 1.65x Focus.' },
+  },
+  fungus: {
+    blight: { key: 'blight', name: 'Spore Blight', desc: 'Spore Cloud inflicts +2 extra stacks of Poison.' },
+    mycelium: { key: 'mycelium', name: 'Mycelium Mend', desc: 'Spore Cloud also regenerates +4 HP immediately.' },
+  },
+};
 
 export const TRIALS = [
   {
@@ -290,7 +421,7 @@ export const QUESTS = [
   {
     id: 'q_trial1',
     name: 'Tested by the Wild',
-    desc: 'Complete any Wildwood Trial.',
+    desc: 'Complete any Wildwood Trial or Expedition.',
     target: 1,
     prog: (s) => Math.min((s.trialsCompleted && s.trialsCompleted.length) || 0, 1),
     reward: { points: 3 },
@@ -307,6 +438,21 @@ export const QUESTS = [
   },
 ];
 
+export const DAILY_BOUNTIES_POOL = [
+  { id: 'b_finds2', name: 'Morning Sketch', desc: 'Log 2 specimens today.', target: 2, prog: (s, dk) => Math.min(ensureDailyView(s, dk).finds, 2) },
+  { id: 'b_lens1', name: 'Fresh Field Plate', desc: 'Capture 1 specimen with Field Lens today.', target: 1, prog: (s, dk) => Math.min(ensureDailyView(s, dk).lensFinds, 1) },
+  { id: 'b_lens3', name: 'Scout’s Survey', desc: 'Capture 3 Field Lens specimens today.', target: 3, prog: (s, dk) => Math.min(ensureDailyView(s, dk).lensFinds, 3) },
+  { id: 'b_streak2', name: 'Dual Attunement', desc: 'Hit a 2x Trail Variety Streak today.', target: 2, prog: (s, dk) => Math.min(ensureDailyView(s, dk).bestStreak, 2) },
+  { id: 'b_streak3', name: 'Grand Trail Chain', desc: 'Hit a 3x Trail Variety Streak today.', target: 3, prog: (s, dk) => Math.min(ensureDailyView(s, dk).bestStreak, 3) },
+  { id: 'b_bark', name: 'Timber Check', desc: 'Harvest a Bark & Timber specimen today.', target: 1, prog: (s, dk) => Math.min(ensureDailyView(s, dk).elCounts.bark, 1) },
+  { id: 'b_leaf', name: 'Canopy Study', desc: 'Harvest a Foliage & Needles specimen today.', target: 1, prog: (s, dk) => Math.min(ensureDailyView(s, dk).elCounts.leaf, 1) },
+  { id: 'b_stone', name: 'Ridge Stone', desc: 'Harvest a Stones & Minerals specimen today.', target: 1, prog: (s, dk) => Math.min(ensureDailyView(s, dk).elCounts.stone, 1) },
+  { id: 'b_bloom', name: 'Nectar Patrol', desc: 'Harvest a Flowers & Berries specimen today.', target: 1, prog: (s, dk) => Math.min(ensureDailyView(s, dk).elCounts.bloom, 1) },
+  { id: 'b_fungus', name: 'Forest Floor', desc: 'Harvest a Fungi, Moss & Lichen specimen today.', target: 1, prog: (s, dk) => Math.min(ensureDailyView(s, dk).elCounts.fungus, 1) },
+  { id: 'b_mix3', name: 'Wild Medley', desc: 'Log 3 distinct elements today.', target: 3, prog: (s, dk) => Math.min(EL_KEYS.filter((k) => ensureDailyView(s, dk).elCounts[k] > 0).length, 3) },
+  { id: 'b_camp', name: 'Campfire Craft', desc: 'Brew an elixir or win an Expedition today.', target: 1, prog: (s, dk) => Math.min(ensureDailyView(s, dk).brews + ensureDailyView(s, dk).battlesWon, 1) },
+];
+
 /* ---------------- General Utilities ---------------- */
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -317,12 +463,104 @@ function isPlainObject(v) {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 }
 
+export function getLocalDateKey(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getTimeOfDay(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  const h = d.getHours();
+  if (h >= 5 && h <= 7) return 'dawn';
+  if (h >= 8 && h <= 16) return 'day';
+  if (h >= 17 && h <= 19) return 'dusk';
+  return 'night';
+}
+
+function hashString(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return h;
+}
+
+function makeSeededRng(seedNum) {
+  let a = (seedNum >>> 0) || 1;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function defaultStreak() {
   return { count: 0, lastEl: null, best: 0, graceUsed: false };
 }
 
+function defaultSatchel() {
+  return { bark: 1, leaf: 1, stone: 1, bloom: 1, fungus: 1 };
+}
+
+function defaultElixirs() {
+  return { tonic: 1, venom: 0, ironstone: 0, sunpetal: 0 };
+}
+
+function defaultPerks() {
+  return { bark: 'bastion', leaf: 'galestep', stone: 'shaker', bloom: 'sunmend', fungus: 'blight' };
+}
+
+function defaultCalendar() {
+  return { currentStreak: 0, bestStreak: 0, lastActiveDate: null, activeDays: [], restGraceAvailable: true };
+}
+
+function defaultElCounts() {
+  return { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 };
+}
+
+export function defaultDaily(dateKey = getLocalDateKey()) {
+  return {
+    date: dateKey,
+    finds: 0,
+    lensFinds: 0,
+    forageCharges: DAILY_FORAGE_CAP,
+    lensForageSteps: 0,
+    photoHashes: [],
+    claimedBounties: [],
+    huntCleared: false,
+    elCounts: defaultElCounts(),
+    bestStreak: 0,
+    brews: 0,
+    battlesWon: 0,
+  };
+}
+
+function ensureDailyView(state, dateKey) {
+  if (!state?.daily || state.daily.date !== dateKey) {
+    return defaultDaily(dateKey);
+  }
+  return state.daily;
+}
+
+export function ensureDailyState(state, dateKey = getLocalDateKey()) {
+  if (!state) return defaultDaily(dateKey);
+  if (!isPlainObject(state.daily) || state.daily.date !== dateKey) {
+    state.daily = defaultDaily(dateKey);
+  }
+  if (!isPlainObject(state.daily.elCounts)) state.daily.elCounts = defaultElCounts();
+  if (!Array.isArray(state.daily.photoHashes)) state.daily.photoHashes = [];
+  if (!Array.isArray(state.daily.claimedBounties)) state.daily.claimedBounties = [];
+  return state.daily;
+}
+
 /* ---------------- State & Persistence ---------------- */
-export function freshState(draft) {
+export function freshState(draft, dateKey = getLocalDateKey()) {
   const els = {};
   const alloc = {};
   const eq = {};
@@ -347,6 +585,13 @@ export function freshState(draft) {
     points: 0,
     equipped: eq,
     finds: [],
+    herbarium: {},
+    satchel: defaultSatchel(),
+    elixirs: defaultElixirs(),
+    gearPerks: defaultPerks(),
+    trailBuffs: { sunpetalCharges: 0 },
+    calendar: defaultCalendar(),
+    daily: defaultDaily(dateKey),
     questsClaimed: [],
     trialsCompleted: [],
     streak: defaultStreak(),
@@ -367,10 +612,12 @@ export function isQuotaExceededError(err) {
 }
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+const HEX64_RE = /^[0-9a-f]{16}$/;
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * Validates parsed save data against the v1 chronicle schema.
- * Normalizes legacy v1 saves missing optional streak/trialsCompleted fields.
+ * Normalizes legacy v1 saves missing optional streak/trials/herbarium/daily fields.
  * Returns the validated state object or null if malformed/corrupted.
  */
 export function validateSaveData(data) {
@@ -416,6 +663,9 @@ export function validateSaveData(data) {
       return null;
     }
     if (typeof f.date !== 'string') return null;
+    if (f.speciesId !== undefined && f.speciesId !== null && (typeof f.speciesId !== 'string' || !Object.hasOwn(HERBARIUM_BY_ID, f.speciesId))) {
+      return null;
+    }
     if (f.method !== undefined && (typeof f.method !== 'string' || !FIND_METHODS.has(f.method))) {
       return null;
     }
@@ -451,6 +701,90 @@ export function validateSaveData(data) {
     if (typeof graceUsed !== 'boolean') return null;
   }
 
+  // Optional upgrades: normalize gracefully for legacy v1 saves
+  if (data.herbarium === undefined) {
+    data.herbarium = {};
+  } else {
+    if (!isPlainObject(data.herbarium)) return null;
+    for (const [sid, entry] of Object.entries(data.herbarium)) {
+      if (!Object.hasOwn(HERBARIUM_BY_ID, sid) || !isPlainObject(entry)) return null;
+      if (!Number.isInteger(entry.count) || entry.count < 1) return null;
+      if (typeof entry.firstDate !== 'string' || typeof entry.lastDate !== 'string') return null;
+      if (!RARITY_KEYS.has(entry.bestRarity)) return null;
+    }
+  }
+
+  if (data.satchel === undefined) {
+    data.satchel = defaultSatchel();
+  } else {
+    if (!isPlainObject(data.satchel)) return null;
+    for (const k of EL_KEYS) {
+      if (!Number.isInteger(data.satchel[k]) || data.satchel[k] < 0 || data.satchel[k] > SATCHEL_MAX) {
+        return null;
+      }
+    }
+  }
+
+  if (data.elixirs === undefined) {
+    data.elixirs = defaultElixirs();
+  } else {
+    if (!isPlainObject(data.elixirs)) return null;
+    for (const rk of RECIPE_KEYS) {
+      if (!Number.isInteger(data.elixirs[rk]) || data.elixirs[rk] < 0) return null;
+    }
+  }
+
+  if (data.gearPerks === undefined) {
+    data.gearPerks = defaultPerks();
+  } else {
+    if (!isPlainObject(data.gearPerks)) return null;
+    for (const k of EL_KEYS) {
+      if (typeof data.gearPerks[k] !== 'string' || !Object.hasOwn(GEAR_PERKS[k], data.gearPerks[k])) {
+        return null;
+      }
+    }
+  }
+
+  if (data.trailBuffs === undefined) {
+    data.trailBuffs = { sunpetalCharges: 0 };
+  } else if (!isPlainObject(data.trailBuffs) || !Number.isInteger(data.trailBuffs.sunpetalCharges) || data.trailBuffs.sunpetalCharges < 0) {
+    return null;
+  }
+
+  if (data.calendar === undefined) {
+    data.calendar = defaultCalendar();
+  } else {
+    if (!isPlainObject(data.calendar)) return null;
+    const { currentStreak, bestStreak, lastActiveDate, activeDays, restGraceAvailable } = data.calendar;
+    if (!Number.isInteger(currentStreak) || currentStreak < 0) return null;
+    if (!Number.isInteger(bestStreak) || bestStreak < 0) return null;
+    if (lastActiveDate !== null && (typeof lastActiveDate !== 'string' || !DATE_KEY_RE.test(lastActiveDate))) return null;
+    if (!Array.isArray(activeDays) || !activeDays.every((d) => typeof d === 'string' && DATE_KEY_RE.test(d))) return null;
+    if (typeof restGraceAvailable !== 'boolean') return null;
+  }
+
+  if (data.daily === undefined) {
+    data.daily = defaultDaily();
+  } else {
+    if (!isPlainObject(data.daily)) return null;
+    const d = data.daily;
+    if (typeof d.date !== 'string' || !DATE_KEY_RE.test(d.date)) return null;
+    if (!Number.isInteger(d.finds) || d.finds < 0) return null;
+    if (!Number.isInteger(d.lensFinds) || d.lensFinds < 0) return null;
+    if (!Number.isInteger(d.forageCharges) || d.forageCharges < 0 || d.forageCharges > DAILY_FORAGE_CAP) return null;
+    if (!Number.isInteger(d.lensForageSteps) || d.lensForageSteps < 0) return null;
+    if (!Array.isArray(d.photoHashes) || !d.photoHashes.every((h) => typeof h === 'string' && HEX64_RE.test(h))) return null;
+    if (!Array.isArray(d.claimedBounties) || !d.claimedBounties.every((id) => typeof id === 'string')) return null;
+    if (typeof d.huntCleared !== 'boolean') return null;
+    if (!isPlainObject(d.elCounts)) return null;
+    for (const k of EL_KEYS) {
+      if (!Number.isInteger(d.elCounts[k]) || d.elCounts[k] < 0) return null;
+    }
+    if (!Number.isInteger(d.bestStreak) || d.bestStreak < 0) return null;
+    if (!Number.isInteger(d.brews) || d.brews < 0) return null;
+    if (!Number.isInteger(d.battlesWon) || d.battlesWon < 0) return null;
+  }
+
   if (!isPlainObject(data.stats)) return null;
   const { finds, camFinds, forages } = data.stats;
   if (!Number.isInteger(finds) || finds < 0) return null;
@@ -468,6 +802,26 @@ export function loadSave(storage) {
     return validateSaveData(JSON.parse(raw));
   } catch (e) {
     return null;
+  }
+}
+
+export function exportSaveJSON(state) {
+  return JSON.stringify(state, null, 2);
+}
+
+export function importSaveJSON(jsonString) {
+  if (typeof jsonString !== 'string' || !jsonString.trim()) {
+    return { ok: false, error: 'Save file is empty.' };
+  }
+  try {
+    const parsed = JSON.parse(jsonString);
+    const validated = validateSaveData(parsed);
+    if (!validated) {
+      return { ok: false, error: 'Save data failed schema validation.' };
+    }
+    return { ok: true, state: validated };
+  } catch (err) {
+    return { ok: false, error: 'Invalid JSON save format.' };
   }
 }
 
@@ -565,7 +919,8 @@ export function wisLuckShift(state) {
     Math.max(0, (wisStat - 10) * HARVEST_TUNING.wisLuckPerPoint)
   );
   const relicBonus = state?.cls === 'wild' ? 1.5 : 0;
-  return Math.round((statShift + relicBonus) * 100) / 100;
+  const dewBonus = (state?.trailBuffs?.sunpetalCharges || 0) > 0 ? 4.0 : 0;
+  return Math.round((statShift + relicBonus + dewBonus) * 100) / 100;
 }
 
 export function applyElementXP(state, elKey, amt) {
@@ -642,7 +997,7 @@ export function rollRarityForHarvest(mode, state, rng = Math.random) {
   if (shift <= 0) {
     return rollFromTable(RARITY, rng);
   }
-  const commonW = Math.max(45, RARITY[0].w - shift);
+  const commonW = Math.max(42, RARITY[0].w - shift);
   const delta = RARITY[0].w - commonW;
   const shifted = [
     { ...RARITY[0], w: commonW },
@@ -693,13 +1048,16 @@ export function updateTrailStreak(state, elKey) {
 
 export function computeHarvestXP(
   baseXp,
-  { byCamera = true, aiMatched = false, streakCount = 1, isClassElement = false } = {}
+  { byCamera = true, aiMatched = false, streakCount = 1, isClassElement = false, duplicate = false } = {}
 ) {
   const safeBase = Number.isFinite(baseXp) && baseXp > 0 ? baseXp : 0;
   let multiplier = 1;
   const bonuses = [];
 
-  if (byCamera) {
+  if (duplicate) {
+    multiplier *= HARVEST_TUNING.duplicateStudyMult;
+    bonuses.push({ id: 'duplicate', label: 'Duplicate Study 35%' });
+  } else if (byCamera) {
     multiplier *= HARVEST_TUNING.lensBonusMult;
     bonuses.push({ id: 'lens', label: 'Field Lens +25%' });
     if (aiMatched) {
@@ -735,6 +1093,369 @@ export function makeSpecimen(elKey, rarity, rng = Math.random) {
   return { name, xp };
 }
 
+/* ---------------- 45-Plate Herbarium Compendium ---------------- */
+export function matchSpeciesForHarvest(
+  elKey,
+  rarityKey = 'common',
+  aiLabel = null,
+  timeOfDay = 'day',
+  rng = Math.random
+) {
+  const pool = HERBARIUM.filter((s) => s.el === elKey);
+  if (rarityKey === 'legendary') {
+    const leg = pool.find((s) => s.tier === 'legendary');
+    if (leg) return leg;
+  }
+  if (rarityKey === 'rare') {
+    const rarePlate = pool.find((s) => s.tier === 'rare');
+    if (rarePlate) return rarePlate;
+  }
+
+  if (typeof aiLabel === 'string' && aiLabel.trim()) {
+    const aiMatch = pool.find((s) => s.tier !== 'legendary' && s.matchRegex.test(aiLabel));
+    if (aiMatch) return aiMatch;
+  }
+
+  const tierPool = pool.filter((s) => s.tier === rarityKey);
+  const candidates = tierPool.length ? tierPool : pool.filter((s) => s.tier === 'common');
+  const weighted = [];
+  for (const spec of candidates) {
+    weighted.push(spec);
+    if (spec.timeHint === timeOfDay) weighted.push(spec);
+  }
+  return weighted[Math.floor(rng() * weighted.length)] || pool[0];
+}
+
+export function recordHerbariumDiscovery(state, species, rarityKey = 'common', dateStr = getLocalDateKey()) {
+  if (!isPlainObject(state.herbarium)) state.herbarium = {};
+  const existing = state.herbarium[species.id];
+  const isNew = !existing;
+  if (existing) {
+    existing.count += 1;
+    existing.lastDate = dateStr;
+    if ((RARITY_ORDER[rarityKey] || 0) > (RARITY_ORDER[existing.bestRarity] || 0)) {
+      existing.bestRarity = rarityKey;
+    }
+  } else {
+    state.herbarium[species.id] = {
+      count: 1,
+      firstDate: dateStr,
+      lastDate: dateStr,
+      bestRarity: RARITY_KEYS.has(rarityKey) ? rarityKey : 'common',
+    };
+  }
+  const entry = state.herbarium[species.id];
+  const mastery = entry.count >= 6 ? 3 : entry.count >= 3 ? 2 : 1;
+  return {
+    isNew,
+    species,
+    count: entry.count,
+    mastery,
+    discoveredCount: Object.keys(state.herbarium).length,
+    totalCount: HERBARIUM.length,
+  };
+}
+
+export function getHerbariumProgress(state) {
+  const discoveredIds = isPlainObject(state?.herbarium) ? state.herbarium : {};
+  const byElement = {};
+  for (const k of EL_KEYS) {
+    const total = HERBARIUM.filter((s) => s.el === k).length;
+    const discovered = HERBARIUM.filter((s) => s.el === k && Object.hasOwn(discoveredIds, s.id)).length;
+    byElement[k] = { discovered, total };
+  }
+  return {
+    discovered: Object.keys(discoveredIds).length,
+    total: HERBARIUM.length,
+    byElement,
+  };
+}
+
+/* ---------------- Daily Loop, Calendar Streak & Anti-Cheese ---------------- */
+function daysBetweenDateKeys(prevKey, nextKey) {
+  const [py, pm, pd] = prevKey.split('-').map(Number);
+  const [ny, nm, nd] = nextKey.split('-').map(Number);
+  const a = Date.UTC(py, pm - 1, pd);
+  const b = Date.UTC(ny, nm - 1, nd);
+  return Math.round((b - a) / 86400000);
+}
+
+export function recordDailyWalkActivity(state, dateKey = getLocalDateKey()) {
+  if (!isPlainObject(state.calendar)) state.calendar = defaultCalendar();
+  const cal = state.calendar;
+  let usedGrace = false;
+
+  if (!cal.lastActiveDate) {
+    cal.currentStreak = 1;
+    cal.lastActiveDate = dateKey;
+  } else {
+    const diff = daysBetweenDateKeys(cal.lastActiveDate, dateKey);
+    if (diff === 0) {
+      // Same day already counted
+    } else if (diff === 1) {
+      cal.currentStreak += 1;
+      cal.lastActiveDate = dateKey;
+      if (cal.currentStreak % 3 === 0) cal.restGraceAvailable = true;
+    } else if (diff === 2 && cal.restGraceAvailable) {
+      cal.restGraceAvailable = false;
+      cal.currentStreak += 1;
+      cal.lastActiveDate = dateKey;
+      usedGrace = true;
+    } else if (diff > 0) {
+      cal.currentStreak = 1;
+      cal.lastActiveDate = dateKey;
+    }
+  }
+
+  cal.bestStreak = Math.max(cal.bestStreak || 0, cal.currentStreak);
+  if (!cal.activeDays.includes(dateKey)) {
+    cal.activeDays.push(dateKey);
+    cal.activeDays.sort();
+    if (cal.activeDays.length > 30) {
+      cal.activeDays = cal.activeDays.slice(-30);
+    }
+  }
+  return {
+    currentStreak: cal.currentStreak,
+    bestStreak: cal.bestStreak,
+    restGraceAvailable: cal.restGraceAvailable,
+    usedGrace,
+  };
+}
+
+export function getDailyBounties(dateKey = getLocalDateKey()) {
+  const rng = makeSeededRng(hashString(`bounties:${dateKey}`));
+  const pool = [...DAILY_BOUNTIES_POOL];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 3);
+}
+
+export function evaluateDailyBounties(state, dateKey = getLocalDateKey()) {
+  const daily = ensureDailyView(state, dateKey);
+  return getDailyBounties(dateKey).map((b) => {
+    const progress = Math.min(b.target, b.prog(state, dateKey));
+    const claimed = daily.claimedBounties.includes(b.id);
+    return {
+      ...b,
+      progress,
+      done: progress >= b.target,
+      claimed,
+    };
+  });
+}
+
+export function claimDailyBounty(state, bountyId, dateKey = getLocalDateKey()) {
+  const daily = ensureDailyState(state, dateKey);
+  const bounties = evaluateDailyBounties(state, dateKey);
+  const bounty = bounties.find((b) => b.id === bountyId);
+  if (!bounty) return { ok: false, reason: 'unknown' };
+  if (bounty.claimed) return { ok: false, reason: 'already-claimed' };
+  if (!bounty.done) return { ok: false, reason: 'incomplete' };
+
+  daily.claimedBounties.push(bounty.id);
+  state.points += 1;
+  const satchelEl = CLASSES[state.cls].el;
+  addSatchelCharges(state, satchelEl, 1);
+
+  const lowestEl = EL_KEYS.reduce((minK, k) =>
+    state.elements[k].level < state.elements[minK].level ? k : minK, EL_KEYS[0]
+  );
+  const xpRes = applyElementXP(state, lowestEl, 25);
+
+  return {
+    ok: true,
+    bounty,
+    rewardPoints: 1,
+    satchelEl,
+    xpEl: lowestEl,
+    xpRes,
+  };
+}
+
+export function getRemainingForages(state, dateKey = getLocalDateKey()) {
+  return ensureDailyView(state, dateKey).forageCharges;
+}
+
+export function consumeForageCharge(state, dateKey = getLocalDateKey()) {
+  const d = ensureDailyState(state, dateKey);
+  if (d.forageCharges <= 0) return { ok: false, remaining: 0 };
+  d.forageCharges -= 1;
+  return { ok: true, remaining: d.forageCharges };
+}
+
+export function rechargeForageFromLens(state, dateKey = getLocalDateKey()) {
+  const d = ensureDailyState(state, dateKey);
+  d.lensForageSteps += 1;
+  let recharged = false;
+  if (d.lensForageSteps >= 2) {
+    d.lensForageSteps = 0;
+    if (d.forageCharges < DAILY_FORAGE_CAP) {
+      d.forageCharges += 1;
+      recharged = true;
+    }
+  }
+  return { recharged, remaining: d.forageCharges };
+}
+
+export function computeImageAHash(rgbaData, width, height) {
+  if (!rgbaData || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
+    return '0000000000000000';
+  }
+  const lum = new Float64Array(64);
+  const counts = new Uint32Array(64);
+
+  for (let y = 0; y < height; y++) {
+    const gy = Math.min(7, Math.floor((y * 8) / height));
+    for (let x = 0; x < width; x++) {
+      const gx = Math.min(7, Math.floor((x * 8) / width));
+      const idx = (y * width + x) * 4;
+      const g = 0.299 * rgbaData[idx] + 0.587 * rgbaData[idx + 1] + 0.114 * rgbaData[idx + 2];
+      const cell = gy * 8 + gx;
+      lum[cell] += g;
+      counts[cell] += 1;
+    }
+  }
+
+  let sum = 0;
+  for (let i = 0; i < 64; i++) {
+    lum[i] = counts[i] ? lum[i] / counts[i] : 0;
+    sum += lum[i];
+  }
+  const avg = sum / 64;
+
+  let hex = '';
+  for (let nibble = 0; nibble < 16; nibble++) {
+    let val = 0;
+    for (let bit = 0; bit < 4; bit++) {
+      if (lum[nibble * 4 + bit] >= avg) {
+        val |= 1 << (3 - bit);
+      }
+    }
+    hex += val.toString(16);
+  }
+  return hex;
+}
+
+export function hammingDistance(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return 64;
+  let dist = 0;
+  for (let i = 0; i < a.length; i++) {
+    let x = parseInt(a[i], 16) ^ parseInt(b[i], 16);
+    while (x) {
+      dist += x & 1;
+      x >>= 1;
+    }
+  }
+  return dist;
+}
+
+export function checkAndRecordPhotoHash(state, hash, dateKey = getLocalDateKey()) {
+  const d = ensureDailyState(state, dateKey);
+  if (!HEX64_RE.test(hash)) {
+    return { duplicate: false, distance: 64 };
+  }
+  let minDistance = 64;
+  for (const prev of d.photoHashes) {
+    const dist = hammingDistance(hash, prev);
+    if (dist < minDistance) minDistance = dist;
+  }
+  const duplicate = minDistance <= 6;
+  if (!duplicate) {
+    d.photoHashes.push(hash);
+    if (d.photoHashes.length > 64) d.photoHashes.shift();
+  }
+  return { duplicate, distance: minDistance };
+}
+
+/* ---------------- Satchel, Campfire Alchemy & Gear Perks ---------------- */
+export function addSatchelCharges(state, elKey, amount = 1) {
+  if (!isPlainObject(state.satchel)) state.satchel = defaultSatchel();
+  const prev = state.satchel[elKey] || 0;
+  const next = clamp(prev + amount, 0, SATCHEL_MAX);
+  state.satchel[elKey] = next;
+  return { elKey, prev, next, gained: next - prev };
+}
+
+export function canBrewRecipe(state, recipeId) {
+  const recipe = RECIPES[recipeId];
+  if (!recipe || !isPlainObject(state?.satchel)) return false;
+  return Object.entries(recipe.cost).every(([k, req]) => (state.satchel[k] || 0) >= req);
+}
+
+export function brewElixir(state, recipeId, dateKey = getLocalDateKey()) {
+  const recipe = RECIPES[recipeId];
+  if (!recipe) return { ok: false, reason: 'unknown' };
+  if (!canBrewRecipe(state, recipeId)) return { ok: false, reason: 'insufficient-ingredients' };
+
+  if (!isPlainObject(state.elixirs)) state.elixirs = defaultElixirs();
+  for (const [k, req] of Object.entries(recipe.cost)) {
+    state.satchel[k] -= req;
+  }
+  state.elixirs[recipeId] = (state.elixirs[recipeId] || 0) + 1;
+  const daily = ensureDailyState(state, dateKey);
+  daily.brews += 1;
+
+  return { ok: true, recipe, count: state.elixirs[recipeId] };
+}
+
+export function useTrailElixir(state, recipeId) {
+  if (recipeId !== 'sunpetal') return { ok: false, reason: 'battle-only' };
+  if (!state?.elixirs || (state.elixirs.sunpetal || 0) <= 0) {
+    return { ok: false, reason: 'none-owned' };
+  }
+  if (!isPlainObject(state.trailBuffs)) state.trailBuffs = { sunpetalCharges: 0 };
+  state.elixirs.sunpetal -= 1;
+  state.trailBuffs.sunpetalCharges += 2;
+  return { ok: true, charges: state.trailBuffs.sunpetalCharges };
+}
+
+export function setGearPerk(state, elKey, perkKey) {
+  if (!EL_KEYS.includes(elKey) || !Object.hasOwn(GEAR_PERKS[elKey], perkKey)) {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (unlockedTier(state.elements[elKey].level) < 1) {
+    return { ok: false, reason: 'locked' };
+  }
+  if (!isPlainObject(state.gearPerks)) state.gearPerks = defaultPerks();
+  state.gearPerks[elKey] = perkKey;
+  return { ok: true, elKey, perkKey, perk: GEAR_PERKS[elKey][perkKey] };
+}
+
+/* ---------------- Sanctuary Glade & Companions ---------------- */
+const SANCTUARY_STAGE_NAMES = [
+  'Mossy Campfire',
+  'Sapling Crossing',
+  'Lantern Shrine',
+  'Elder Flowering Glade',
+];
+
+export function getSanctuaryProgress(state) {
+  const finds = state?.stats?.finds || 0;
+  const herbCount = isPlainObject(state?.herbarium) ? Object.keys(state.herbarium).length : 0;
+  const trials = Array.isArray(state?.trialsCompleted) ? state.trialsCompleted : [];
+
+  let stage = 0;
+  if (finds >= 3 || herbCount >= 3 || trials.length >= 1) stage = 1;
+  if (finds >= 8 || herbCount >= 10 || trials.length >= 2) stage = 2;
+  if (herbCount >= 20 || trials.length >= 4) stage = 3;
+
+  const companions = [];
+  if (finds >= 2 || herbCount >= 2) companions.push('fireflies');
+  if (herbCount >= 6 || trials.includes('t_briar')) companions.push('fox');
+  if (herbCount >= 12 || trials.includes('t_glade')) companions.push('owl');
+  if (herbCount >= 20 || trials.includes('t_crown')) companions.push('fawn');
+
+  return {
+    stage,
+    stageName: SANCTUARY_STAGE_NAMES[stage],
+    companions,
+  };
+}
+
+/* ---------------- Trials & Badges ---------------- */
 export function evaluateTrial(state, trial) {
   const baseSum = trial.elements.reduce((acc, k) => acc + statOf(state, k), 0);
   let relicBonus = 0;
@@ -799,10 +1520,12 @@ export function getReadyTrialCount(state) {
   return TRIALS.filter((t) => evaluateTrial(state, t).eligible).length;
 }
 
+export function getClaimableBountyCount(state, dateKey = getLocalDateKey()) {
+  if (!state) return 0;
+  return evaluateDailyBounties(state, dateKey).filter((b) => b.done && !b.claimed).length;
+}
+
 /* ---------------- Vision Label Mapping & Color Fallback ---------------- */
-// Ordered from most specific compound nature classes to broad categories so
-// e.g. "hen-of-the-woods", "coral fungus", and "pine needle" are not shadowed
-// by "wood", "coral reef", or "pine".
 const LABEL_RULES = [
   [
     'fungus',

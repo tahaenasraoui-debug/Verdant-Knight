@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#121d16">
-<meta name="description" content="The Verdant Knight: an offline-first naturalist RPG. Touch grass, classify flora on-device, and grow strong.">
+<meta name="theme-color" content="#24120a">
+<meta name="description" content="The Verdant Knight: a 16-bit offline-first naturalist RPG. Touch grass, classify flora on-device, brew campfire elixirs, and battle Wildwood Guardians.">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -15,234 +15,321 @@
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="toastWrap" aria-live="polite" aria-atomic="true"></div>
 
-<!-- ===================== TITLE ===================== -->
 <main>
+<!-- ===================== TITLE SCREEN ===================== -->
 <section id="scr-title" class="screen">
+  <canvas id="titleCanvas" aria-hidden="true"></canvas>
+  <div class="title-scrim" aria-hidden="true"></div>
   <div class="title-shell">
-    <div class="crest-medallion">
-      <img src="art/crest.webp" class="crest-img" alt="The Verdant Knight heraldic crest">
+    <div class="timber-bar title-sign">
+      <h1 class="title-banner">The Verdant Knight</h1>
+      <div class="title-sub">Chronicles of the Realm</div>
+      <p class="title-desc">Step outside with your camera. Photograph bark, foliage, stones, blooms, and fungi to fill your 45-plate Herbarium, brew campfire tonics, and challenge the Wildwood Guardians.</p>
     </div>
-    <h1 class="game-title">The Verdant Knight</h1>
-    <div class="title-subtitle">Chronicles of the Realm</div>
-    <p class="game-tag">An offline-first naturalist RPG. Step outside, photograph bark, foliage, stones, flowers, and fungi on-device, and forge your knight through the wild.</p>
-    <div class="title-elements" id="titleElements" aria-label="Five natural elements"></div>
-    <div class="title-actions-panel">
-      <button type="button" class="btn gold-solid block" id="btnContinue">Continue Chronicle</button>
-      <button type="button" class="btn green block" id="btnNew">Begin New Chronicle</button>
+
+    <div class="title-el-strip" id="titleElements" aria-label="Five woodland elements"></div>
+
+    <div class="wood-panel title-actions">
+      <button type="button" class="px-btn gold block" id="btnContinue">Continue Chronicle</button>
+      <button type="button" class="px-btn green block" id="btnNew">Begin New Chronicle</button>
+      <button type="button" class="px-btn ghost small block" id="btnTitleImport">Import Save File (JSON)</button>
+      <input type="file" id="titleImportFile" accept=".json,application/json" class="sr-file">
+      <div class="muted-note hud-font" style="font-size:10px;">Offline PWA / On-Device WebGPU Vision / Zero Telemetry</div>
     </div>
-    <p class="footer-note">100% offline-capable · On-device WebGPU Vision AI · Zero telemetry</p>
   </div>
 </section>
 
 <!-- ===================== CHARACTER CREATION ===================== -->
 <section id="scr-create" class="screen hidden">
-  <div class="panel brass create-panel">
-    <div class="create-header">
-      <h2>Forge Your Knight</h2>
-      <p class="lore-copy">Every legend begins with a name spoken to the ancient trees.</p>
+  <div class="wood-panel create-wrap">
+    <div class="panel-head">
+      <div>
+        <h2 class="pixel-h" style="font-size:1.5rem;">Forge Your Knight</h2>
+        <div class="muted-note">Choose a woodland archetype and customize your pixel sprite.</div>
+      </div>
     </div>
 
     <div class="create-grid">
       <div>
-        <label class="lbl first" for="inpName">Character Name</label>
-        <input type="text" id="inpName" maxlength="18" placeholder="e.g. Rowan Thorncroft" autocomplete="off">
+        <label class="field-lbl first" for="inpName">Knight Name</label>
+        <input type="text" class="px-input" id="inpName" maxlength="18" placeholder="Rowan Thorncroft" autocomplete="off">
 
-        <label class="lbl">Pronouns / Identity</label>
+        <label class="field-lbl">Pronouns</label>
         <div class="pill-row" id="pronounRow">
-          <button type="button" class="pill" data-p="He/Him" aria-pressed="false">He / Him</button>
-          <button type="button" class="pill" data-p="She/Her" aria-pressed="false">She / Her</button>
-          <button type="button" class="pill" data-p="They/Them" aria-pressed="false">They / Them</button>
-          <button type="button" class="pill" data-p="Wayfarer" aria-pressed="false">Wayfarer</button>
+          <button type="button" class="seg-btn" data-p="He/Him" aria-pressed="false">He/Him</button>
+          <button type="button" class="seg-btn" data-p="She/Her" aria-pressed="false">She/Her</button>
+          <button type="button" class="seg-btn" data-p="They/Them" aria-pressed="false">They/Them</button>
+          <button type="button" class="seg-btn" data-p="Wayfarer" aria-pressed="false">Wayfarer</button>
         </div>
 
-        <label class="lbl">Starting Class Archetype</label>
-        <div class="class-grid" id="classGrid"></div>
+        <label class="field-lbl">Class Archetype</label>
+        <div class="class-list" id="classGrid"></div>
       </div>
 
-      <div class="avatar-stage">
-        <label class="lbl first">Visage of the Wild</label>
-        <div class="portrait-arch" id="createAvatar"></div>
-        <div>
-          <label class="lbl first">Skin Tone</label>
-          <div class="sw-row" id="skinRow"></div>
-          <label class="lbl">Hairstyle</label>
-          <div class="sw-row" id="hairRow"></div>
-          <label class="lbl">Hair Color</label>
-          <div class="sw-row" id="hairColorRow"></div>
-          <label class="lbl">Trail Markings</label>
-          <div class="sw-row" id="paintRow"></div>
+      <div class="parchment-inset">
+        <label class="field-lbl first">Live Knight Sprite</label>
+        <div class="knight-stage">
+          <canvas id="createKnightCanvas" width="128" height="144" aria-label="Live preview of knight pixel sprite"></canvas>
         </div>
+
+        <label class="field-lbl">Skin Tone</label>
+        <div class="sw-row" id="skinRow"></div>
+
+        <label class="field-lbl">Hairstyle</label>
+        <div class="sw-row" id="hairRow"></div>
+
+        <label class="field-lbl">Hair Color</label>
+        <div class="sw-row" id="hairColorRow"></div>
+
+        <label class="field-lbl">Trail Markings</label>
+        <div class="sw-row" id="paintRow"></div>
       </div>
     </div>
 
     <div class="create-footer">
-      <button type="button" class="btn green" id="btnBegin" style="flex:1; min-width:200px;">Begin the Chronicle</button>
-      <button type="button" class="btn ghost" id="btnBackTitle">Back</button>
+      <button type="button" class="px-btn green" id="btnBegin" style="flex:1; min-width:200px;">Enter Sanctuary Glade</button>
+      <button type="button" class="px-btn ghost" id="btnBackTitle">Back</button>
     </div>
   </div>
 </section>
 
-<!-- ===================== MAIN GAME ===================== -->
+<!-- ===================== MAIN GAME SHELL ===================== -->
 <section id="scr-game" class="screen hidden">
-  <header id="game-head">
-    <div class="mini"><img id="headPortraitImg" src="art/class-oak.webp" alt=""></div>
-    <div class="who">
-      <div class="who-top">
-        <div class="nm" id="headName">--</div>
-        <span class="lvl-pill" id="headLevel">Lv 5</span>
+  <header id="game-head" class="timber-bar">
+    <div class="hud-portrait"><img id="headPortraitImg" src="art/px-portrait-oak.png" alt=""></div>
+    <div class="hud-who">
+      <div class="hud-name-row">
+        <span class="hud-name" id="headName">--</span>
+        <span class="lvl-tag" id="headLevel">Lv 5</span>
       </div>
-      <div class="cl" id="headClass">--</div>
+      <div class="hud-sub" id="headClass">--</div>
     </div>
-    <div class="head-actions">
-      <button type="button" class="icon-btn" id="btnMute" title="Toggle sound" aria-label="Toggle sound" aria-pressed="false"></button>
-      <button type="button" class="icon-btn" id="btnReset" title="Reset chronicle" aria-label="Reset chronicle">
-        <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
-      </button>
+    <div class="hud-right">
+      <div class="day-clock" id="headClock"></div>
+      <button type="button" class="icon-sq" id="btnMute" title="Toggle sound" aria-label="Toggle sound" aria-pressed="false"></button>
+      <button type="button" class="icon-sq" id="btnSettings" title="Chronicle backup & reset" aria-label="Chronicle backup and reset"></button>
     </div>
   </header>
 
-  <!-- TRAIL -->
+  <!-- PERSISTENT LIVE WORLD STAGE -->
+  <div class="wood-panel world-frame">
+    <canvas id="worldCanvas" width="360" height="168" aria-label="Interactive woodland sanctuary and battle arena"></canvas>
+    <div class="world-overlay-hud">
+      <div class="world-badge" id="worldLeftBadge">Sanctuary Glade</div>
+      <div class="world-badge" id="worldRightBadge">Campfire Warm</div>
+    </div>
+  </div>
+
+  <!-- TAB 1: TRAIL & DAILY BOUNTIES -->
   <div class="tab-page" id="tab-trail" role="tabpanel" aria-labelledby="tabBtn-trail">
-    <div class="trail-grid">
-      <div class="panel brass trail-hero">
-        <div class="trail-status-row">
-          <div class="status-chip" id="aiStatusChip">Checking Vision AI</div>
-          <div class="status-chip streak mono" id="streakChip">Streak 0x</div>
+    <div class="trail-split">
+      <div class="wood-panel trail-actions-card">
+        <div class="status-row">
+          <div class="hud-chip" id="aiStatusChip">Checking Vision AI</div>
+          <div class="hud-chip hud-font" id="streakChip">Streak 0x</div>
         </div>
-        <h2 class="rune-title" style="font-size:1.35rem;">Trail Mode</h2>
-        <div class="lens-stage">
-          <button type="button" id="harvestBtn" aria-label="Harvest specimen with camera">
-            <svg class="ico" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3.5"/></svg>
-            <span class="lens-label">Harvest Specimen</span>
-            <span class="lens-sub">FIELD LENS +25% XP</span>
-          </button>
-        </div>
-        <input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden">
+
+        <button type="button" class="px-btn green block shutter-btn" id="harvestBtn" aria-label="Harvest specimen with camera">
+          <img class="px-ico lg" id="icoCamMain" alt="">
+          <span>Harvest Specimen (+25% XP)</span>
+        </button>
+        <input type="file" id="fileInput" accept="image/*" capture="environment" class="sr-file">
+
         <div id="scanZone" class="scan-box hidden" aria-live="polite">
-          <span id="scanText">Analyzing specimen via on-device AI</span><span id="scanDots">...</span>
+          <span id="scanText">Analyzing specimen</span><span id="scanDots">...</span>
         </div>
-        <button type="button" class="btn ghost small" id="btnForage">Forage Nearby (Offline · 60% XP)</button>
-        <p class="trail-hint">Photograph bark, foliage, stones, flowers, or fungi. Switch elements between lens captures to stack your Trail Variety Streak.</p>
+
+        <button type="button" class="px-btn wood block" id="btnForage">
+          <img class="px-ico" id="icoForageMain" alt="">
+          <span id="forageLabel">Camp Forage (3/3 Left)</span>
+        </button>
+
+        <div class="muted-note" id="trailBuffNote">Photograph real nature specimens to stack your Variety Streak and fill your Botanical Satchel.</div>
+
+        <div>
+          <div class="panel-head" style="margin-top:4px; margin-bottom:6px; padding-bottom:4px;">
+            <span class="pixel-h" style="font-size:14px;">Botanical Satchel</span>
+            <span class="muted-note hud-font" style="font-size:10px;" id="satchelCapNote">Max 5 per pouch</span>
+          </div>
+          <div class="satchel-row" id="satchelRow"></div>
+        </div>
       </div>
 
-      <div class="panel">
-        <div class="panel-head">
-          <h3>Elemental Attunement</h3>
-          <span class="muted-note mono" id="trailRank">--</span>
+      <div style="display:grid; gap:10px;">
+        <div class="wood-panel">
+          <div class="panel-head">
+            <h2 class="pixel-h" style="font-size:1.15rem;">Today’s Field Bounties</h2>
+            <span class="hud-font muted-note" id="bountyDateLabel">--</span>
+          </div>
+          <div class="bounty-list" id="bountyList"></div>
         </div>
-        <div class="el-bars" id="elBars"></div>
-        <div id="trailCallout" class="trial-callout hidden"></div>
+
+        <div class="wood-panel">
+          <div class="panel-head">
+            <h3 class="pixel-h" style="font-size:1.1rem;">Elemental Attunement</h3>
+            <span class="hud-font muted-note" id="trailRank">--</span>
+          </div>
+          <div class="el-row-list" id="elBars"></div>
+        </div>
       </div>
     </div>
   </div>
 
-  <!-- HERO -->
+  <!-- TAB 2: WILDS (PLAYABLE EXPEDITIONS & QUESTS) -->
+  <div class="tab-page hidden" id="tab-wilds" role="tabpanel" aria-labelledby="tabBtn-wilds">
+    <div id="wildsBattleView" class="wood-panel battle-deck hidden"></div>
+
+    <div id="wildsBoardView">
+      <div class="subtab-row">
+        <button type="button" class="px-btn small wood" id="subWildsExp">Boss Expeditions</button>
+        <button type="button" class="px-btn small ghost" id="subWildsQuests">Realm Quests <span id="subQuestBadge"></span></button>
+      </div>
+
+      <div id="wildsExpPane" class="wood-panel">
+        <div class="panel-head">
+          <h2 class="pixel-h" style="font-size:1.25rem;">Wildwood Expeditions</h2>
+          <span class="hud-font muted-note" id="sealSummary">0/5 Seals</span>
+        </div>
+        <div class="exp-list" id="expList"></div>
+      </div>
+
+      <div id="wildsQuestPane" class="wood-panel hidden">
+        <div class="panel-head">
+          <h2 class="pixel-h" style="font-size:1.25rem;">Quests of the Realm</h2>
+          <span class="hud-font muted-note" id="questSummary">0/10</span>
+        </div>
+        <div class="exp-list" id="questList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: GEAR & CAMPFIRE ALCHEMY -->
+  <div class="tab-page hidden" id="tab-gear" role="tabpanel" aria-labelledby="tabBtn-gear">
+    <div class="gear-split">
+      <div class="wood-panel gear-sticky">
+        <h3 class="pixel-h" style="font-size:1.15rem;">Equipped Knight</h3>
+        <div class="knight-stage" style="min-height:152px;">
+          <canvas id="gearKnightCanvas" width="128" height="144" aria-label="Equipped knight sprite"></canvas>
+        </div>
+        <div class="muted-note">Tap unlocked gear slots to equip and customize perks at Lv 2+.</div>
+      </div>
+
+      <div style="display:grid; gap:10px;">
+        <div class="wood-panel">
+          <div class="panel-head">
+            <h2 class="pixel-h" style="font-size:1.25rem;">Campfire Alchemy</h2>
+            <span class="hud-font muted-note" id="alchemyHint">Brew with Satchel Charges</span>
+          </div>
+          <div class="alchemy-grid" id="alchemyGrid"></div>
+        </div>
+
+        <div class="wood-panel">
+          <div class="panel-head">
+            <h2 class="pixel-h" style="font-size:1.25rem;">Gear &amp; Mastery Perks</h2>
+            <span class="hud-font muted-note">Tier I Lv 2 / II Lv 4 / III Lv 7</span>
+          </div>
+          <div id="gearList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: HERBARIUM & FIELD LOG CODEX -->
+  <div class="tab-page hidden" id="tab-codex" role="tabpanel" aria-labelledby="tabBtn-codex">
+    <div class="wood-panel">
+      <div class="panel-head">
+        <h2 class="pixel-h" style="font-size:1.25rem;">Field Herbarium</h2>
+        <span class="hud-font muted-note" id="codexCount">0/45 Plates</span>
+      </div>
+
+      <div class="subtab-row">
+        <button type="button" class="px-btn small wood" id="subCodexPlates">Herbarium Plates</button>
+        <button type="button" class="px-btn small ghost" id="subCodexPhotos">Photo Log</button>
+      </div>
+
+      <div class="pill-row" id="codexFilters" style="margin-bottom:10px;" role="group" aria-label="Filter codex by element"></div>
+
+      <div id="codexPlatesWrap">
+        <div class="herbarium-grid" id="herbariumGrid"></div>
+      </div>
+
+      <div id="codexPhotosWrap" class="hidden">
+        <div class="codex-photo-grid" id="codexGrid"></div>
+        <div class="parchment-inset" id="codexEmpty" style="text-align:center; padding:18px;">
+          No field photos logged yet. Harvest a specimen in Trail Mode!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 5: HERO, SANCTUARY & CHRONICLE EXPORT -->
   <div class="tab-page hidden" id="tab-hero" role="tabpanel" aria-labelledby="tabBtn-hero">
     <div class="hero-split">
-      <div class="panel">
+      <div class="wood-panel" style="display:grid; gap:10px;">
         <div style="text-align:center;">
-          <div class="view-toggle" role="group" aria-label="Hero artwork view">
-            <button type="button" id="btnHeroViewPortrait" class="sel" aria-pressed="true">Class Portrait</button>
-            <button type="button" id="btnHeroViewKnight" aria-pressed="false">Equipped Knight</button>
+          <div class="pill-row" style="justify-content:center; margin-bottom:10px;" role="group" aria-label="Hero artwork view">
+            <button type="button" id="btnHeroViewPortrait" class="seg-btn sel" aria-pressed="true">Portrait</button>
+            <button type="button" id="btnHeroViewKnight" class="seg-btn" aria-pressed="false">Knight Sprite</button>
           </div>
-          <div class="portrait-arch painted" id="heroAvatar"></div>
-          <h2 class="rune-title" id="heroName" style="font-size:1.4rem; margin-top:12px;">--</h2>
-          <div style="color:var(--el-leaf); font-family:var(--font-serif); font-style:italic; font-size:14px; font-weight:600;" id="heroTitle">--</div>
-          <div class="muted-note" style="margin-top:4px;" id="heroMeta">--</div>
-          <div style="margin-top:12px;">
-            <button type="button" class="btn small green" id="btnAlloc">Allocate Points <span class="mono" id="allocBadge"></span></button>
+          <div id="heroVisualStage" style="display:grid; place-items:center;"></div>
+          <h2 class="pixel-h" id="heroName" style="font-size:1.4rem; margin-top:8px;">--</h2>
+          <div class="hud-font" style="color:var(--meadow-dark); font-size:11px; margin-top:2px;" id="heroTitle">--</div>
+          <div class="muted-note" id="heroMeta" style="margin-top:4px;">--</div>
+          <div style="margin-top:10px;">
+            <button type="button" class="px-btn small green" id="btnAlloc">Allocate Points <span class="hud-font" id="allocBadge"></span></button>
           </div>
         </div>
-        <label class="lbl">The Five Elements</label>
+
         <div class="stat-grid" id="statGrid"></div>
       </div>
 
-      <div style="display:grid; gap:14px;">
-        <div class="panel brass" id="heroRelicCard"></div>
-        <div class="panel">
+      <div style="display:grid; gap:10px;">
+        <div class="wood-panel" id="heroRelicCard"></div>
+
+        <div class="wood-panel">
           <div class="panel-head">
-            <h3>Realm Seals &amp; Deeds</h3>
+            <h3 class="pixel-h" style="font-size:1.1rem;">Sanctuary &amp; Walk Streak</h3>
+            <span class="hud-font muted-note" id="sanctuaryStageLabel">Stage 0</span>
           </div>
-          <div class="seal-list" id="sealList"></div>
-          <div id="deedList" class="lore-copy" style="margin-top:12px;"></div>
+          <div id="walkStreakSummary" class="parchment-inset" style="margin-bottom:8px;"></div>
+          <div class="companion-grid" id="companionGrid"></div>
+        </div>
+
+        <div class="wood-panel" style="display:grid; gap:8px;">
+          <div class="panel-head">
+            <h3 class="pixel-h" style="font-size:1.1rem;">Chronicle Keepsake</h3>
+          </div>
+          <button type="button" class="px-btn gold block" id="btnShareCard">Download Walk Chronicle PNG</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button type="button" class="px-btn small wood" id="btnExportSave">Export JSON Save</button>
+            <button type="button" class="px-btn small ghost" id="btnImportSave">Import JSON Save</button>
+          </div>
+          <input type="file" id="heroImportFile" accept=".json,application/json" class="sr-file">
         </div>
       </div>
     </div>
   </div>
 
-  <!-- GEAR -->
-  <div class="tab-page hidden" id="tab-gear" role="tabpanel" aria-labelledby="tabBtn-gear">
-    <div class="gear-split">
-      <div class="panel brass gear-preview-sticky" style="text-align:center;">
-        <div class="panel-head" style="justify-content:center;">
-          <h3>Equipped Knight</h3>
-        </div>
-        <div class="portrait-arch" id="gearKnightPreview"></div>
-        <p class="lore-copy" style="margin-top:10px;">Select any unlocked relic to equip it directly on your knight.</p>
-      </div>
-      <div class="panel">
-        <div class="panel-head">
-          <h2 class="rune-title" style="font-size:1.25rem;">Gear of the Wild</h2>
-        </div>
-        <p class="lore-copy" style="margin-bottom:14px;">Relics unlock by element level: Tier I at Lv 2 (<b class="mono">+4</b>), Tier II at Lv 4 (<b class="mono">+8</b>), and Tier III at Lv 7 (<b class="mono">+12</b>).</p>
-        <div id="gearList"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- CODEX -->
-  <div class="tab-page hidden" id="tab-codex" role="tabpanel" aria-labelledby="tabBtn-codex">
-    <div class="panel">
-      <div class="panel-head">
-        <h2 class="rune-title" style="font-size:1.25rem;">Field Codex</h2>
-        <span class="muted-note mono" id="codexCount"></span>
-      </div>
-      <div class="filter-row" id="codexFilters" role="group" aria-label="Filter codex specimens"></div>
-      <div class="codex-grid" id="codexGrid"></div>
-      <div class="empty-note" id="codexEmpty">No specimens match this filter yet.<br>Enter Trail Mode and harvest your next find.</div>
-    </div>
-  </div>
-
-  <!-- QUESTS & TRIALS -->
-  <div class="tab-page hidden" id="tab-quests" role="tabpanel" aria-labelledby="tabBtn-quests">
-    <div style="display:grid; gap:14px;">
-      <div class="panel brass">
-        <div class="panel-head">
-          <h2 class="rune-title" style="font-size:1.25rem;">Wildwood Trials</h2>
-          <span class="muted-note mono" id="trialSummary">0/5 sealed</span>
-        </div>
-        <p class="lore-copy" style="margin-bottom:12px;">Stat checks across the realm. Level elements, equip unlocked gear, and allocate points to meet each threshold and claim a permanent Realm Seal.</p>
-        <div id="trialList"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-head">
-          <h2 class="rune-title" style="font-size:1.25rem;">Quests of the Realm</h2>
-        </div>
-        <div id="questList"></div>
-      </div>
-    </div>
-  </div>
-
-  <nav id="tabnav" role="tablist" aria-label="Game tabs">
-    <button type="button" id="tabBtn-trail" data-tab="trail" role="tab" aria-selected="true" class="sel"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 2 5 12h4l-3 7h12l-3-7h4Z"/><path d="M12 19v3"/></svg></span>Trail</button>
-    <button type="button" id="tabBtn-hero" data-tab="hero" role="tab" aria-selected="false"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>Hero<span class="nav-badge hidden" id="badgeHero"></span></button>
-    <button type="button" id="tabBtn-gear" data-tab="gear" role="tab" aria-selected="false"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7Z"/></svg></span>Gear</button>
-    <button type="button" id="tabBtn-codex" data-tab="codex" role="tab" aria-selected="false"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2Z"/><path d="M8 7h7"/></svg></span>Codex</button>
-    <button type="button" id="tabBtn-quests" data-tab="quests" role="tab" aria-selected="false"><span class="ic"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"/></svg></span>Quests<span class="nav-badge hidden" id="badgeQuests"></span></button>
+  <!-- BOTTOM CARVED HOTBAR -->
+  <nav id="tabnav" class="timber-bar" role="tablist" aria-label="Game tabs">
+    <button type="button" id="tabBtn-trail" data-tab="trail" role="tab" aria-selected="true" class="sel"><img class="px-ico sm" id="navIco-trail" alt=""><span>Trail</span><span class="nav-badge hidden" id="badgeTrail"></span></button>
+    <button type="button" id="tabBtn-wilds" data-tab="wilds" role="tab" aria-selected="false"><img class="px-ico sm" id="navIco-wilds" alt=""><span>Wilds</span><span class="nav-badge hidden" id="badgeWilds"></span></button>
+    <button type="button" id="tabBtn-gear" data-tab="gear" role="tab" aria-selected="false"><img class="px-ico sm" id="navIco-gear" alt=""><span>Gear</span></button>
+    <button type="button" id="tabBtn-codex" data-tab="codex" role="tab" aria-selected="false"><img class="px-ico sm" id="navIco-codex" alt=""><span>Codex</span></button>
+    <button type="button" id="tabBtn-hero" data-tab="hero" role="tab" aria-selected="false"><img class="px-ico sm" id="navIco-hero" alt=""><span>Hero</span><span class="nav-badge hidden" id="badgeHero"></span></button>
   </nav>
 </section>
 </main>
 
 <!-- ===================== MODAL ===================== -->
 <div id="modalWrap" class="hidden" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-  <div class="modal panel brass" id="modalBox"></div>
+  <div class="wood-panel modal-box" id="modalBox"></div>
 </div>
 
 <script type="module">
 'use strict';
 /* ============================================================
-   THE VERDANT KNIGHT: CHRONICLES OF THE REALM
-   Naturalist RPG powered by Transformers.js (WebGPU)
+   THE VERDANT KNIGHT: CHRONICLES OF THE REALM (16-Bit RPG)
    ============================================================ */
 import {
   SAVE_KEY,
@@ -257,11 +344,20 @@ import {
   PAINTS,
   RARITY,
   XP_NEXT,
+  HERBARIUM,
+  HERBARIUM_BY_ID,
+  RECIPES,
+  RECIPE_KEYS,
+  GEAR_PERKS,
+  DAILY_FORAGE_CAP,
+  SATCHEL_MAX,
   QUESTS,
   TRIALS,
   freshState,
   loadSave as loadSavedState,
   saveState,
+  exportSaveJSON,
+  importSaveJSON,
   clamp,
   esc,
   statOf as calcStatOf,
@@ -274,16 +370,48 @@ import {
   rollRarityForHarvest,
   updateTrailStreak,
   computeHarvestXP,
-  makeSpecimen,
-  evaluateTrial,
-  attemptTrial,
+  getLocalDateKey,
+  getTimeOfDay,
+  matchSpeciesForHarvest,
+  recordHerbariumDiscovery,
+  getHerbariumProgress,
+  recordDailyWalkActivity,
+  evaluateDailyBounties,
+  claimDailyBounty,
+  ensureDailyState,
+  getRemainingForages,
+  consumeForageCharge,
+  rechargeForageFromLens,
+  computeImageAHash,
+  checkAndRecordPhotoHash,
+  addSatchelCharges,
+  canBrewRecipe,
+  brewElixir,
+  useTrailElixir,
+  setGearPerk,
+  getSanctuaryProgress,
   getClaimableQuestCount,
   getReadyTrialCount,
+  getClaimableBountyCount,
   classifyPixelsFallback,
   mapLabelToElement,
   describeFindSource,
 } from './game-logic.js';
-import { renderKnightSVG } from './avatar-art.js';
+import {
+  EXPEDITIONS,
+  computePlayerMaxHP,
+  createDailyHuntExpedition,
+  createBattleState,
+  executePlayerAction,
+  applyBattleVictory,
+} from './expedition-logic.js';
+import {
+  getPixelIconDataURL,
+  getSpeciesPlateDataURL,
+  renderKnightCanvas,
+  renderChronicleCardCanvas,
+} from './pixel-art.js';
+import { createWorldRenderer } from './pixel-world.js';
 
 /* ---------------- Service Worker Registration ---------------- */
 if ('serviceWorker' in navigator) {
@@ -298,26 +426,30 @@ if ('serviceWorker' in navigator) {
 let aiClassifier = null;
 let aiStatus = 'idle';
 
+function pxImg(key, cls = 'sm', alt = '') {
+  return `<img class="px-ico ${cls}" src="${getPixelIconDataURL(key, 2)}" alt="${esc(alt)}">`;
+}
+
 function updateAIStatusChip() {
   const chip = $('aiStatusChip');
   if (!chip) return;
   chip.innerHTML = '';
-  chip.className = 'status-chip';
+  chip.className = 'hud-chip';
 
   if (aiStatus === 'webgpu' || aiStatus === 'wasm') {
     chip.classList.add('ready');
-    chip.innerHTML = `${svgIcon('sparkle', 14)} <span>${aiStatus === 'webgpu' ? 'MobileNetV4 · WebGPU' : 'MobileNetV4 · WASM'}</span>`;
+    chip.innerHTML = `${pxImg('spark', 'sm')} <span>${aiStatus === 'webgpu' ? 'MobileNetV4 WebGPU' : 'MobileNetV4 WASM'}</span>`;
     return;
   }
   if (aiStatus === 'loading') {
-    chip.innerHTML = `${svgIcon('pending', 14)} <span>Loading Vision AI...</span>`;
+    chip.innerHTML = `${pxImg('spark', 'sm')} <span>Loading Vision AI...</span>`;
     return;
   }
   if (aiStatus === 'offline') {
-    chip.innerHTML = `${svgIcon('alert', 14)} <span>Color Lens (Offline)</span>`;
+    chip.innerHTML = `${pxImg('lock', 'sm')} <span>Color Lens (Offline)</span>`;
     const retry = document.createElement('button');
     retry.type = 'button';
-    retry.className = 'status-retry';
+    retry.className = 'chip-retry';
     retry.textContent = 'Retry';
     retry.addEventListener('click', () => {
       sfx.click();
@@ -326,12 +458,11 @@ function updateAIStatusChip() {
     chip.appendChild(retry);
     return;
   }
-  chip.innerHTML = `${svgIcon('pending', 14)} <span>Vision AI Idle</span>`;
+  chip.innerHTML = `${pxImg('spark', 'sm')} <span>Vision AI Idle</span>`;
 }
 
 async function initVisionAI(force = false) {
-  if (aiClassifier) return;
-  if (aiStatus === 'loading') return;
+  if (aiClassifier || aiStatus === 'loading') return;
   if (aiStatus === 'offline' && !force) return;
 
   aiStatus = 'loading';
@@ -382,13 +513,21 @@ window.addEventListener('online', () => {
   }
 });
 
-/* ---------------- State, Timers & Persistence ---------------- */
+/* ---------------- App State & Persistence ---------------- */
+const $ = (id) => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const prefersReducedMotion = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 let S = null;
 let draft = null;
 let activeTab = 'trail';
+let wildsSubTab = 'expeditions'; // 'expeditions' | 'quests'
+let codexSubTab = 'plates';      // 'plates' | 'photos'
 let codexFilter = 'all';
-let codexRareOnly = false;
-let heroViewMode = 'portrait'; // 'portrait' | 'knight'
+let heroViewMode = 'portrait';   // 'portrait' | 'knight'
+let activeBattle = null;
 let lastFocusedEl = null;
 const activeTimers = new Set();
 
@@ -410,9 +549,9 @@ function handleSaveNotice(notice) {
   if (notice.type === 'pruned') {
     toast('Storage optimized', `Pruned ${notice.pruned} oldest thumbnail${notice.pruned === 1 ? '' : 's'} to keep saving.`);
   } else if (notice.type === 'quota-full') {
-    toast('Storage full', 'Browser storage is full: unable to save new progress.');
+    toast('Storage full', 'Export JSON Save in Hero to back up your progress.');
   } else {
-    toast('Save warning', 'Could not save chronicle to local storage.');
+    toast('Save warning', 'Could not persist to localStorage.');
   }
 }
 
@@ -425,13 +564,6 @@ function loadSave() {
   return loadSavedState(localStorage);
 }
 
-/* ---------------- Helpers ---------------- */
-const $ = (id) => document.getElementById(id);
-const rnd = (a, b) => a + Math.random() * (b - a);
-const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-const prefersReducedMotion = () =>
-  typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 function toast(title, detail = '') {
   const wrap = $('toastWrap');
   if (!wrap) return;
@@ -441,13 +573,13 @@ function toast(title, detail = '') {
   strong.textContent = title;
   el.appendChild(strong);
   if (detail) {
-    el.appendChild(document.createTextNode(` · ${detail}`));
+    el.appendChild(document.createTextNode(' ' + detail));
   }
   wrap.appendChild(el);
-  scheduleTimer(() => el.remove(), 4000);
+  scheduleTimer(() => el.remove(), 3800);
 }
 
-/* ---------------- Audio Engine ---------------- */
+/* ---------------- Retro Chiptune Audio Engine ---------------- */
 let AC = null;
 function ac() {
   if (!AC) {
@@ -462,7 +594,7 @@ function ac() {
   return AC;
 }
 
-function beep(freq = 440, dur = 0.09, type = 'square', vol = 0.11, when = 0) {
+function beep(freq = 440, dur = 0.08, type = 'square', vol = 0.09, when = 0) {
   if (S && S.muted) return;
   const a = ac();
   if (!a) return;
@@ -485,45 +617,61 @@ function beep(freq = 440, dur = 0.09, type = 'square', vol = 0.11, when = 0) {
 }
 
 const sfx = {
-  click: () => beep(520, 0.06, 'square', 0.07),
+  click: () => beep(540, 0.05, 'square', 0.06),
+  slash: () => {
+    beep(320, 0.06, 'sawtooth', 0.08);
+    beep(180, 0.08, 'square', 0.07, 0.05);
+  },
+  shield: () => beep(240, 0.1, 'triangle', 0.1),
+  hurt: () => beep(140, 0.11, 'sawtooth', 0.09),
+  heal: () => {
+    beep(523, 0.08, 'triangle', 0.09);
+    beep(659, 0.1, 'triangle', 0.09, 0.07);
+  },
+  brew: () => {
+    [440, 587, 740].forEach((f, i) => beep(f, 0.09, 'triangle', 0.09, i * 0.07));
+  },
   find: () => {
-    beep(392, 0.08, 'triangle', 0.11);
-    beep(523, 0.1, 'triangle', 0.11, 0.09);
-    beep(659, 0.14, 'triangle', 0.11, 0.18);
+    [392, 523, 659].forEach((f, i) => beep(f, 0.09, 'triangle', 0.1, i * 0.08));
   },
   rare: () => {
-    [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.12, 'triangle', 0.12, i * 0.09));
+    [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.12, 'triangle', 0.11, i * 0.08));
   },
   level: () => {
-    [440, 554, 659, 880, 1108].forEach((f, i) => beep(f, 0.12, 'square', 0.09, i * 0.08));
+    [440, 554, 659, 880, 1108].forEach((f, i) => beep(f, 0.11, 'square', 0.08, i * 0.07));
   },
   win: () => {
-    [523, 659, 784, 1046, 1318].forEach((f, i) => beep(f, 0.14, 'triangle', 0.11, i * 0.1));
+    [523, 659, 784, 1046, 1318].forEach((f, i) => beep(f, 0.13, 'triangle', 0.1, i * 0.09));
   },
 };
 
-/* ---------------- Stat Calculation ---------------- */
+/* ---------------- Stat Helpers ---------------- */
 const statOf = (elKey) => calcStatOf(S, elKey);
 const totalLevel = () => calcTotalLevel(S);
 const heroTitle = () => calcHeroTitle(S);
 
-/* ---------------- On-Demand Particle System ---------------- */
+/* ---------------- Live World Renderers ---------------- */
+const titleRenderer = createWorldRenderer($('titleCanvas'));
+const worldRenderer = createWorldRenderer($('worldCanvas'), {
+  onKnightClick() {
+    sfx.heal();
+    toast(`${S.name} cheers`, 'Ready for the trail and Wilds.');
+  },
+});
+
+/* ---------------- Confetti Pixel FX Canvas ---------------- */
 const fxCv = $('fx');
 const fxCtx = fxCv.getContext('2d');
 let fxParts = [];
 let fxRunning = false;
 let fxLastTime = 0;
-let fxViewW = innerWidth;
-let fxViewH = innerHeight;
 
 function fxResize() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  fxViewW = innerWidth;
-  fxViewH = innerHeight;
-  fxCv.width = Math.floor(fxViewW * dpr);
-  fxCv.height = Math.floor(fxViewH * dpr);
-  fxCv.style.width = `${fxViewW}px`;
-  fxCv.style.height = `${fxViewH}px`;
+  fxCv.width = Math.floor(innerWidth * dpr);
+  fxCv.height = Math.floor(innerHeight * dpr);
+  fxCv.style.width = `${innerWidth}px`;
+  fxCv.style.height = `${innerHeight}px`;
   fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 window.addEventListener('resize', fxResize);
@@ -534,7 +682,7 @@ function fxLoop(now) {
   fxLastTime = now;
   const step = dt * 60;
 
-  fxCtx.clearRect(0, 0, fxViewW, fxViewH);
+  fxCtx.clearRect(0, 0, innerWidth, innerHeight);
   const alive = [];
   for (const p of fxParts) {
     p.x += p.vx * step;
@@ -545,37 +693,26 @@ function fxLoop(now) {
       alive.push(p);
       fxCtx.globalAlpha = Math.max(0, p.life / p.max);
       fxCtx.fillStyle = p.c;
-      fxCtx.fillRect(p.x, p.y, p.s, p.s);
+      fxCtx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s);
     }
   }
   fxCtx.globalAlpha = 1;
   fxParts = alive;
-
-  if (fxParts.length > 0) {
-    requestAnimationFrame(fxLoop);
-  } else {
+  if (fxParts.length > 0) requestAnimationFrame(fxLoop);
+  else {
     fxRunning = false;
     fxLastTime = 0;
-    fxCtx.clearRect(0, 0, fxViewW, fxViewH);
+    fxCtx.clearRect(0, 0, innerWidth, innerHeight);
   }
 }
 
-function burst(x, y, colors, n = 36, spread = 6) {
+function burst(x, y, colors, n = 32, spread = 6) {
   if (prefersReducedMotion()) return;
   for (let i = 0; i < n; i++) {
     const a = rnd(0, Math.PI * 2);
     const sp = rnd(1, spread);
-    const maxLife = rnd(30, 68);
-    fxParts.push({
-      x,
-      y,
-      vx: Math.cos(a) * sp,
-      vy: Math.sin(a) * sp - 2,
-      life: maxLife,
-      max: maxLife,
-      c: pick(colors),
-      s: rnd(2, 5),
-    });
+    const maxLife = rnd(28, 60);
+    fxParts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 2, life: maxLife, max: maxLife, c: pick(colors), s: 4 });
   }
   if (!fxRunning && fxParts.length > 0) {
     fxRunning = true;
@@ -584,17 +721,44 @@ function burst(x, y, colors, n = 36, spread = 6) {
   }
 }
 
-function burstAtEl(el, colors, n = 36) {
+function burstAtEl(el, colors, n = 28) {
   if (!el) return;
   const r = el.getBoundingClientRect();
   burst(r.left + r.width / 2, r.top + r.height / 2, colors, n);
 }
 
-/* ---------------- Screen Navigation ---------------- */
+/* ---------------- Navigation ---------------- */
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.add('hidden'));
   $(id).classList.remove('hidden');
+  if (id === 'scr-title') {
+    worldRenderer.stop();
+    titleRenderer.setMode('title', null);
+    titleRenderer.start();
+  } else if (id === 'scr-game') {
+    titleRenderer.stop();
+    syncWorldViewport();
+    worldRenderer.start();
+  } else {
+    titleRenderer.stop();
+    worldRenderer.stop();
+  }
   window.scrollTo(0, 0);
+}
+
+function syncWorldViewport() {
+  if (!S) return;
+  const inBattleView = activeTab === 'wilds' && Boolean(activeBattle);
+  if (inBattleView) {
+    worldRenderer.setMode('battle', S, activeBattle);
+    $('worldLeftBadge').textContent = activeBattle.bossName;
+    $('worldRightBadge').textContent = `Turn ${activeBattle.turn}`;
+  } else {
+    worldRenderer.setMode('sanctuary', S, null);
+    const sanc = getSanctuaryProgress(S);
+    $('worldLeftBadge').textContent = sanc.stageName;
+    $('worldRightBadge').textContent = `${sanc.companions.length}/4 Companions`;
+  }
 }
 
 function showTab(t) {
@@ -606,6 +770,7 @@ function showTab(t) {
   });
   document.querySelectorAll('.tab-page').forEach((p) => p.classList.add('hidden'));
   $('tab-' + t).classList.remove('hidden');
+  syncWorldViewport();
   window.scrollTo(0, 0);
   renderTab(t);
 }
@@ -617,43 +782,28 @@ document.querySelectorAll('#tabnav button').forEach((b) => {
   });
 });
 
-/* ---------------- Vector Icon Helper ---------------- */
-const ICON_PATHS = {
-  bark: '<path d="M12 3v18M8 21h8M12 7l-5 5M12 11l5-5M8 14l-3 3"/>',
-  leaf: '<path d="M5 19C5 9 12 4 19 4c0 7-5 14-14 15Z"/><path d="M5 19c4-4 7-7 11-11"/>',
-  stone: '<polygon points="12,3 20,9 18,19 6,19 4,10"/>',
-  bloom: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="6" r="2.5"/><circle cx="18" cy="12" r="2.5"/><circle cx="12" cy="18" r="2.5"/><circle cx="6" cy="12" r="2.5"/>',
-  fungus: '<path d="M4 12a8 8 0 0 1 16 0Z"/><path d="M10 12v7a2 2 0 0 0 4 0v-7"/>',
-  shield: '<path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7Z"/>',
-  sword: '<path d="M14.5 4 20 4l-9.5 9.5M7 13l4 4M5 19l3-3"/>',
-  hammer: '<path d="m14 5 5 5-4 4-5-5Z"/><path d="m11 12-6 6"/>',
-  crown: '<path d="M4 17 3 8l5 4 4-6 4 6 5-4-1 9Z"/>',
-  sparkle: '<path d="M12 3v18M3 12h18M6 6l12 12M18 6 6 18"/>',
-  seed: '<path d="M12 4c4 3 6 7 6 10a6 6 0 1 1-12 0c0-3 2-7 6-10Z"/>',
-  greaves: '<path d="M7 4h4v12H7v4H4V4ZM17 4h-4v12h4v4h3V4Z"/>',
-  timber: '<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M9 8v8M15 8v8"/>',
-  mantle: '<path d="M12 4 5 9l-1 11h16L19 9Z"/>',
-  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-  check: '<polyline points="20 6 9 17 4 12"/>',
-  alert: '<circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/>',
-  pending: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
-  volOn: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
-  volOff: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="m22 9-6 6M16 9l6 6"/>',
-};
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('modalWrap').classList.contains('hidden') && !$('modalBox').dataset.locked) {
+    closeModal();
+    return;
+  }
+  if (!S || $('scr-game').classList.contains('hidden') || !$('modalWrap').classList.contains('hidden')) return;
+  if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+  const tabs = ['trail', 'wilds', 'gear', 'codex', 'hero'];
+  const idx = Number(e.key) - 1;
+  if (idx >= 0 && idx < tabs.length) {
+    sfx.click();
+    showTab(tabs[idx]);
+  }
+});
 
-function svgIcon(name, size = 18) {
-  const path = ICON_PATHS[name] || ICON_PATHS.sparkle;
-  return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
-}
-
-/* ---------------- Modal System & Accessible Confirm ---------------- */
+/* ---------------- Modal System ---------------- */
 function openModal({ locked = false } = {}) {
   lastFocusedEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const box = $('modalBox');
   if (locked) box.dataset.locked = '1';
   else delete box.dataset.locked;
   $('modalWrap').classList.remove('hidden');
-
   const focusable = box.querySelector('button:not(:disabled), input, [tabindex="0"]');
   if (focusable) focusable.focus();
 }
@@ -664,31 +814,21 @@ function closeModal() {
   wrap.classList.add('hidden');
   delete $('modalBox').dataset.locked;
   $('modalBox').innerHTML = '';
-  if (lastFocusedEl && typeof lastFocusedEl.focus === 'function' && document.contains(lastFocusedEl)) {
-    lastFocusedEl.focus();
-  }
+  if (lastFocusedEl && document.contains(lastFocusedEl)) lastFocusedEl.focus();
   lastFocusedEl = null;
 }
 
 $('modalWrap').addEventListener('click', (e) => {
-  if (e.target === $('modalWrap') && !$('modalBox').dataset.locked) {
-    closeModal();
-  }
-});
-
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('modalWrap').classList.contains('hidden') && !$('modalBox').dataset.locked) {
-    closeModal();
-  }
+  if (e.target === $('modalWrap') && !$('modalBox').dataset.locked) closeModal();
 });
 
 function openConfirmModal({ title, message, confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false, onConfirm }) {
   const box = $('modalBox');
-  box.innerHTML = `<h2 id="modalTitle" class="rune-title" style="font-size:1.25rem;">${esc(title)}</h2>
-    <p class="lore-copy" style="margin:10px 0 18px;">${esc(message)}</p>
-    <div style="display:flex; gap:10px; flex-wrap:wrap;">
-      <button type="button" class="btn ghost" id="btnConfirmCancel" style="flex:1;">${esc(cancelLabel)}</button>
-      <button type="button" class="btn ${danger ? 'danger' : 'green'}" id="btnConfirmOk" style="flex:1;">${esc(confirmLabel)}</button>
+  box.innerHTML = `<h2 id="modalTitle" class="pixel-h" style="font-size:1.25rem;">${esc(title)}</h2>
+    <p style="margin:10px 0 16px;">${esc(message)}</p>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="px-btn ghost" id="btnConfirmCancel" style="flex:1;">${esc(cancelLabel)}</button>
+      <button type="button" class="px-btn ${danger ? 'red' : 'green'}" id="btnConfirmOk" style="flex:1;">${esc(confirmLabel)}</button>
     </div>`;
   openModal();
   $('btnConfirmCancel').addEventListener('click', () => {
@@ -702,102 +842,66 @@ function openConfirmModal({ title, message, confirmLabel = 'Confirm', cancelLabe
 }
 
 /* ---------------- Character Creation ---------------- */
+function drawKnightToCanvas(canvas, avatar, equipped) {
+  if (!canvas) return;
+  const c = renderKnightCanvas(avatar, equipped, 4, { state: 'idle', tick: 0 });
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (c) ctx.drawImage(c, 0, 0);
+}
+
 function initCreate() {
   draft = { name: '', pronouns: 'They/Them', cls: 'oak', skin: SKINS[2], hair: 1, hairColor: HAIRCOL[1], paint: 0 };
   const cg = $('classGrid');
   cg.innerHTML = '';
+
   Object.values(CLASSES).forEach((c) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'class-card' + (draft.cls === c.key ? ' sel' : '');
+    b.className = 'class-btn' + (draft.cls === c.key ? ' sel' : '');
     b.dataset.cls = c.key;
     b.setAttribute('aria-pressed', String(draft.cls === c.key));
-    b.innerHTML = `<div class="class-portrait-thumb"><img src="${c.portrait}" alt="${c.name}"></div>
+    b.innerHTML = `<div class="portrait-box"><img src="${c.portrait}" alt="${c.name}"></div>
       <div>
-        <div class="cname" style="color:${c.color}">${svgIcon(ELEMENTS[c.el].icon, 16)} ${c.name}</div>
-        <div class="cbonus">+15 ${ELEMENTS[c.el].stat} · ${c.item}</div>
-        <div class="cdesc">${c.desc}</div>
-        <div class="cpassive">Relic: ${c.passiveDesc}</div>
+        <div class="cname" style="color:${c.color}">${pxImg(ELEMENTS[c.el].icon, 'sm')} ${c.name}</div>
+        <div class="cbonus">+15 ${ELEMENTS[c.el].stat} | ${c.item}</div>
+        <div class="cdesc">${c.passiveDesc}</div>
       </div>`;
     b.addEventListener('click', () => {
       draft.cls = c.key;
       sfx.click();
-      cg.querySelectorAll('.class-card').forEach((x) => {
+      cg.querySelectorAll('.class-btn').forEach((x) => {
         const isSel = x.dataset.cls === c.key;
         x.classList.toggle('sel', isSel);
         x.setAttribute('aria-pressed', String(isSel));
       });
-      refreshDraftAvatar();
     });
     cg.appendChild(b);
   });
 
-  $('pronounRow').querySelectorAll('.pill').forEach((p) => {
+  $('pronounRow').querySelectorAll('.seg-btn').forEach((p) => {
     const isSel = p.dataset.p === draft.pronouns;
     p.classList.toggle('sel', isSel);
     p.setAttribute('aria-pressed', String(isSel));
     p.onclick = () => {
       draft.pronouns = p.dataset.p;
       sfx.click();
-      $('pronounRow').querySelectorAll('.pill').forEach((x) => {
-        const active = x === p;
-        x.classList.toggle('sel', active);
-        x.setAttribute('aria-pressed', String(active));
+      $('pronounRow').querySelectorAll('.seg-btn').forEach((x) => {
+        x.classList.toggle('sel', x === p);
+        x.setAttribute('aria-pressed', String(x === p));
       });
     };
   });
 
-  buildSwatches(
-    $('skinRow'),
-    SKINS,
-    (c) => {
-      draft.skin = c;
-      refreshDraftAvatar();
-    },
-    SKINS.indexOf(draft.skin),
-    (c) => `background:${c}`,
-    false,
-    (c, i) => `Skin tone ${i + 1}`
-  );
-  buildSwatches(
-    $('hairRow'),
-    HAIRS,
-    (c, i) => {
-      draft.hair = i;
-      refreshDraftAvatar();
-    },
-    draft.hair,
-    null,
-    true,
-    (it) => `Hairstyle ${it}`
-  );
-  buildSwatches(
-    $('hairColorRow'),
-    HAIRCOL,
-    (c) => {
-      draft.hairColor = c;
-      refreshDraftAvatar();
-    },
-    HAIRCOL.indexOf(draft.hairColor),
-    (c) => `background:${c}`,
-    false,
-    (c, i) => `Hair color ${i + 1}`
-  );
-  buildSwatches(
-    $('paintRow'),
-    PAINTS,
-    (c, i) => {
-      draft.paint = i;
-      refreshDraftAvatar();
-    },
-    draft.paint,
-    null,
-    true,
-    (it) => `Markings ${it}`
-  );
+  const refreshDraft = () => drawKnightToCanvas($('createKnightCanvas'), draft, { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 });
+  buildSwatches($('skinRow'), SKINS, (c) => { draft.skin = c; refreshDraft(); }, SKINS.indexOf(draft.skin), (c) => `background:${c}`, false, (_, i) => `Skin tone ${i + 1}`);
+  buildSwatches($('hairRow'), HAIRS, (_, i) => { draft.hair = i; refreshDraft(); }, draft.hair, null, true, (it) => `Hair ${it}`);
+  buildSwatches($('hairColorRow'), HAIRCOL, (c) => { draft.hairColor = c; refreshDraft(); }, HAIRCOL.indexOf(draft.hairColor), (c) => `background:${c}`, false, (_, i) => `Hair color ${i + 1}`);
+  buildSwatches($('paintRow'), PAINTS, (_, i) => { draft.paint = i; refreshDraft(); }, draft.paint, null, true, (it) => `Markings ${it}`);
 
   $('inpName').value = draft.name;
-  refreshDraftAvatar();
+  refreshDraft();
 }
 
 function buildSwatches(row, items, cb, selIdx, styleFn, isText, labelFn) {
@@ -824,14 +928,6 @@ function buildSwatches(row, items, cb, selIdx, styleFn, isText, labelFn) {
   });
 }
 
-function refreshDraftAvatar() {
-  $('createAvatar').innerHTML = renderKnightSVG(draft, {
-    equipped: { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 },
-    cls: draft.cls,
-    label: `Knight preview for ${CLASSES[draft.cls].name}`,
-  });
-}
-
 $('inpName').addEventListener('input', (e) => {
   draft.name = e.target.value;
 });
@@ -839,16 +935,16 @@ $('inpName').addEventListener('input', (e) => {
 $('btnBegin').addEventListener('click', () => {
   const name = (draft.name || '').trim();
   if (!name) {
-    toast('The trees demand a name', 'Enter your knight’s name to begin.');
+    toast('The trees demand a name', 'Enter your knight’s name.');
     $('inpName').focus();
     return;
   }
-  S = freshState({ ...draft, name });
+  S = freshState({ ...draft, name }, getLocalDateKey());
   save();
   sfx.win();
   show('scr-game');
   enterGame();
-  toast(`Welcome, ${S.name}`, `${CLASSES[S.cls].name} · Relic: ${CLASSES[S.cls].item}`);
+  toast(`Welcome, ${S.name}`, CLASSES[S.cls].name);
 });
 
 $('btnBackTitle').addEventListener('click', () => {
@@ -857,11 +953,12 @@ $('btnBackTitle').addEventListener('click', () => {
   syncTitleButtons();
 });
 
+/* ---------------- Title Controls & JSON Import ---------------- */
 function syncTitleButtons() {
   const saved = loadSave();
   const btn = $('btnContinue');
   btn.disabled = !saved;
-  btn.textContent = saved ? `Continue as ${saved.name} · Lv ${calcTotalLevel(saved)}` : 'Continue Chronicle';
+  btn.textContent = saved ? `Continue: ${saved.name} (Lv ${calcTotalLevel(saved)})` : 'Continue Chronicle';
 }
 
 $('btnNew').addEventListener('click', () => {
@@ -870,8 +967,8 @@ $('btnNew').addEventListener('click', () => {
   if (existing) {
     openConfirmModal({
       title: 'Begin New Chronicle?',
-      message: `Starting a new chronicle will overwrite ${existing.name}'s saved Realm Lv ${calcTotalLevel(existing)} progress.`,
-      confirmLabel: 'Overwrite & Begin',
+      message: `Starting over replaces ${existing.name} (Lv ${calcTotalLevel(existing)}) stored in this browser.`,
+      confirmLabel: 'Overwrite Save',
       danger: true,
       onConfirm: () => {
         initCreate();
@@ -893,12 +990,41 @@ $('btnContinue').addEventListener('click', () => {
   enterGame();
 });
 
-/* ---------------- Render Views ---------------- */
+function handleJsonFileImport(file) {
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    const res = importSaveJSON(String(rd.result || ''));
+    if (!res.ok) {
+      toast('Import failed', res.error);
+      return;
+    }
+    S = res.state;
+    save();
+    sfx.win();
+    show('scr-game');
+    enterGame();
+    toast('Chronicle imported', S.name);
+  };
+  rd.readAsText(file);
+}
+
+$('btnTitleImport').addEventListener('click', () => $('titleImportFile').click());
+$('titleImportFile').addEventListener('change', (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  handleJsonFileImport(f);
+});
+
+/* ---------------- Game Loop Entry & HUD ---------------- */
 function enterGame() {
   activeTab = 'trail';
+  wildsSubTab = 'expeditions';
+  codexSubTab = 'plates';
   codexFilter = 'all';
-  codexRareOnly = false;
   heroViewMode = 'portrait';
+  activeBattle = null;
+  ensureDailyState(S, getLocalDateKey());
   initVisionAI();
   renderHeader();
   updateNavBadges();
@@ -908,35 +1034,53 @@ function enterGame() {
 function renderActiveView() {
   renderHeader();
   updateNavBadges();
+  syncWorldViewport();
   renderTab(activeTab);
 }
 
 function renderTab(t) {
   ({
     trail: renderTrail,
-    hero: renderHero,
+    wilds: renderWilds,
     gear: renderGear,
     codex: renderCodex,
-    quests: renderQuests,
+    hero: renderHero,
   }[t] || (() => {}))();
 }
 
 function updateNavBadges() {
   if (!S) return;
+  const dateKey = getLocalDateKey();
+  const bountyCount = getClaimableBountyCount(S, dateKey);
+  const trailBadge = $('badgeTrail');
+  if (bountyCount > 0) {
+    trailBadge.textContent = String(bountyCount);
+    trailBadge.classList.remove('hidden');
+  } else {
+    trailBadge.classList.add('hidden');
+  }
+
+  const wildsCount = getReadyTrialCount(S) + getClaimableQuestCount(S);
+  const wildsBadge = $('badgeWilds');
+  if (wildsCount > 0) {
+    wildsBadge.textContent = String(wildsCount);
+    wildsBadge.classList.remove('hidden');
+  } else {
+    wildsBadge.classList.add('hidden');
+  }
+
   const heroBadge = $('badgeHero');
-  const questBadge = $('badgeQuests');
   if (S.points > 0) {
     heroBadge.textContent = String(S.points);
     heroBadge.classList.remove('hidden');
   } else {
     heroBadge.classList.add('hidden');
   }
-  const qCount = getClaimableQuestCount(S) + getReadyTrialCount(S);
-  if (qCount > 0) {
-    questBadge.textContent = String(qCount);
-    questBadge.classList.remove('hidden');
-  } else {
-    questBadge.classList.add('hidden');
+
+  const qBadge = $('subQuestBadge');
+  if (qBadge) {
+    const qc = getClaimableQuestCount(S);
+    qBadge.textContent = qc > 0 ? `(${qc})` : '';
   }
 }
 
@@ -946,9 +1090,16 @@ function renderHeader() {
   $('headPortraitImg').alt = cls.name;
   $('headName').textContent = S.name;
   $('headLevel').textContent = `Lv ${totalLevel()}`;
-  $('headClass').textContent = `${cls.name} · ${heroTitle()}`;
-  $('btnMute').innerHTML = svgIcon(S.muted ? 'volOff' : 'volOn', 18);
+  $('headClass').innerHTML = `${esc(cls.name)} | ${esc(heroTitle())}`;
+
+  const tod = getTimeOfDay();
+  const cal = S.calendar || { currentStreak: 0, activeDays: [] };
+  const days = Math.max(1, cal.activeDays?.length || 1);
+  $('headClock').innerHTML = `${pxImg(tod, 'sm')} <span>Day ${days}</span> ${pxImg('flame', 'sm')} <span>${cal.currentStreak}d</span>`;
+
+  $('btnMute').innerHTML = pxImg(S.muted ? 'soundOff' : 'soundOn', 'sm');
   $('btnMute').setAttribute('aria-pressed', String(S.muted));
+  $('btnSettings').innerHTML = pxImg('reset', 'sm');
 }
 
 $('btnMute').addEventListener('click', () => {
@@ -958,36 +1109,105 @@ $('btnMute').addEventListener('click', () => {
   if (!S.muted) sfx.click();
 });
 
-$('btnReset').addEventListener('click', () => {
+$('btnSettings').addEventListener('click', () => {
   sfx.click();
   openConfirmModal({
-    title: 'Burn This Chronicle?',
-    message: 'All codex entries, gear tiers, realm seals, and levels will be permanently deleted from this browser.',
-    confirmLabel: 'Reset Chronicle',
+    title: 'Reset Chronicle?',
+    message: 'Delete local progress and return to title? Tip: Export JSON Save in Hero first to keep a backup.',
+    confirmLabel: 'Reset All',
     danger: true,
     onConfirm: () => {
       clearAllTimers();
       $('toastWrap').innerHTML = '';
       localStorage.removeItem(SAVE_KEY);
       S = null;
+      activeBattle = null;
       syncTitleButtons();
       show('scr-title');
     },
   });
 });
 
+/* ---------------- TAB 1: TRAIL & DAILY BOUNTIES ---------------- */
 function renderTrail() {
+  const dateKey = getLocalDateKey();
+  ensureDailyState(S, dateKey);
   updateAIStatusChip();
-  const streakCount = S.streak ? S.streak.count : 0;
+
+  const sc = S.streak ? S.streak.count : 0;
   const cap = maxStreakFor(S);
-  const streakBonusPct = Math.max(0, streakCount - 1) * 10;
-  $('streakChip').textContent =
-    streakCount > 1
-      ? `Streak ${streakCount}x/${cap} (+${streakBonusPct}% XP)`
-      : `Streak ${streakCount}x/${cap}`;
+  $('streakChip').innerHTML = `${pxImg('flame', 'sm')} <span>Streak ${sc}x/${cap}${sc > 1 ? ` (+${(sc - 1) * 10}%)` : ''}</span>`;
 
+  const remForages = getRemainingForages(S, dateKey);
+  $('forageLabel').textContent = `Camp Forage (${remForages}/${DAILY_FORAGE_CAP} left)`;
+  $('btnForage').disabled = remForages <= 0;
+
+  const dew = S.trailBuffs?.sunpetalCharges || 0;
+  $('trailBuffNote').textContent =
+    dew > 0
+      ? `Sunpetal Dew Active (${dew} lens shots left): +4.0% Rare/Legendary odds.`
+      : remForages <= 0
+      ? 'Camp Forages spent for today. Capture 2 Field Lens photos to refill +1 forage.'
+      : 'Alternate natural elements with the Field Lens to stack Variety XP and charge your Satchel.';
+
+  // Satchel Slots
+  const satRow = $('satchelRow');
+  satRow.innerHTML = '';
+  EL_KEYS.forEach((k) => {
+    const e = ELEMENTS[k];
+    const cnt = S.satchel?.[k] || 0;
+    const slot = document.createElement('div');
+    slot.className = 'satchel-slot';
+    slot.innerHTML = `${pxImg(e.icon, '')}<span class="satchel-cnt">${cnt}/${SATCHEL_MAX}</span><span style="font-size:10px;color:var(--ink-muted)">${e.stat}</span>`;
+    satRow.appendChild(slot);
+  });
+
+  // Daily Bounties
+  $('bountyDateLabel').textContent = dateKey;
+  const bList = $('bountyList');
+  bList.innerHTML = '';
+  evaluateDailyBounties(S, dateKey).forEach((b) => {
+    const card = document.createElement('div');
+    card.className = 'bounty-card' + (b.done ? ' done' : '');
+    card.innerHTML = `<div>
+      <div style="font-weight:700;">${esc(b.name)} <span class="hud-font" style="font-size:10px;color:var(--ink-muted);">(${b.progress}/${b.target})</span></div>
+      <div class="muted-note">${esc(b.desc)}</div>
+      <div class="px-bar" style="margin-top:5px;--bar-c:var(--meadow-mid);"><i style="width:${clamp((b.progress / b.target) * 100, 0, 100)}%"></i></div>
+    </div>`;
+
+    if (b.claimed) {
+      const doneTag = document.createElement('span');
+      doneTag.className = 'seal-stamp';
+      doneTag.style.background = 'var(--meadow-mid)';
+      doneTag.innerHTML = `${pxImg('check', 'sm')} Done`;
+      card.appendChild(doneTag);
+    } else if (b.done) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'px-btn small gold';
+      btn.textContent = 'Claim';
+      btn.addEventListener('click', () => {
+        const res = claimDailyBounty(S, b.id, dateKey);
+        if (!res.ok) return;
+        save();
+        sfx.win();
+        burstAtEl(btn, ['#ffe27a', '#4cab42'], 30);
+        toast('Bounty claimed', `+1 pt, +1 ${ELEMENTS[res.satchelEl].stat} pouch, +25 ${ELEMENTS[res.xpEl].stat} XP`);
+        renderActiveView();
+      });
+      card.appendChild(btn);
+    } else {
+      const tag = document.createElement('span');
+      tag.className = 'hud-font muted-note';
+      tag.style.fontSize = '10px';
+      tag.textContent = '+1 pt';
+      card.appendChild(tag);
+    }
+    bList.appendChild(card);
+  });
+
+  // Element Attunement Bars
   $('trailRank').textContent = `${S.stats.finds} logged`;
-
   const wrap = $('elBars');
   wrap.innerHTML = '';
   EL_KEYS.forEach((k) => {
@@ -995,70 +1215,613 @@ function renderTrail() {
     const st = S.elements[k];
     const next = XP_NEXT(st.level);
     const pct = clamp((st.xp / next) * 100, 0, 100);
-    const nextTierReq = TIER_REQ.find((r) => st.level < r);
-    const nextHint = nextTierReq ? `Tier at Lv ${nextTierReq}` : 'All gear unlocked';
+    const nextReq = TIER_REQ.find((r) => st.level < r);
     const row = document.createElement('div');
-    row.className = 'el-bar';
-    row.innerHTML = `<div class="ic" style="color:${e.color};background:${e.color}14;">${svgIcon(e.icon, 16)}</div>
+    row.className = 'el-row';
+    row.innerHTML = `${pxImg(e.icon, '')}
       <div>
-        <div class="el-meta-row">
-          <span style="color:${e.color};font-weight:700;">${e.name} <span class="muted-note" style="font-size:11.5px;">· ${e.stat}</span></span>
-          <span class="mono" style="color:${e.color};font-weight:700;font-size:12px;">Lv ${st.level}</span>
+        <div class="el-row-top">
+          <span style="color:${e.color};">${e.name} (${e.stat})</span>
+          <span class="hud-font" style="font-size:11px;color:${e.color};">Lv ${st.level}</span>
         </div>
-        <div class="bar" style="--c:${e.color}"><i style="width:${pct}%"></i></div>
+        <div class="px-bar" style="--bar-c:${e.color}"><i style="width:${pct}%"></i></div>
       </div>
-      <div class="el-xp mono">${st.xp}/${next}<br><span style="font-size:10.5px;">${nextHint}</span></div>`;
+      <div class="hud-font" style="font-size:9.5px;text-align:right;color:var(--ink-muted);">${st.xp}/${next}<br>${nextReq ? `T at Lv ${nextReq}` : 'Max Tier'}</div>`;
     wrap.appendChild(row);
   });
-
-  const callout = $('trailCallout');
-  const readyTrials = getReadyTrialCount(S);
-  const claimableQuests = getClaimableQuestCount(S);
-  if (readyTrials > 0 || claimableQuests > 0 || S.points > 0) {
-    callout.classList.remove('hidden');
-    if (readyTrials > 0) {
-      callout.innerHTML = `<div><strong style="color:var(--brass-ink);">${readyTrials} Wildwood Trial${readyTrials === 1 ? '' : 's'} Ready</strong><div class="muted-note" style="font-size:12px;">Your stats meet the threshold to claim a Realm Seal.</div></div><button type="button" class="btn small gold-solid" id="btnJumpTrials">Open Trials</button>`;
-      $('btnJumpTrials').addEventListener('click', () => {
-        sfx.click();
-        showTab('quests');
-      });
-    } else if (S.points > 0) {
-      callout.innerHTML = `<div><strong style="color:var(--forest);">${S.points} Stat Point${S.points === 1 ? '' : 's'} Unspent</strong><div class="muted-note" style="font-size:12px;">Invest points into your elemental stats.</div></div><button type="button" class="btn small green" id="btnJumpHero">Open Hero</button>`;
-      $('btnJumpHero').addEventListener('click', () => {
-        sfx.click();
-        showTab('hero');
-      });
-    } else {
-      callout.innerHTML = `<div><strong style="color:var(--forest);">${claimableQuests} Quest Reward${claimableQuests === 1 ? '' : 's'} Ready</strong><div class="muted-note" style="font-size:12px;">Claim earned stat points in Quests.</div></div><button type="button" class="btn small green" id="btnJumpQuests">Claim</button>`;
-      $('btnJumpQuests').addEventListener('click', () => {
-        sfx.click();
-        showTab('quests');
-      });
-    }
-  } else {
-    callout.classList.add('hidden');
-    callout.innerHTML = '';
-  }
 }
 
+/* ---------------- TAB 2: WILDS (PLAYABLE EXPEDITIONS & QUESTS) ---------------- */
+function startExpeditionBattle(expeditionId) {
+  const dateKey = getLocalDateKey();
+  activeBattle = createBattleState(S, expeditionId, dateKey);
+  if (!activeBattle) return;
+  sfx.slash();
+  syncWorldViewport();
+  renderWilds();
+}
+
+function handleCombatAction(action) {
+  if (!activeBattle || activeBattle.status !== 'fighting') return;
+  const { events } = executePlayerAction(activeBattle, S, action);
+
+  if (action.type === 'strike' || (action.type === 'skill' && ['leaf', 'stone'].includes(action.el))) {
+    sfx.slash();
+  } else if (action.type === 'guard' || (action.type === 'skill' && action.el === 'bark')) {
+    sfx.shield();
+  } else if (action.type === 'elixir' || (action.type === 'skill' && ['bloom', 'fungus'].includes(action.el))) {
+    sfx.heal();
+  }
+
+  worldRenderer.triggerBattleEvents(events);
+  if (activeBattle.status === 'victory') sfx.win();
+  else if (activeBattle.status === 'defeat') sfx.hurt();
+
+  save();
+  renderHeader();
+  updateNavBadges();
+  syncWorldViewport();
+  renderWildsBattleDeck();
+}
+
+function renderWilds() {
+  if (activeBattle) {
+    $('wildsBattleView').classList.remove('hidden');
+    $('wildsBoardView').classList.add('hidden');
+    renderWildsBattleDeck();
+    return;
+  }
+  $('wildsBattleView').classList.add('hidden');
+  $('wildsBoardView').classList.remove('hidden');
+
+  const isExp = wildsSubTab === 'expeditions';
+  $('subWildsExp').className = `px-btn small ${isExp ? 'wood' : 'ghost'}`;
+  $('subWildsQuests').className = `px-btn small ${!isExp ? 'wood' : 'ghost'}`;
+  $('wildsExpPane').classList.toggle('hidden', !isExp);
+  $('wildsQuestPane').classList.toggle('hidden', isExp);
+
+  if (isExp) renderWildsBoard();
+  else renderQuestsPane();
+}
+
+function renderWildsBattleDeck() {
+  const view = $('wildsBattleView');
+  const b = activeBattle;
+  if (!b) return;
+  const p = b.player;
+  const boss = b.boss;
+  const pPct = clamp((p.hp / p.maxHp) * 100, 0, 100);
+  const bPct = clamp((boss.hp / boss.maxHp) * 100, 0, 100);
+
+  if (b.status === 'victory') {
+    view.innerHTML = `<div class="parchment-inset" style="text-align:center; padding:14px;">
+      <h2 class="pixel-h" style="font-size:1.5rem; color:var(--meadow-dark);">Victory Over ${esc(b.bossName)}!</h2>
+      <p style="margin:6px 0 12px;">${b.seal ? `Claim your Realm Seal (${esc(b.seal)}) and rewards.` : 'Daily Wildwood Hunt cleared!'}</p>
+      <button type="button" class="px-btn gold" id="btnClaimVictory">Claim Spoils &amp; Return to Glade</button>
+    </div>`;
+    $('btnClaimVictory').addEventListener('click', () => {
+      const vic = applyBattleVictory(b, S, getLocalDateKey());
+      save();
+      sfx.win();
+      burstAtEl($('btnClaimVictory'), ['#ffe27a', '#4cab42', '#ffffff'], 45);
+      if (vic.ok) {
+        const extra = vic.seal ? `Seal: ${vic.seal} | +${vic.rewardPoints} pts` : `+${vic.xpAmount} ${ELEMENTS[vic.xpEl].stat} XP`;
+        toast('Expedition Complete', extra);
+      }
+      activeBattle = null;
+      renderActiveView();
+    });
+    return;
+  }
+
+  if (b.status === 'defeat') {
+    view.innerHTML = `<div class="parchment-inset" style="text-align:center; padding:14px;">
+      <h2 class="pixel-h" style="font-size:1.4rem; color:var(--crimson-dark);">Tactical Retreat</h2>
+      <p style="margin:6px 0 12px;">You slipped back safely to the campfire. Gather more specimens or brew Heartwood Tonics and strike again!</p>
+      <button type="button" class="px-btn wood" id="btnRetreatDone">Return to Sanctuary</button>
+    </div>`;
+    $('btnRetreatDone').addEventListener('click', () => {
+      sfx.click();
+      activeBattle = null;
+      renderActiveView();
+    });
+    return;
+  }
+
+  const SKILL_NAMES = {
+    bark: 'Oak Bastion',
+    leaf: 'Gale Slash',
+    stone: 'Granite Crush',
+    bloom: 'Sunpetal Mend',
+    fungus: 'Spore Cloud',
+  };
+
+  const primaryEl = CLASSES[S.cls].el;
+  const recentLog = b.log.slice(-4).map((l) => `<div>&gt; ${esc(l)}</div>`).join('');
+
+  view.innerHTML = `
+    <div class="intent-banner">
+      <span>${pxImg('sword', 'sm')} <strong>Incoming:</strong> ${esc(b.intent.preview)}</span>
+      <span>Turn ${b.turn}</span>
+    </div>
+
+    <div class="combatant-bars">
+      <div class="stat-box">
+        <div class="stat-box-head">
+          <span>${esc(S.name)}</span>
+          <span class="hud-font" style="font-size:11px;">${p.hp}/${p.maxHp} HP</span>
+        </div>
+        <div class="px-bar" style="--bar-c:var(--meadow-mid);"><i style="width:${pPct}%"></i></div>
+        <div class="status-tags">
+          ${p.guard > 0 ? `<span class="status-tag">Guard ${p.guard}</span>` : ''}
+          ${p.thorns > 0 ? `<span class="status-tag">Thorns ${p.thorns}</span>` : ''}
+          ${p.evade ? '<span class="status-tag">Evade</span>' : ''}
+          ${p.focus ? '<span class="status-tag">Focus 1.65x</span>' : ''}
+          ${p.poison > 0 ? `<span class="status-tag">Poison ${p.poison}</span>` : ''}
+          ${p.weaken > 0 ? `<span class="status-tag">Weakened</span>` : ''}
+        </div>
+      </div>
+
+      <div class="stat-box">
+        <div class="stat-box-head">
+          <span>${esc(b.bossName)}</span>
+          <span class="hud-font" style="font-size:11px;">${boss.hp}/${boss.maxHp} HP</span>
+        </div>
+        <div class="px-bar" style="--bar-c:var(--crimson);"><i style="width:${bPct}%"></i></div>
+        <div class="status-tags">
+          ${boss.guard > 0 ? `<span class="status-tag">Guard ${boss.guard}</span>` : ''}
+          ${boss.thorns > 0 ? `<span class="status-tag">Thorns ${boss.thorns}</span>` : ''}
+          ${boss.poison > 0 ? `<span class="status-tag">Poison ${boss.poison}</span>` : ''}
+          ${boss.weaken > 0 ? `<span class="status-tag">Weakened</span>` : ''}
+        </div>
+      </div>
+    </div>
+
+    <div class="action-grid">
+      <button type="button" class="px-btn red" id="actStrike">${pxImg('sword', 'sm')} Strike (+1 ${ELEMENTS[primaryEl].stat})</button>
+      <button type="button" class="px-btn wood" id="actGuard">${pxImg('shield', 'sm')} Brace Guard</button>
+    </div>
+
+    <div>
+      <div class="hud-font muted-note" style="font-size:10px; margin-bottom:5px;">Botanical Skills (Spend 1 Satchel Charge)</div>
+      <div class="skill-hotbar" id="battleSkills"></div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+      <div class="pill-row" id="battleElixirs"></div>
+      <button type="button" class="px-btn small ghost" id="btnFleeBattle">Retreat</button>
+    </div>
+
+    <div class="combat-log">${recentLog}</div>
+  `;
+
+  $('actStrike').addEventListener('click', () => handleCombatAction({ type: 'strike' }));
+  $('actGuard').addEventListener('click', () => handleCombatAction({ type: 'guard' }));
+  $('btnFleeBattle').addEventListener('click', () => {
+    sfx.click();
+    activeBattle = null;
+    renderActiveView();
+  });
+
+  const skillsWrap = $('battleSkills');
+  EL_KEYS.forEach((k) => {
+    const e = ELEMENTS[k];
+    const charges = S.satchel?.[k] || 0;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'px-slot skill-slot';
+    btn.disabled = charges <= 0;
+    btn.innerHTML = `${pxImg(e.icon, '')}
+      <span style="font-family:var(--font-display);font-weight:700;font-size:12px;">${SKILL_NAMES[k]}</span>
+      <span class="hud-font" style="font-size:10px;color:${charges > 0 ? e.color : 'var(--ink-muted)'};">${charges} left</span>`;
+    btn.addEventListener('click', () => handleCombatAction({ type: 'skill', el: k }));
+    skillsWrap.appendChild(btn);
+  });
+
+  const elixWrap = $('battleElixirs');
+  RECIPE_KEYS.filter((rk) => RECIPES[rk].battleOnly).forEach((rk) => {
+    const r = RECIPES[rk];
+    const cnt = S.elixirs?.[rk] || 0;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'px-btn small gold';
+    btn.disabled = cnt <= 0;
+    btn.innerHTML = `${pxImg(r.icon, 'sm')} ${r.name} (${cnt})`;
+    btn.addEventListener('click', () => handleCombatAction({ type: 'elixir', recipeId: rk }));
+    elixWrap.appendChild(btn);
+  });
+}
+
+function renderWildsBoard() {
+  const dateKey = getLocalDateKey();
+  const dailyDone = Boolean(S.daily?.huntCleared);
+  const sealedCount = Array.isArray(S.trialsCompleted) ? S.trialsCompleted.length : 0;
+  $('sealSummary').textContent = `${sealedCount}/${EXPEDITIONS.length} Seals`;
+
+  const list = $('expList');
+  list.innerHTML = '';
+
+  const dailyHunt = createDailyHuntExpedition(S, dateKey);
+  const heroHP = computePlayerMaxHP(S);
+  const huntCard = document.createElement('div');
+  huntCard.className = 'exp-card' + (dailyDone ? ' sealed' : '');
+  huntCard.innerHTML = `<div class="boss-thumb"><img src="${dailyHunt.sprite}" alt="${esc(dailyHunt.bossName)}"></div>
+    <div>
+      <div class="pixel-h" style="font-size:15px;">${esc(dailyHunt.name)}</div>
+      <div class="muted-note">${dailyHunt.hp} HP | Scales to Lv ${totalLevel()} (Your HP ${heroHP})</div>
+      <div class="hud-font" style="font-size:10px;color:var(--meadow-dark);margin-top:3px;">Reward: +1 pt + 35 ${ELEMENTS[dailyHunt.featuredEl].stat} XP</div>
+    </div>`;
+  const huntBtn = document.createElement('button');
+  huntBtn.type = 'button';
+  huntBtn.className = `px-btn small ${dailyDone ? 'ghost' : 'gold'}`;
+  huntBtn.textContent = dailyDone ? 'Spar Again' : 'Hunt Boss';
+  huntBtn.addEventListener('click', () => startExpeditionBattle('daily_hunt'));
+  huntCard.appendChild(huntBtn);
+  list.appendChild(huntCard);
+
+  EXPEDITIONS.forEach((exp) => {
+    const sealed = Array.isArray(S.trialsCompleted) && S.trialsCompleted.includes(exp.id);
+    const card = document.createElement('div');
+    card.className = 'exp-card' + (sealed ? ' sealed' : '');
+    const statLabels = exp.elements.length === EL_KEYS.length ? 'All 5 Elements' : exp.elements.map((k) => ELEMENTS[k].stat).join(' + ');
+    card.innerHTML = `<div class="boss-thumb"><img src="${exp.sprite}" alt="${esc(exp.bossName)}"></div>
+      <div>
+        <div class="pixel-h" style="font-size:15px;">${esc(exp.name)}: ${esc(exp.bossName)}</div>
+        <div class="muted-note">${esc(exp.bossTitle)} (${statLabels}) | Boss ${exp.hp} HP</div>
+        <div class="hud-font" style="font-size:10px;color:var(--ink-muted);margin-top:3px;">Rec Power ${exp.recommendedPower} | Reward: ${exp.seal} (+${exp.rewardPoints} pts)</div>
+      </div>`;
+    if (sealed) {
+      const box = document.createElement('div');
+      box.style.display = 'flex';
+      box.style.gap = '6px';
+      box.style.alignItems = 'center';
+      box.innerHTML = `<span class="seal-stamp">${pxImg('check', 'sm')} Sealed</span>`;
+      const replay = document.createElement('button');
+      replay.type = 'button';
+      replay.className = 'px-btn small ghost';
+      replay.textContent = 'Rematch';
+      replay.addEventListener('click', () => startExpeditionBattle(exp.id));
+      box.appendChild(replay);
+      card.appendChild(box);
+    } else {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'px-btn small red';
+      btn.textContent = 'Enter Battle';
+      btn.addEventListener('click', () => startExpeditionBattle(exp.id));
+      card.appendChild(btn);
+    }
+    list.appendChild(card);
+  });
+}
+
+function renderQuestsPane() {
+  const claimedCount = S.questsClaimed.length;
+  $('questSummary').textContent = `${claimedCount}/${QUESTS.length} Claimed`;
+  const list = $('questList');
+  list.innerHTML = '';
+
+  QUESTS.forEach((q) => {
+    const p = q.prog(S);
+    const done = p >= q.target;
+    const claimed = S.questsClaimed.includes(q.id);
+    const card = document.createElement('div');
+    card.className = 'bounty-card' + (done ? ' done' : '');
+    card.innerHTML = `<div>
+      <div style="font-weight:700;">${esc(q.name)} <span class="hud-font" style="font-size:10px;color:var(--ink-muted);">(${p}/${q.target})</span></div>
+      <div class="muted-note">${esc(q.desc)} | ${esc(q.rtext)}</div>
+      <div class="px-bar" style="margin-top:5px;--bar-c:var(--meadow-mid);"><i style="width:${clamp((p / q.target) * 100, 0, 100)}%"></i></div>
+    </div>`;
+    if (claimed) {
+      card.insertAdjacentHTML('beforeend', `<span class="seal-stamp" style="background:var(--meadow-mid);">${pxImg('check', 'sm')} Done</span>`);
+    } else if (done) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'px-btn small green';
+      btn.textContent = 'Claim';
+      btn.addEventListener('click', () => {
+        if (S.questsClaimed.includes(q.id)) return;
+        S.questsClaimed.push(q.id);
+        S.points += q.reward.points || 0;
+        save();
+        sfx.win();
+        burstAtEl(btn, ['#ffe27a', '#4cab42'], 30);
+        toast('Quest complete', `${q.name} (${q.rtext})`);
+        renderActiveView();
+      });
+      card.appendChild(btn);
+    }
+    list.appendChild(card);
+  });
+}
+
+$('subWildsExp').addEventListener('click', () => {
+  sfx.click();
+  wildsSubTab = 'expeditions';
+  renderWilds();
+});
+
+$('subWildsQuests').addEventListener('click', () => {
+  sfx.click();
+  wildsSubTab = 'quests';
+  renderWilds();
+});
+
+/* ---------------- TAB 3: GEAR & CAMPFIRE ALCHEMY ---------------- */
+function renderGear() {
+  drawKnightToCanvas($('gearKnightCanvas'), S.avatar, S.equipped);
+
+  const dateKey = getLocalDateKey();
+  const alcWrap = $('alchemyGrid');
+  alcWrap.innerHTML = '';
+  RECIPE_KEYS.forEach((rk) => {
+    const r = RECIPES[rk];
+    const owned = S.elixirs?.[rk] || 0;
+    const canBrew = canBrewRecipe(S, rk);
+    const costStr = Object.entries(r.cost).map(([el, req]) => `${req} ${ELEMENTS[el].stat} (${S.satchel?.[el] || 0})`).join(' + ');
+
+    const card = document.createElement('div');
+    card.className = 'recipe-card';
+    card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="display:inline-flex;align-items:center;gap:6px;">${pxImg(r.icon, 'sm')} ${esc(r.name)}</strong>
+      <span class="hud-font" style="font-size:10px;color:var(--meadow-dark);">x${owned}</span>
+    </div>
+    <div style="font-size:12px;">${esc(r.desc)}</div>
+    <div class="hud-font muted-note" style="font-size:10px;">Cost: ${esc(costStr)}</div>`;
+
+    const rowBtns = document.createElement('div');
+    rowBtns.style.display = 'flex';
+    rowBtns.style.gap = '6px';
+
+    const brewBtn = document.createElement('button');
+    brewBtn.type = 'button';
+    brewBtn.className = 'px-btn small green';
+    brewBtn.style.flex = '1';
+    brewBtn.disabled = !canBrew;
+    brewBtn.textContent = 'Brew';
+    brewBtn.addEventListener('click', () => {
+      const res = brewElixir(S, rk, dateKey);
+      if (!res.ok) return;
+      save();
+      sfx.brew();
+      burstAtEl(brewBtn, [r.color, '#ffe27a'], 22);
+      toast('Brewed', `${r.name} (x${res.count})`);
+      renderActiveView();
+    });
+    rowBtns.appendChild(brewBtn);
+
+    if (!r.battleOnly) {
+      const useBtn = document.createElement('button');
+      useBtn.type = 'button';
+      useBtn.className = 'px-btn small gold';
+      useBtn.disabled = owned <= 0;
+      useBtn.textContent = 'Activate';
+      useBtn.addEventListener('click', () => {
+        const res = useTrailElixir(S, rk);
+        if (!res.ok) return;
+        save();
+        sfx.heal();
+        toast('Sunpetal Dew active', '+4.0% Rare/Legendary Lens luck for 2 captures');
+        renderActiveView();
+      });
+      rowBtns.appendChild(useBtn);
+    }
+
+    card.appendChild(rowBtns);
+    alcWrap.appendChild(card);
+  });
+
+  const wrap = $('gearList');
+  wrap.innerHTML = '';
+  EL_KEYS.forEach((k) => {
+    const e = ELEMENTS[k];
+    const st = S.elements[k];
+    const maxT = unlockedTier(st.level);
+
+    const group = document.createElement('div');
+    group.className = 'gear-group';
+    group.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong style="color:${e.color};display:inline-flex;align-items:center;gap:6px;">${pxImg(e.icon, 'sm')} ${e.name} (${e.stat})</strong>
+      <span class="hud-font muted-note" style="font-size:10.5px;">Lv ${st.level}</span>
+    </div>`;
+
+    const tg = document.createElement('div');
+    tg.className = 'tier-grid';
+    for (let t = 1; t <= 3; t++) {
+      const un = maxT >= t;
+      const eqd = S.equipped[k] === t;
+      const d = document.createElement('button');
+      d.type = 'button';
+      d.className = 'px-slot' + (eqd ? ' active' : '');
+      d.disabled = !un;
+      d.setAttribute('aria-pressed', String(eqd));
+      d.innerHTML = `${pxImg(e.gicon[t - 1], '')}
+        <span style="font-size:12px;font-weight:700;">${e.gear[t - 1]}</span>
+        ${un ? `<span class="hud-font" style="font-size:9.5px;">+${TIER_BONUS[t - 1]} ${e.stat}${eqd ? ' WORN' : ''}</span>` : `<span class="hud-font" style="font-size:9.5px;">Lv ${TIER_REQ[t - 1]}</span>`}`;
+      if (un) {
+        d.addEventListener('click', () => {
+          S.equipped[k] = S.equipped[k] === t ? 0 : t;
+          sfx.click();
+          save();
+          renderActiveView();
+          burstAtEl(d, [e.color, '#ffe27a'], 18);
+        });
+      }
+      tg.appendChild(d);
+    }
+    group.appendChild(tg);
+
+    if (maxT >= 1) {
+      const perkRow = document.createElement('div');
+      perkRow.className = 'perk-row';
+      Object.values(GEAR_PERKS[k]).forEach((perk) => {
+        const isSel = (S.gearPerks?.[k] || Object.keys(GEAR_PERKS[k])[0]) === perk.key;
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = 'perk-btn' + (isSel ? ' sel' : '');
+        pb.innerHTML = `<div style="font-weight:700;">${esc(perk.name)}</div><div class="muted-note" style="font-size:11px;">${esc(perk.desc)}</div>`;
+        pb.addEventListener('click', () => {
+          setGearPerk(S, k, perk.key);
+          sfx.click();
+          save();
+          renderGear();
+        });
+        perkRow.appendChild(pb);
+      });
+      group.appendChild(perkRow);
+    }
+
+    wrap.appendChild(group);
+  });
+}
+
+/* ---------------- TAB 4: HERBARIUM & PHOTO CODEX ---------------- */
+function renderCodex() {
+  const prog = getHerbariumProgress(S);
+  $('codexCount').textContent = `${prog.discovered}/${prog.total} Plates | ${S.finds.length} Photos`;
+
+  const isPlates = codexSubTab === 'plates';
+  $('subCodexPlates').className = `px-btn small ${isPlates ? 'wood' : 'ghost'}`;
+  $('subCodexPhotos').className = `px-btn small ${!isPlates ? 'wood' : 'ghost'}`;
+  $('codexPlatesWrap').classList.toggle('hidden', !isPlates);
+  $('codexPhotosWrap').classList.toggle('hidden', isPlates);
+
+  const filtersWrap = $('codexFilters');
+  filtersWrap.innerHTML = '';
+  [{ key: 'all', label: 'All' }, ...EL_KEYS.map((k) => ({ key: k, label: ELEMENTS[k].name.split(/[\s,]+/)[0] }))].forEach((fd) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const sel = codexFilter === fd.key;
+    b.className = 'seg-btn' + (sel ? ' sel' : '');
+    b.setAttribute('aria-pressed', String(sel));
+    b.textContent = fd.label;
+    b.addEventListener('click', () => {
+      sfx.click();
+      codexFilter = fd.key;
+      renderCodex();
+    });
+    filtersWrap.appendChild(b);
+  });
+
+  if (isPlates) {
+    const grid = $('herbariumGrid');
+    grid.innerHTML = '';
+    HERBARIUM.filter((sp) => codexFilter === 'all' || sp.el === codexFilter).forEach((sp) => {
+      const entry = S.herbarium?.[sp.id] || null;
+      const disc = Boolean(entry);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `px-slot plate-slot ${sp.tier}` + (disc ? ' active' : '');
+      card.setAttribute('aria-label', disc ? `${sp.name}, discovered ${entry.count} times` : `Undiscovered ${sp.tier} plate`);
+      card.innerHTML = `<img class="px-ico xl" src="${getSpeciesPlateDataURL(sp.id, disc, 3)}" alt="${disc ? esc(sp.name) : 'Undiscovered plate'}">
+        <span style="font-size:12px;font-weight:700;line-height:1.15;">${disc ? esc(sp.name) : '???'}</span>
+        <span class="hud-font" style="font-size:9.5px;color:${disc ? 'var(--gold)' : 'var(--ink-muted)'};">${disc ? `Found x${entry.count}` : sp.tier.toUpperCase()}</span>`;
+      card.addEventListener('click', () => {
+        sfx.click();
+        openHerbariumPlateModal(sp, entry);
+      });
+      grid.appendChild(card);
+    });
+    return;
+  }
+
+  const filtered = [...S.finds].reverse().filter((f) => codexFilter === 'all' || f.el === codexFilter);
+  $('codexEmpty').style.display = filtered.length ? 'none' : 'block';
+  const g = $('codexGrid');
+  g.innerHTML = '';
+  filtered.forEach((f) => {
+    const e = ELEMENTS[f.el];
+    const c = document.createElement('button');
+    c.type = 'button';
+    c.className = 'photo-card';
+    c.innerHTML = `${f.thumb ? `<img src="${esc(f.thumb)}" alt="${esc(f.name)}">` : `<div style="height:110px;display:grid;place-items:center;background:var(--parchment-light);">${pxImg(e.icon, 'lg')}</div>`}
+      <div style="padding:8px;">
+        <div style="font-weight:700;font-size:13px;">${esc(f.name)}</div>
+        <div class="hud-font" style="font-size:9.5px;color:${e.color};margin-top:2px;">+${f.xp} ${e.stat} | ${esc(f.rarity)}</div>
+        <div class="muted-note" style="font-size:11px;">${esc(f.date)}</div>
+      </div>`;
+    c.addEventListener('click', () => {
+      sfx.click();
+      openCodexDetailModal(f);
+    });
+    g.appendChild(c);
+  });
+}
+
+$('subCodexPlates').addEventListener('click', () => {
+  sfx.click();
+  codexSubTab = 'plates';
+  renderCodex();
+});
+
+$('subCodexPhotos').addEventListener('click', () => {
+  sfx.click();
+  codexSubTab = 'photos';
+  renderCodex();
+});
+
+function openHerbariumPlateModal(sp, entry) {
+  const e = ELEMENTS[sp.el];
+  const disc = Boolean(entry);
+  const mastery = entry ? (entry.count >= 6 ? 3 : entry.count >= 3 ? 2 : 1) : 0;
+  const stars = Array.from({ length: 3 }, (_, i) => pxImg(i < mastery ? 'star' : 'lock', 'sm')).join(' ');
+  const box = $('modalBox');
+  box.innerHTML = `<div style="text-align:center;">
+    <div class="hud-font" style="font-size:10.5px;color:${e.color};">${esc(e.name)} | ${sp.tier.toUpperCase()}</div>
+    <h2 id="modalTitle" class="pixel-h" style="font-size:1.35rem;margin:6px 0;">${disc ? esc(sp.name) : 'Undiscovered Species'}</h2>
+    <img class="px-ico" style="width:64px;height:64px;margin:8px auto;" src="${getSpeciesPlateDataURL(sp.id, disc, 4)}" alt="${disc ? esc(sp.name) : 'Undiscovered silhouette'}">
+    <div style="margin:6px 0;">${stars}</div>
+    <p style="margin:8px 0 14px;">${disc ? esc(sp.note) : `Search sunlit trails for ${e.name.toLowerCase()} specimens (often active around ${sp.timeHint}).`}</p>
+    <div class="hud-font muted-note" style="font-size:10px;margin-bottom:14px;">${disc ? `Sightings: ${entry.count} | First: ${esc(entry.firstDate)}` : 'Not logged yet'}</div>
+    <button type="button" class="px-btn wood block" id="btnPlateClose">Close Plate</button>
+  </div>`;
+  openModal();
+  $('btnPlateClose').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+  });
+}
+
+function openCodexDetailModal(find) {
+  const e = ELEMENTS[find.el];
+  const byCamera = find.method ? find.method !== 'forage' : Boolean(find.thumb);
+  const sourceDesc = describeFindSource(
+    byCamera,
+    find.method === 'ai'
+      ? { method: 'ai', label: find.aiLabel || 'nature', score: find.aiScore }
+      : { method: byCamera ? 'fallback' : 'forage' }
+  );
+  const box = $('modalBox');
+  box.innerHTML = `<div style="text-align:center;">
+    <div class="hud-font" style="font-size:10px;color:${e.color};">${esc(find.rarity).toUpperCase()} SPECIMEN</div>
+    <h2 id="modalTitle" class="pixel-h" style="font-size:1.35rem;margin:6px 0;">${esc(find.name)}</h2>
+    ${find.thumb ? `<img class="find-thumb" src="${esc(find.thumb)}" alt="${esc(find.name)}">` : `<div style="margin:12px 0;">${pxImg(e.icon, 'xl')}</div>`}
+    <div class="hud-font" style="font-size:11px;color:${e.color};">+${find.xp} ${e.stat} XP | Logged ${esc(find.date)}</div>
+    <p style="margin:10px 0 16px;">${sourceDesc}</p>
+    <button type="button" class="px-btn wood block" id="btnCodexClose">Close</button>
+  </div>`;
+  openModal();
+  $('btnCodexClose').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+  });
+}
+
+/* ---------------- TAB 5: HERO, SANCTUARY & BACKUP ---------------- */
 function renderHeroArtwork() {
   const c = CLASSES[S.cls];
-  const arch = $('heroAvatar');
+  const stage = $('heroVisualStage');
   const isPortrait = heroViewMode === 'portrait';
   $('btnHeroViewPortrait').classList.toggle('sel', isPortrait);
   $('btnHeroViewPortrait').setAttribute('aria-pressed', String(isPortrait));
   $('btnHeroViewKnight').classList.toggle('sel', !isPortrait);
   $('btnHeroViewKnight').setAttribute('aria-pressed', String(!isPortrait));
 
-  arch.classList.toggle('painted', isPortrait);
   if (isPortrait) {
-    arch.innerHTML = `<img class="painted-img" src="${c.portrait}" alt="${c.name}">`;
+    stage.innerHTML = `<div class="portrait-box" style="width:128px;height:128px;"><img src="${c.portrait}" alt="${c.name}"></div>`;
   } else {
-    arch.innerHTML = renderKnightSVG(S.avatar, {
-      equipped: S.equipped,
-      cls: S.cls,
-      label: `${S.name}, ${c.name}`,
-    });
+    stage.innerHTML = '<div class="knight-stage" style="width:152px;"><canvas id="heroKnightCanvas" width="128" height="144"></canvas></div>';
+    drawKnightToCanvas($('heroKnightCanvas'), S.avatar, S.equipped);
   }
 }
 
@@ -1079,7 +1842,7 @@ function renderHero() {
   renderHeroArtwork();
   $('heroName').textContent = S.name;
   $('heroTitle').textContent = heroTitle();
-  $('heroMeta').innerHTML = `${c.name} · ${esc(S.pronouns)} · Specimens: <span class="mono">${S.stats.finds}</span> · Best Streak: <span class="mono">${(S.streak && S.streak.best) || 0}x</span>`;
+  $('heroMeta').textContent = `${c.name} (${S.pronouns}) | Finds: ${S.stats.finds} | Best Variety: ${(S.streak && S.streak.best) || 0}x`;
   $('allocBadge').textContent = S.points > 0 ? `(${S.points})` : '';
   $('btnAlloc').disabled = S.points <= 0;
 
@@ -1087,38 +1850,45 @@ function renderHero() {
   g.innerHTML = '';
   EL_KEYS.forEach((k) => {
     const e = ELEMENTS[k];
-    const st = S.elements[k];
     const row = document.createElement('div');
     row.className = 'stat-row';
-    row.innerHTML = `<div class="stat-ic" style="color:${e.color};background:${e.color}14;">${svgIcon(e.icon, 16)}</div>
-      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub">· ${e.name} · Lv ${st.level}${c.el === k ? ' · <span style="color:var(--brass-ink);font-weight:700;">Class +15</span>' : ''}</span></div>
-      <div class="v">${statOf(k)}</div>`;
+    row.innerHTML = `${pxImg(e.icon, '')}
+      <div><strong style="color:${e.color}">${e.stat}</strong> <span class="muted-note">${e.name}${c.el === k ? ' (+15 Class)' : ''}</span></div>
+      <div class="hud-font" style="font-weight:700;">${statOf(k)}</div>`;
     g.appendChild(row);
   });
 
   const luck = wisLuckShift(S);
   const maxSt = maxStreakFor(S);
-  $('heroRelicCard').innerHTML = `<div class="panel-head"><h3>Starting Relic: ${c.item}</h3><span class="relic-badge">${c.passiveTitle}</span></div>
-    <p class="lore-copy">${c.passiveDesc}</p>
-    <div class="well" style="margin-top:12px; display:grid; gap:6px; font-size:12.5px;">
-      <div style="display:flex; justify-content:space-between;"><span class="muted-note">WIS Lens Luck Shift</span><span class="mono" style="color:var(--el-bloom); font-weight:700;">+${luck.toFixed(1)}% Rare/Leg</span></div>
-      <div style="display:flex; justify-content:space-between;"><span class="muted-note">END Variety Streak Cap</span><span class="mono" style="color:var(--el-fungus); font-weight:700;">${maxSt}x Max Chain</span></div>
+  $('heroRelicCard').innerHTML = `<div class="panel-head"><h3 class="pixel-h" style="font-size:1.1rem;">Relic: ${esc(c.item)}</h3><span class="hud-font" style="font-size:10px;color:var(--meadow-dark);">${esc(c.passiveTitle)}</span></div>
+    <p>${esc(c.passiveDesc)}</p>
+    <div class="parchment-inset" style="margin-top:8px;font-size:12px;display:grid;gap:4px;">
+      <div style="display:flex;justify-content:space-between;"><span>WIS Lens Luck</span><strong class="hud-font">+${luck.toFixed(1)}%</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Max Trail Variety</span><strong class="hud-font">${maxSt}x</strong></div>
     </div>`;
 
-  const completedTrials = TRIALS.filter((t) => Array.isArray(S.trialsCompleted) && S.trialsCompleted.includes(t.id));
-  const sealsWrap = $('sealList');
-  sealsWrap.innerHTML = completedTrials.length
-    ? completedTrials.map((t) => `<span class="seal-badge">${svgIcon('crown', 13)} ${t.seal}</span>`).join('')
-    : '<span class="muted-note">No Realm Seals earned yet. Clear a Wildwood Trial in Quests.</span>';
+  const sanc = getSanctuaryProgress(S);
+  $('sanctuaryStageLabel').textContent = sanc.stageName;
+  const cal = S.calendar || { currentStreak: 0, bestStreak: 0, restGraceAvailable: true };
+  const dayWord = cal.currentStreak === 1 ? 'day' : 'days';
+  $('walkStreakSummary').innerHTML = `<div style="display:flex;justify-content:space-between;"><span>Walk Streak</span><strong>${cal.currentStreak} ${dayWord} (Best ${cal.bestStreak}d)</strong></div>
+    <div style="display:flex;justify-content:space-between;margin-top:4px;"><span>Campfire Rest Grace</span><strong>${cal.restGraceAvailable ? 'Ready (1 missed day safe)' : 'Recharges at 3d streak'}</strong></div>`;
 
-  const deeds = [];
-  if (S.stats.finds > 0) deeds.push(`Logged ${S.stats.finds} natural specimen${S.stats.finds === 1 ? '' : 's'} (${S.stats.camFinds} via Field Lens).`);
-  if (S.streak && S.streak.best >= 3) deeds.push(`Achieved a ${S.streak.best}x elemental variety streak.`);
-  if (S.equipped && EL_KEYS.some((k) => S.equipped[k] >= 3)) deeds.push('Equipped Tier III masterwork relic gear.');
-  if (totalLevel() >= 25) deeds.push('The Old Grove recognizes your footsteps.');
-  $('deedList').innerHTML = deeds.length
-    ? deeds.map((d) => `<div>${esc(d)}</div>`).join('')
-    : '<div>No deeds recorded yet. Step onto the trail.</div>';
+  const compDefs = [
+    { key: 'fireflies', ico: 'spark', name: 'Grove Fireflies', req: '2 Finds' },
+    { key: 'fox', ico: 'fox', name: 'Hearth Red Fox', req: '6 Herbarium or Briar' },
+    { key: 'owl', ico: 'owl', name: 'Lantern Barn Owl', req: '12 Herbarium or Glade' },
+    { key: 'fawn', ico: 'fawn', name: 'Elder Forest Fawn', req: '20 Herbarium or Crown' },
+  ];
+  const compWrap = $('companionGrid');
+  compWrap.innerHTML = '';
+  compDefs.forEach((cd) => {
+    const un = sanc.companions.includes(cd.key);
+    const el = document.createElement('div');
+    el.className = 'companion-pill' + (un ? ' unlocked' : '');
+    el.innerHTML = `${pxImg(un ? cd.ico : 'lock', '')}<div><div style="font-weight:700;">${cd.name}</div><div class="muted-note" style="font-size:10.5px;">${un ? 'At Glade' : cd.req}</div></div>`;
+    compWrap.appendChild(el);
+  });
 }
 
 $('btnAlloc').addEventListener('click', () => {
@@ -1140,34 +1910,29 @@ function renderAllocModal() {
   const rows = EL_KEYS.map((k) => {
     const e = ELEMENTS[k];
     return `<div class="stat-row">
-      <div class="stat-ic" style="color:${e.color};background:${e.color}14;">${svgIcon(e.icon, 16)}</div>
-      <div><b style="color:${e.color}">${e.stat}</b> <span class="sub mono">now ${statOf(k) + allocTmp.add[k]}${allocTmp.add[k] ? ` <span style="color:var(--el-leaf);font-weight:700;">(+${allocTmp.add[k]})</span>` : ''}</span></div>
+      ${pxImg(e.icon, '')}
+      <div><strong style="color:${e.color}">${e.stat}</strong> <span class="hud-font" style="font-size:11px;">${statOf(k) + allocTmp.add[k]}${allocTmp.add[k] ? ` (+${allocTmp.add[k]})` : ''}</span></div>
       <div class="alloc-btns">
-        <button type="button" data-k="${k}" data-d="-1" aria-label="Decrease ${e.stat}" ${allocTmp.add[k] <= 0 ? 'disabled' : ''}>-</button>
-        <button type="button" data-k="${k}" data-d="1" aria-label="Increase ${e.stat}" ${allocTmp.pts <= 0 ? 'disabled' : ''}>+</button>
+        <button type="button" data-k="${k}" data-d="-1" ${allocTmp.add[k] <= 0 ? 'disabled' : ''}>-</button>
+        <button type="button" data-k="${k}" data-d="1" ${allocTmp.pts <= 0 ? 'disabled' : ''}>+</button>
       </div>
     </div>`;
   }).join('');
 
-  box.innerHTML = `<h2 id="modalTitle" class="rune-title" style="font-size:1.25rem;">Allocate Stat Points</h2>
-    <p class="lore-copy" style="margin:8px 0 14px;">Remaining points: <b class="mono" style="color:var(--brass-ink)">${allocTmp.pts}</b>. Invest in stats to raise WIS luck, END streak capacity, and Trial power.</p>
+  box.innerHTML = `<h2 id="modalTitle" class="pixel-h" style="font-size:1.25rem;">Allocate Stat Points</h2>
+    <p style="margin:6px 0 12px;">Remaining: <strong class="hud-font">${allocTmp.pts}</strong> pts. Raises HP, Skill Damage, Guard &amp; Trial power.</p>
     <div class="stat-grid">${rows}</div>
-    <div style="display:flex; gap:10px; margin-top:14px;">
-      <button type="button" class="btn ghost" id="btnAllocCancel" style="flex:1;">Cancel</button>
-      <button type="button" class="btn green" id="btnAllocDone" style="flex:2;">Confirm Allocation</button>
+    <div style="display:flex;gap:8px;margin-top:14px;">
+      <button type="button" class="px-btn ghost" id="btnAllocCancel" style="flex:1;">Cancel</button>
+      <button type="button" class="px-btn green" id="btnAllocDone" style="flex:2;">Confirm</button>
     </div>`;
 
   box.querySelectorAll('.alloc-btns button').forEach((b) => {
     b.addEventListener('click', () => {
       const k = b.dataset.k;
       const d = +b.dataset.d;
-      if (d > 0 && allocTmp.pts > 0) {
-        allocTmp.add[k]++;
-        allocTmp.pts--;
-      } else if (d < 0 && allocTmp.add[k] > 0) {
-        allocTmp.add[k]--;
-        allocTmp.pts++;
-      }
+      if (d > 0 && allocTmp.pts > 0) { allocTmp.add[k]++; allocTmp.pts--; }
+      else if (d < 0 && allocTmp.add[k] > 0) { allocTmp.add[k]--; allocTmp.pts++; }
       sfx.click();
       renderAllocModal();
     });
@@ -1179,9 +1944,7 @@ function renderAllocModal() {
   });
 
   $('btnAllocDone').addEventListener('click', () => {
-    EL_KEYS.forEach((k) => {
-      S.alloc[k] += allocTmp.add[k];
-    });
+    EL_KEYS.forEach((k) => { S.alloc[k] += allocTmp.add[k]; });
     S.points = allocTmp.pts;
     save();
     closeModal();
@@ -1190,228 +1953,37 @@ function renderAllocModal() {
   });
 }
 
-function renderGear() {
-  $('gearKnightPreview').innerHTML = renderKnightSVG(S.avatar, {
-    equipped: S.equipped,
-    cls: S.cls,
-    label: `${S.name} wearing equipped gear`,
-  });
+$('btnShareCard').addEventListener('click', () => {
+  const c = renderChronicleCardCanvas(S, { streakDays: S.calendar?.currentStreak || 0 });
+  if (!c) return;
+  const a = document.createElement('a');
+  a.download = `verdant-knight-${String(S.name || 'chronicle').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+  a.href = c.toDataURL('image/png');
+  a.click();
+  sfx.win();
+  toast('Walk Chronicle saved', 'PNG card downloaded');
+});
 
-  const wrap = $('gearList');
-  wrap.innerHTML = '';
-  EL_KEYS.forEach((k) => {
-    const e = ELEMENTS[k];
-    const st = S.elements[k];
-    const maxT = unlockedTier(st.level);
-    const row = document.createElement('div');
-    row.className = 'gear-row';
-    row.innerHTML = `<h4 style="color:${e.color}"><span style="display:inline-flex;align-items:center;gap:6px">${svgIcon(e.icon, 16)} ${e.name} <span class="muted-note" style="font-size:12px;">· ${e.stat}</span></span><span class="mono" style="color:var(--ink-dim);font-size:12px;">Lv ${st.level}</span></h4>`;
-    const tg = document.createElement('div');
-    tg.className = 'tier-grid';
-    for (let t = 1; t <= 3; t++) {
-      const un = maxT >= t;
-      const eqd = S.equipped[k] === t;
-      const d = document.createElement('button');
-      d.type = 'button';
-      d.className = 'tier' + (un ? ' unlocked' : '') + (eqd ? ' equipped' : '');
-      d.disabled = !un;
-      d.setAttribute('aria-pressed', String(eqd));
-      d.innerHTML = `<span class="gi">${svgIcon(e.gicon[t - 1], 22)}</span><span>${e.gear[t - 1]}</span>
-        ${un ? `<span class="mono tier-bonus" style="color:var(--brass-ink);font-size:11px;font-weight:700;">+${TIER_BONUS[t - 1]} ${e.stat}${eqd ? ' · WORN' : ''}</span>` : `<span class="lock">${svgIcon('lock', 12)} Lv ${TIER_REQ[t - 1]}</span>`}`;
-      if (un) {
-        d.addEventListener('click', () => {
-          S.equipped[k] = S.equipped[k] === t ? 0 : t;
-          sfx.click();
-          save();
-          renderActiveView();
-          burstAtEl(d, [e.color, '#e5be53'], 18);
-        });
-      }
-      tg.appendChild(d);
-    }
-    row.appendChild(tg);
-    wrap.appendChild(row);
-  });
-}
+$('btnExportSave').addEventListener('click', () => {
+  const blob = new Blob([exportSaveJSON(S)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = `verdant-knight-save-${getLocalDateKey()}.json`;
+  a.href = url;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  sfx.click();
+  toast('Save exported', 'Keep this JSON file safe');
+});
 
-function renderCodex() {
-  const filtersWrap = $('codexFilters');
-  filtersWrap.innerHTML = '';
+$('btnImportSave').addEventListener('click', () => $('heroImportFile').click());
+$('heroImportFile').addEventListener('change', (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = '';
+  handleJsonFileImport(f);
+});
 
-  const filterDefs = [{ key: 'all', label: 'All' }, ...EL_KEYS.map((k) => ({ key: k, label: ELEMENTS[k].name.split(/[\s,]+/)[0] }))];
-  filterDefs.forEach((fd) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    const sel = codexFilter === fd.key;
-    b.className = 'pill' + (sel ? ' sel' : '');
-    b.setAttribute('aria-pressed', String(sel));
-    b.textContent = fd.label;
-    b.addEventListener('click', () => {
-      sfx.click();
-      codexFilter = fd.key;
-      renderCodex();
-    });
-    filtersWrap.appendChild(b);
-  });
-
-  const rareBtn = document.createElement('button');
-  rareBtn.type = 'button';
-  rareBtn.className = 'pill' + (codexRareOnly ? ' sel' : '');
-  rareBtn.setAttribute('aria-pressed', String(codexRareOnly));
-  rareBtn.textContent = 'Rare+';
-  rareBtn.addEventListener('click', () => {
-    sfx.click();
-    codexRareOnly = !codexRareOnly;
-    renderCodex();
-  });
-  filtersWrap.appendChild(rareBtn);
-
-  const filtered = [...S.finds]
-    .reverse()
-    .filter((f) => (codexFilter === 'all' || f.el === codexFilter) && (!codexRareOnly || f.rarity === 'rare' || f.rarity === 'legendary'));
-
-  $('codexCount').textContent = `${filtered.length}/${S.finds.length} shown · ${S.stats.camFinds} lens · ${S.stats.forages} forage`;
-  $('codexEmpty').style.display = filtered.length ? 'none' : 'block';
-
-  const g = $('codexGrid');
-  g.innerHTML = '';
-  filtered.forEach((f) => {
-    const e = ELEMENTS[f.el];
-    const c = document.createElement('button');
-    c.type = 'button';
-    c.className = 'codex-card rar-' + f.rarity;
-    c.setAttribute('aria-label', `Inspect ${f.name}, ${f.rarity} ${e.name}`);
-    c.innerHTML = `${f.thumb ? `<img src="${esc(f.thumb)}" alt="${esc(f.name)}">` : `<div class="codex-thumb-empty" style="color:${e.color};">${svgIcon(e.icon, 36)}</div>`}
-      <div class="cc-body">
-        <div class="cc-name">${esc(f.name)}</div>
-        <div class="rarity rar-${f.rarity}">${RARITY.find((r) => r.key === f.rarity).name}</div>
-        <div class="mono" style="color:${e.color};margin-top:4px;display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;">${svgIcon(e.icon, 13)} +${f.xp} ${e.stat}</div>
-        <div style="color:var(--ink-dim);margin-top:2px;font-size:11px;">${esc(f.date)}</div>
-      </div>`;
-    c.addEventListener('click', () => {
-      sfx.click();
-      openCodexDetailModal(f);
-    });
-    g.appendChild(c);
-  });
-}
-
-function openCodexDetailModal(find) {
-  const e = ELEMENTS[find.el];
-  const rar = RARITY.find((r) => r.key === find.rarity);
-  const byCamera = find.method ? find.method !== 'forage' : Boolean(find.thumb);
-  const sourceDesc = describeFindSource(
-    byCamera,
-    find.method === 'ai'
-      ? { method: 'ai', label: find.aiLabel || 'nature', score: find.aiScore }
-      : { method: byCamera ? 'fallback' : 'forage' }
-  );
-
-  const box = $('modalBox');
-  box.innerHTML = `<div class="find-card">
-    <div class="rarity rar-${find.rarity}">${rar ? rar.name : find.rarity} Specimen</div>
-    <h2 id="modalTitle" class="rune-title" style="font-size:1.3rem;margin:6px 0;">${esc(find.name)}</h2>
-    ${find.thumb ? `<img class="find-thumb" src="${esc(find.thumb)}" alt="${esc(find.name)}">` : `<div style="color:${e.color};margin:14px 0;">${svgIcon(e.icon, 48)}</div>`}
-    <div style="font-size:14px;color:${e.color};font-weight:700;display:inline-flex;align-items:center;gap:6px;">${svgIcon(e.icon, 16)} ${e.name} · <span class="mono">+${find.xp} ${e.stat} XP</span></div>
-    <div class="muted-note" style="margin:8px 0 4px;">Logged ${esc(find.date)}</div>
-    <div class="lore-copy" style="margin-bottom:16px;">${sourceDesc}</div>
-    <button type="button" class="btn ghost block" id="btnCodexClose">Close Entry</button>
-  </div>`;
-  openModal();
-  $('btnCodexClose').addEventListener('click', () => {
-    sfx.click();
-    closeModal();
-  });
-}
-
-function renderQuests() {
-  const trialWrap = $('trialList');
-  trialWrap.innerHTML = '';
-  const sealedCount = Array.isArray(S.trialsCompleted) ? S.trialsCompleted.length : 0;
-  $('trialSummary').textContent = `${sealedCount}/${TRIALS.length} sealed`;
-
-  TRIALS.forEach((t) => {
-    const ev = evaluateTrial(S, t);
-    const card = document.createElement('div');
-    card.className = 'trial-card' + (ev.eligible ? ' ready' : '') + (ev.completed ? ' done' : '');
-    const statLabels = t.elements.length === EL_KEYS.length ? 'All 5 Stats' : t.elements.map((k) => ELEMENTS[k].stat).join(' + ');
-    const pct = clamp((ev.power / ev.required) * 100, 0, 100);
-    const reqExtra = t.minElementLevel ? ` · Min Lv ${t.minElementLevel} each` : '';
-    const relicNote = ev.relicBonus > 0 ? ` (+${ev.relicBonus} relic)` : '';
-
-    card.innerHTML = `<div class="q-body">
-        <div class="q-name">${t.name} <span class="muted-note" style="font-size:11.5px;font-weight:600;">· ${statLabels}</span></div>
-        <div class="q-desc">${t.desc}</div>
-        <div class="bar" style="--c:${ev.completed || ev.eligible ? 'var(--el-leaf)' : 'var(--brass-ink)'}"><i style="width:${pct}%"></i></div>
-        <div class="mono" style="font-size:11.5px;color:var(--ink-dim);margin-top:6px;">Power ${ev.power}/${ev.required}${relicNote}${reqExtra} · +${t.reward.points} pts · Seal: ${t.seal}</div>
-      </div>`;
-
-    if (ev.completed) {
-      const seal = document.createElement('span');
-      seal.className = 'seal-badge';
-      seal.innerHTML = `${svgIcon('check', 13)} Sealed`;
-      card.appendChild(seal);
-    } else if (ev.eligible) {
-      const actionBtn = document.createElement('button');
-      actionBtn.type = 'button';
-      actionBtn.className = 'btn small gold-solid';
-      actionBtn.textContent = 'Attempt Trial';
-      actionBtn.addEventListener('click', () => {
-        const res = attemptTrial(S, t.id);
-        if (!res.ok) return;
-        save();
-        sfx.win();
-        burstAtEl(actionBtn, ['#e5be53', '#1d6634', '#ffffff'], 42);
-        toast(`Trial Cleared: ${t.name}`, `Earned ${t.seal} seal & +${res.rewardPoints} stat points`);
-        renderActiveView();
-      });
-      card.appendChild(actionBtn);
-    } else {
-      const lockedBtn = document.createElement('button');
-      lockedBtn.type = 'button';
-      lockedBtn.className = 'btn small ghost';
-      lockedBtn.disabled = true;
-      lockedBtn.textContent = 'Locked';
-      card.appendChild(lockedBtn);
-    }
-    trialWrap.appendChild(card);
-  });
-
-  const wrap = $('questList');
-  wrap.innerHTML = '';
-  QUESTS.forEach((q) => {
-    const p = q.prog(S);
-    const done = p >= q.target;
-    const claimed = S.questsClaimed.includes(q.id);
-    const d = document.createElement('div');
-    d.className = 'quest' + (done ? ' done' : '') + (claimed ? ' claimed' : '');
-    const statusIcon = claimed ? svgIcon('check', 18) : done ? svgIcon('alert', 18) : svgIcon('pending', 18);
-    d.innerHTML = `<div style="color:${claimed || done ? 'var(--el-leaf)' : 'var(--brass-ink)'};display:inline-flex;">${statusIcon}</div>
-      <div class="q-body"><div class="q-name">${q.name}</div><div class="q-desc">${q.desc}</div>
-      <div class="bar" style="--c:var(--forest-btn)"><i style="width:${clamp((p / q.target) * 100, 0, 100)}%"></i></div>
-      <div class="mono" style="font-size:11.5px;color:var(--ink-dim);margin-top:6px;">${p}/${q.target} · Reward: ${q.rtext}</div></div>`;
-    if (done && !claimed) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'btn small green';
-      b.textContent = 'Claim';
-      b.addEventListener('click', () => {
-        if (S.questsClaimed.includes(q.id)) return;
-        S.questsClaimed.push(q.id);
-        S.points += q.reward.points || 0;
-        save();
-        sfx.win();
-        burstAtEl(b, ['#e5be53', '#1d6634'], 36);
-        toast('Quest complete', `${q.name} (${q.rtext})`);
-        renderActiveView();
-      });
-      d.appendChild(b);
-    }
-    wrap.appendChild(d);
-  });
-}
-
-/* ---------------- Progression Engine ---------------- */
+/* ---------------- Progression, Vision Classification & Harvest ---------------- */
 let pendingLevelUps = 0;
 function addXP(elKey, amt, { deferSave = false } = {}) {
   const result = applyElementXP(S, elKey, amt);
@@ -1419,14 +1991,10 @@ function addXP(elKey, amt, { deferSave = false } = {}) {
     pendingLevelUps += result.levelsGained;
     sfx.level();
     const e = ELEMENTS[elKey];
-    burst(innerWidth / 2, innerHeight / 2, [e.color, '#e5be53', '#4fb865', '#ffffff'], 70, 7);
-    toast(`${e.name} Lv ${result.newLevel}`, `+${result.levelsGained * 2} stat points`);
+    burst(innerWidth / 2, innerHeight / 2, [e.color, '#ffe27a', '#4cab42', '#ffffff'], 64, 7);
+    toast(`${e.name} Lv ${result.newLevel}`, `+${result.levelsGained * 2} stat pts`);
     result.newlyUnlockedTiers.forEach((tierNum, idx) => {
-      const tierIdx = tierNum - 1;
-      scheduleTimer(
-        () => toast(`Tier ${['I', 'II', 'III'][tierIdx]} Unlocked`, e.gear[tierIdx]),
-        700 + idx * 500
-      );
+      scheduleTimer(() => toast(`Tier ${['I', 'II', 'III'][tierNum - 1]} Unlocked`, e.gear[tierNum - 1]), 650 + idx * 450);
     });
   }
   if (!deferSave) save();
@@ -1439,37 +2007,28 @@ function maybeOpenAlloc() {
   }
 }
 
-/* ---------------- AI Classification & Fallback ---------------- */
 async function classifySpecimenImage(canvas, dataUrl) {
   let fallbackReason = 'unavailable';
   let topLabel = null;
-
   if (aiClassifier) {
     try {
       const results = await aiClassifier(dataUrl, { topk: 5 });
-      if (Array.isArray(results) && results.length > 0) {
-        topLabel = results[0].label || null;
-      }
+      if (Array.isArray(results) && results.length > 0) topLabel = results[0].label || null;
       for (const res of results) {
         const mapped = mapLabelToElement(res.label);
-        if (mapped) {
-          console.log(`Open AI Classification: ${res.label} -> ${mapped} (${(res.score * 100).toFixed(1)}%)`);
-          return { elKey: mapped, method: 'ai', label: res.label, score: res.score };
-        }
+        if (mapped) return { elKey: mapped, method: 'ai', label: res.label, score: res.score };
       }
       fallbackReason = 'unmatched';
     } catch (err) {
       fallbackReason = 'error';
-      console.warn('AI inference pass failed, using fallback:', err);
+      console.warn('AI inference failed, falling back:', err);
     }
   }
-
   const data = canvas.getContext('2d').getImageData(0, 0, 48, 48).data;
   const elKey = classifyPixelsFallback(data);
   return { elKey, method: 'fallback', reason: fallbackReason, topLabel };
 }
 
-/* ---------------- Trail Harvest Logic ---------------- */
 $('harvestBtn').addEventListener('click', () => {
   sfx.click();
   $('fileInput').click();
@@ -1479,33 +2038,28 @@ $('fileInput').addEventListener('change', (e) => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if (!f) return;
-
   if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 
   const rd = new FileReader();
-  rd.onerror = () => toast('Unreadable file', 'Could not read that photo file. Please try another image.');
-  rd.onabort = () => toast('Read cancelled', 'Photo reading was interrupted.');
+  rd.onerror = () => toast('Unreadable photo', 'Please try another image file.');
   rd.onload = () => {
     const img = new Image();
     img.onload = () => {
-      if (!img.width || !img.height) {
-        toast('Unreadable image', 'The Realm could not decode that photo.');
-        return;
-      }
+      if (!img.width || !img.height) return;
       const tc = document.createElement('canvas');
       tc.width = 48;
       tc.height = 48;
       const tctx = tc.getContext('2d');
       const side = Math.min(img.width, img.height);
       tctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 48, 48);
+      const rgba = tctx.getImageData(0, 0, 48, 48).data;
+      const photoHash = computeImageAHash(rgba, 48, 48);
       let thumb = null;
-      try {
-        thumb = tc.toDataURL('image/jpeg', 0.6);
-      } catch (err) {}
+      try { thumb = tc.toDataURL('image/jpeg', 0.6); } catch (err) {}
 
       runScan('lens', async () => {
         const classification = await classifySpecimenImage(tc, rd.result);
-        completeFind(classification.elKey, thumb, true, classification);
+        completeFind(classification.elKey, thumb, true, classification, photoHash);
       });
     };
     img.onerror = () => toast('Unreadable image', 'The Realm could not decode that photo.');
@@ -1515,20 +2069,22 @@ $('fileInput').addEventListener('change', (e) => {
 });
 
 $('btnForage').addEventListener('click', () => {
+  const dateKey = getLocalDateKey();
+  if (!consumeForageCharge(S, dateKey).ok) {
+    toast('No Forages Left', 'Take 2 Field Lens photos to refill Camp Forage.');
+    renderTrail();
+    return;
+  }
   sfx.click();
   const elKey = pick(EL_KEYS);
-  runScan('forage', () => completeFind(elKey, null, false, { method: 'forage' }));
+  runScan('forage', () => completeFind(elKey, null, false, { method: 'forage' }, null));
 });
 
 async function runScan(mode, cb) {
   const isLens = mode === 'lens';
-  $('scanText').textContent = isLens
-    ? 'Analyzing specimen via on-device AI'
-    : 'Searching nearby undergrowth';
+  $('scanText').textContent = isLens ? 'Classifying on-device' : 'Foraging nearby undergrowth';
   $('scanDots').textContent = '.';
   $('scanZone').classList.remove('hidden');
-  $('harvestBtn').classList.add('scanning');
-  $('harvestBtn').setAttribute('aria-busy', 'true');
   $('harvestBtn').disabled = true;
   $('btnForage').disabled = true;
 
@@ -1536,60 +2092,84 @@ async function runScan(mode, cb) {
   const iv = setInterval(() => {
     dots = (dots + 1) % 3;
     $('scanDots').textContent = '.'.repeat(1 + dots);
-  }, 220);
+  }, 200);
 
-  [392, 440, 494, 587].forEach((f, i) => beep(f, 0.06, 'triangle', 0.06, i * 0.14));
-
-  const minDelayMs = prefersReducedMotion() ? 180 : isLens ? 620 : 380;
-  const minBeat = new Promise((resolve) => setTimeout(resolve, minDelayMs));
-
+  const minDelayMs = prefersReducedMotion() ? 150 : isLens ? 480 : 320;
   try {
-    await Promise.all([minBeat, Promise.resolve().then(() => cb())]);
+    await Promise.all([new Promise((r) => setTimeout(r, minDelayMs)), Promise.resolve().then(() => cb())]);
   } catch (err) {
     console.warn('Harvest scan error:', err);
-    toast('Harvest interrupted', 'Please try capturing again.');
   } finally {
     clearInterval(iv);
     $('scanZone').classList.add('hidden');
-    $('harvestBtn').classList.remove('scanning');
-    $('harvestBtn').removeAttribute('aria-busy');
     $('harvestBtn').disabled = false;
-    $('btnForage').disabled = false;
+    $('btnForage').disabled = S ? getRemainingForages(S, getLocalDateKey()) <= 0 : false;
   }
 }
 
-function completeFind(elKey, thumb, byCamera, classification) {
-  const mode = byCamera ? 'lens' : 'forage';
-  const rarity = rollRarityForHarvest(mode, S);
-  const spec = makeSpecimen(elKey, rarity);
+function completeFind(elKey, thumb, byCamera, classification, photoHash) {
+  const dateKey = getLocalDateKey();
+  const timeOfDay = getTimeOfDay();
+  const daily = ensureDailyState(S, dateKey);
 
-  let streakRes = null;
-  if (byCamera) {
-    streakRes = updateTrailStreak(S, elKey);
+  let duplicate = false;
+  if (byCamera && photoHash) {
+    duplicate = checkAndRecordPhotoHash(S, photoHash, dateKey).duplicate;
   }
 
-  const xpResult = computeHarvestXP(spec.xp, {
+  const rarity = rollRarityForHarvest(byCamera && !duplicate ? 'lens' : 'forage', S);
+  if (byCamera && !duplicate && (S.trailBuffs?.sunpetalCharges || 0) > 0) {
+    S.trailBuffs.sunpetalCharges -= 1;
+  }
+
+  const species = matchSpeciesForHarvest(elKey, rarity.key, classification?.label, timeOfDay);
+  const herbDiscovery = recordHerbariumDiscovery(S, species, rarity.key, dateKey);
+
+  let streakRes = null;
+  if (byCamera && !duplicate) {
+    streakRes = updateTrailStreak(S, elKey);
+    daily.bestStreak = Math.max(daily.bestStreak, streakRes.count);
+  }
+
+  const baseXp = Math.round(34 * rarity.mult);
+  const xpResult = computeHarvestXP(baseXp, {
     byCamera,
     aiMatched: classification && classification.method === 'ai',
     streakCount: byCamera && streakRes ? streakRes.count : 1,
     isClassElement: CLASSES[S.cls].el === elKey,
+    duplicate,
   });
 
+  const shortDate = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   S.finds.push({
     el: elKey,
-    name: spec.name,
+    speciesId: species.id,
+    name: species.name,
     rarity: rarity.key,
     xp: xpResult.finalXp,
     thumb,
     method: classification ? classification.method : byCamera ? 'fallback' : 'forage',
-    aiLabel: classification && classification.label ? classification.label : null,
-    aiScore: classification && Number.isFinite(classification.score) ? classification.score : null,
-    date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+    aiLabel: classification?.label || null,
+    aiScore: Number.isFinite(classification?.score) ? classification.score : null,
+    date: shortDate,
   });
 
   S.stats.finds++;
   if (byCamera) S.stats.camFinds++;
   else S.stats.forages++;
+
+  daily.finds += 1;
+  if (byCamera && !duplicate) {
+    daily.lensFinds += 1;
+    rechargeForageFromLens(S, dateKey);
+  }
+  daily.elCounts[elKey] = (daily.elCounts[elKey] || 0) + 1;
+  recordDailyWalkActivity(S, dateKey);
+
+  let pouchGain = 0;
+  if (!duplicate) {
+    pouchGain = addSatchelCharges(S, elKey, 1).gained;
+  }
 
   if (rarity.key === 'legendary' || rarity.key === 'rare') sfx.rare();
   else sfx.find();
@@ -1597,48 +2177,62 @@ function completeFind(elKey, thumb, byCamera, classification) {
   addXP(elKey, xpResult.finalXp, { deferSave: true });
   save();
 
-  showFindCard(elKey, spec, xpResult, rarity, thumb, byCamera, classification, streakRes);
+  worldRenderer.spawnBurst(144, 108, [ELEMENTS[elKey].color, '#ffe27a'], 16, -1.0);
+  showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb, byCamera, classification, streakRes, duplicate, pouchGain });
   renderActiveView();
 }
 
-function showFindCard(elKey, spec, xpResult, rarity, thumb, byCamera, classification, streakRes) {
+function showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb, byCamera, classification, streakRes, duplicate, pouchGain }) {
   const e = ELEMENTS[elKey];
   const box = $('modalBox');
-  const sourceNote = describeFindSource(byCamera, classification);
-  const bonusChips = xpResult.bonuses
-    .map((b) => `<span class="bonus-chip">${esc(b.label)}</span>`)
-    .join('');
-  const graceNote = streakRes && streakRes.heldByGrace ? '<div class="muted-note" style="color:var(--el-leaf);font-weight:700;font-size:12px;margin-top:4px;">Leaf Cloak held your variety streak!</div>' : '';
+  const sourceNote = duplicate
+    ? 'Duplicate frame detected today — 35% Field Study XP granted.'
+    : describeFindSource(byCamera, classification);
+  const bonusChips = xpResult.bonuses.map((b) => `<span class="status-tag">${esc(b.label)}</span>`).join('');
+  const newPlateTag = herbDiscovery.isNew
+    ? `<div class="seal-stamp" style="background:var(--meadow-mid);margin:6px auto;">NEW HERBARIUM PLATE (${herbDiscovery.discoveredCount}/${herbDiscovery.totalCount})</div>`
+    : `<div class="hud-font muted-note" style="font-size:10px;margin:4px 0;">Plate Sighting x${herbDiscovery.count}</div>`;
 
-  box.innerHTML = `<div class="find-card">
-    <div class="rarity rar-${rarity.key}">${rarity.name} Specimen</div>
-    <h2 id="modalTitle" class="rune-title" style="font-size:1.35rem;margin:6px 0;">${esc(spec.name)}</h2>
-    ${thumb ? `<img class="find-thumb" src="${esc(thumb)}" alt="${esc(spec.name)}">` : `<div style="color:${e.color};margin:14px 0;">${svgIcon(e.icon, 48)}</div>`}
-    <div style="font-size:15px;color:${e.color};font-weight:700;display:inline-flex;align-items:center;gap:6px;">${svgIcon(e.icon, 16)} ${e.name} · <span class="mono">+${xpResult.finalXp} ${e.stat} XP</span></div>
-    <div class="bonus-chips"><span class="bonus-chip">Base ${xpResult.baseXp} XP</span>${bonusChips}</div>
-    ${graceNote}
-    <div class="lore-copy" style="margin:8px 0 16px;">${sourceNote}</div>
-    <button type="button" class="btn green block" id="btnFindOk">Add to Codex</button>
+  box.innerHTML = `<div style="text-align:center;">
+    <div class="hud-font" style="font-size:10.5px;color:${e.color};">${rarity.name.toUpperCase()} SPECIMEN</div>
+    <h2 id="modalTitle" class="pixel-h" style="font-size:1.4rem;margin:4px 0;">${esc(species.name)}</h2>
+    ${newPlateTag}
+    <div style="display:flex;justify-content:center;align-items:center;gap:12px;margin:10px 0;">
+      <img class="px-ico" style="width:64px;height:64px;border:3px solid var(--ink);background:var(--parchment-inset);padding:4px;" src="${getSpeciesPlateDataURL(species.id, true, 4)}" alt="${esc(species.name)}">
+      ${thumb ? `<img style="width:64px;height:64px;object-fit:cover;border:3px solid var(--ink);" src="${esc(thumb)}" alt="Captured photo">` : ''}
+    </div>
+    <p style="font-size:13px;margin-bottom:8px;">${esc(species.note)}</p>
+    <div class="hud-font" style="font-size:12px;color:${e.color};">+${xpResult.finalXp} ${e.stat} XP ${pouchGain ? `| +${pouchGain} ${e.stat} Pouch` : ''}</div>
+    <div class="status-tags" style="justify-content:center;margin:8px 0;">${bonusChips}</div>
+    ${streakRes?.heldByGrace ? '<div class="hud-font" style="font-size:10px;color:var(--meadow-dark);">Leaf Cloak preserved your streak!</div>' : ''}
+    <div class="muted-note" style="margin:6px 0 14px;font-size:11.5px;">${sourceNote}</div>
+    <button type="button" class="px-btn green block" id="btnFindOk">Store in Herbarium</button>
   </div>`;
 
   openModal({ locked: true });
   const mc = $('modalBox').getBoundingClientRect();
-  burst(mc.left + mc.width / 2, mc.top + mc.height / 2, [e.color, '#e5be53', '#ffffff'], rarity.key === 'legendary' ? 80 : 38, 7);
+  burst(mc.left + mc.width / 2, mc.top + mc.height / 2, [e.color, '#ffe27a', '#ffffff'], rarity.key === 'legendary' ? 68 : 34, 6);
 
   $('btnFindOk').addEventListener('click', () => {
     sfx.click();
     closeModal();
-    scheduleTimer(maybeOpenAlloc, 220);
+    scheduleTimer(maybeOpenAlloc, 180);
   });
 }
 
-/* ---------------- Boot ---------------- */
+/* ---------------- Boot Static Pixel Icons & Initial Screen ---------------- */
 (function boot() {
+  $('icoCamMain').src = getPixelIconDataURL('camera', 2);
+  $('icoForageMain').src = getPixelIconDataURL('forage', 2);
+  ['trail', 'wilds', 'gear', 'codex', 'hero'].forEach((k) => {
+    $('navIco-' + k).src = getPixelIconDataURL(k, 2);
+  });
+
   const elRow = $('titleElements');
   if (elRow) {
     elRow.innerHTML = EL_KEYS.map((k) => {
       const e = ELEMENTS[k];
-      return `<span class="el-chip"><span style="color:#e5be53;display:inline-flex;">${svgIcon(e.icon, 14)}</span>${e.stat} · ${e.name.split(/[\s,]+/)[0]}</span>`;
+      return `<span class="el-badge-sq">${pxImg(e.icon, 'sm')} ${e.stat} ${e.name.split(/[\s,]+/)[0]}</span>`;
     }).join('');
   }
 

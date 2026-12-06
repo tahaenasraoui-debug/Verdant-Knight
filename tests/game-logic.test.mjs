@@ -6,7 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import * as gameLogic from '../game-logic.js';
-import * as avatarArt from '../avatar-art.js';
+import * as expeditionLogic from '../expedition-logic.js';
+import * as pixelArt from '../pixel-art.js';
+import * as pixelWorld from '../pixel-world.js';
 
 const {
   SAVE_KEY,
@@ -16,12 +18,18 @@ const {
   HAIRCOL,
   QUESTS,
   TRIALS,
+  HERBARIUM,
+  DAILY_FORAGE_CAP,
+  RECIPES,
+  GEAR_PERKS,
   FORAGE_RARITY,
   HARVEST_TUNING,
   freshState,
   validateSaveData,
   loadSave,
   saveState,
+  exportSaveJSON,
+  importSaveJSON,
   isQuotaExceededError,
   statOf,
   totalLevel,
@@ -35,6 +43,26 @@ const {
   updateTrailStreak,
   computeHarvestXP,
   makeSpecimen,
+  matchSpeciesForHarvest,
+  recordHerbariumDiscovery,
+  getHerbariumProgress,
+  recordDailyWalkActivity,
+  getDailyBounties,
+  evaluateDailyBounties,
+  claimDailyBounty,
+  ensureDailyState,
+  getRemainingForages,
+  consumeForageCharge,
+  rechargeForageFromLens,
+  computeImageAHash,
+  hammingDistance,
+  checkAndRecordPhotoHash,
+  addSatchelCharges,
+  canBrewRecipe,
+  brewElixir,
+  useTrailElixir,
+  setGearPerk,
+  getSanctuaryProgress,
   evaluateTrial,
   attemptTrial,
   getClaimableQuestCount,
@@ -43,6 +71,15 @@ const {
   describeFindSource,
   classifyPixelsFallback,
 } = gameLogic;
+
+const {
+  EXPEDITIONS,
+  computePlayerMaxHP,
+  createDailyHuntExpedition,
+  createBattleState,
+  executePlayerAction,
+  applyBattleVictory,
+} = expeditionLogic;
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -334,50 +371,56 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.match(indexHtml, /<link\s+rel="icon"[^>]+href="icons\/icon\.svg">/);
   assert.match(indexHtml, /navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js['"]\s*\)/);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'styles.css')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'avatar-art.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'expedition-logic.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-art.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-world.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-512.png')), true);
 
-  for (const fontFile of ['cinzel.woff2', 'lora.woff2', 'lora-italic.woff2', 'jakarta.woff2', 'jbmono.woff2']) {
+  for (const fontFile of ['pixelify.woff2', 'silkscreen.woff2', 'silkscreen-bold.woff2', 'jakarta.woff2']) {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'fonts', fontFile)), true, `Missing font ${fontFile}`);
   }
   for (const artFile of [
-    'world-bg.webp',
-    'crest.webp',
-    'class-oak.webp',
-    'class-wind.webp',
-    'class-earth.webp',
-    'class-wild.webp',
-    'class-marrow.webp',
+    'px-title-valley.png',
+    'px-portrait-oak.png',
+    'px-portrait-wind.png',
+    'px-portrait-earth.png',
+    'px-portrait-wild.png',
+    'px-portrait-marrow.png',
+    'px-boss-briar.png',
+    'px-boss-golem.png',
+    'px-boss-moth.png',
+    'px-boss-spore.png',
+    'px-boss-stag.png',
   ]) {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'art', artFile)), true, `Missing art ${artFile}`);
   }
 
-  // Verify every symbol imported from ./game-logic.js exists as an export
-  const importMatch = indexHtml.match(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/game-logic\.js['"]/);
-  assert.ok(importMatch, 'Expected named import from ./game-logic.js in index.html');
-  const importedNames = importMatch[1]
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => s.split(/\s+as\s+/)[0].trim());
-  for (const name of importedNames) {
-    assert.ok(Object.hasOwn(gameLogic, name), `Missing export "${name}" in game-logic.js`);
+  // Verify every symbol imported from local ES modules exists as an export
+  const moduleChecks = [
+    ['./game-logic.js', gameLogic],
+    ['./expedition-logic.js', expeditionLogic],
+    ['./pixel-art.js', pixelArt],
+    ['./pixel-world.js', pixelWorld],
+  ];
+  for (const [specifier, modExports] of moduleChecks) {
+    const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const importMatch = indexHtml.match(new RegExp(`import\\s*\\{([^{}]*?)\\}\\s*from\\s*['"]${escaped}['"]`));
+    assert.ok(importMatch, `Expected named import from ${specifier} in index.html`);
+    const importedNames = importMatch[1]
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => s.split(/\s+as\s+/)[0].trim());
+    for (const name of importedNames) {
+      assert.ok(Object.hasOwn(modExports, name), `Missing export "${name}" in ${specifier}`);
+    }
   }
 
-  const artImportMatch = indexHtml.match(/import\s*\{([^{}]*?)\}\s*from\s*['"]\.\/avatar-art\.js['"]/);
-  assert.ok(artImportMatch, 'Expected named import from ./avatar-art.js in index.html');
-  const artImportedNames = artImportMatch[1]
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => s.split(/\s+as\s+/)[0].trim());
-  for (const name of artImportedNames) {
-    assert.ok(Object.hasOwn(avatarArt, name), `Missing export "${name}" in avatar-art.js`);
-  }
-
-  // Extract inline module script and validate syntax with Node
+  // Extract single inline module script and validate syntax with Node
+  const allScripts = indexHtml.match(/<script\b[^>]*>[\s\S]*?<\/script>/g) || [];
+  assert.equal(allScripts.length, 1, 'Expected exactly one inline script block in index.html');
   const scriptMatch = indexHtml.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(scriptMatch, 'Expected <script type="module"> block in index.html');
   execFileSync(process.execPath, ['--input-type=module', '--check'], {
@@ -394,46 +437,32 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
   }
 
-  // Verify sw.js syntax and required v3 shell assets
+  // Verify sw.js syntax and required v4 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v3/);
+  assert.match(swCode, /verdant-knight-shell-v4/);
   for (const asset of [
     './index.html',
     './styles.css',
     './game-logic.js',
-    './avatar-art.js',
+    './expedition-logic.js',
+    './pixel-art.js',
+    './pixel-world.js',
     './manifest.json',
     './icons/icon.svg',
     './icons/icon-192.png',
     './icons/icon-512.png',
-    './fonts/cinzel.woff2',
-    './art/world-bg.webp',
-    './art/crest.webp',
+    './fonts/pixelify.woff2',
+    './fonts/silkscreen.woff2',
+    './fonts/silkscreen-bold.woff2',
+    './fonts/jakarta.woff2',
+    './art/px-title-valley.png',
+    './art/px-portrait-oak.png',
+    './art/px-boss-briar.png',
+    './art/px-boss-stag.png',
   ]) {
     assert.ok(swCode.includes(asset), `Missing SW asset ${asset}`);
-  }
-});
-
-test('avatar-art.js renders valid illustrated knight and portrait SVGs across all classes and tiers', () => {
-  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'avatar-art.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
-  for (const cls of ['oak', 'wind', 'earth', 'wild', 'marrow']) {
-    for (let tier = 0; tier <= 3; tier++) {
-      const svg = avatarArt.renderKnightSVG(
-        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
-        { cls, equipped: { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier }, label: 'Knight & "Title"' }
-      );
-      assert.match(svg, /^<svg class="knight-svg"/);
-      assert.match(svg, /<\/svg>$/);
-      assert.equal(svg.includes('undefined'), false);
-      assert.equal(/stroke="[^"]+"\s+[^>]*stroke="/.test(svg), false);
-      const psvg = avatarArt.renderKnightPortraitSVG(
-        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
-        { cls, equipped: { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier } }
-      );
-      assert.match(psvg, /^<svg class="knight-portrait"/);
-    }
   }
 });
 
@@ -587,4 +616,246 @@ test('Wildwood Trials, Class Relic Trial bonuses, and HUD badge counters resolve
   // Quest q_trial1 becomes claimable
   assert.equal(QUESTS.find((q) => q.id === 'q_trial1').prog(oak), 1);
   assert.ok(getClaimableQuestCount(oak) >= 1);
+});
+
+test('45-plate Herbarium compendium, species matching, and mastery tracking work cleanly', () => {
+  assert.equal(HERBARIUM.length, 45);
+  for (const elKey of EL_KEYS) {
+    assert.equal(HERBARIUM.filter((s) => s.el === elKey).length, 9);
+  }
+
+  const s = freshState(makeDraft({ cls: 'wild' }), '2026-12-06');
+  const spec = matchSpeciesForHarvest('bloom', 'common', 'foxglove flower', 'dusk', () => 0.2);
+  assert.equal(spec.id, 'bloom_foxglove');
+
+  const d1 = recordHerbariumDiscovery(s, spec, 'common', '2026-12-06');
+  assert.equal(d1.isNew, true);
+  assert.equal(d1.mastery, 1);
+  assert.equal(d1.discoveredCount, 1);
+
+  recordHerbariumDiscovery(s, spec, 'uncommon', '2026-12-06');
+  const d3 = recordHerbariumDiscovery(s, spec, 'common', '2026-12-06');
+  assert.equal(d3.isNew, false);
+  assert.equal(d3.count, 3);
+  assert.equal(d3.mastery, 2);
+
+  const prog = getHerbariumProgress(s);
+  assert.equal(prog.discovered, 1);
+  assert.equal(prog.total, 45);
+  assert.equal(prog.byElement.bloom.discovered, 1);
+});
+
+test('Daily bounties, walk calendar streak with rest grace, forage cap, and perceptual duplicate hash work cleanly', () => {
+  const day1 = '2026-12-01';
+  const bountiesA = getDailyBounties(day1);
+  const bountiesB = getDailyBounties(day1);
+  assert.equal(bountiesA.length, 3);
+  assert.deepEqual(
+    bountiesA.map((b) => b.id),
+    bountiesB.map((b) => b.id)
+  );
+
+  const s = freshState(makeDraft({ cls: 'wind' }), day1);
+  // Walk calendar + 1-day rest grace + 3-day recharge
+  assert.equal(recordDailyWalkActivity(s, '2026-12-01').currentStreak, 1);
+  assert.equal(recordDailyWalkActivity(s, '2026-12-02').currentStreak, 2);
+  // Miss 2026-12-03, resume 2026-12-04 -> grace preserves streak!
+  const graced = recordDailyWalkActivity(s, '2026-12-04');
+  assert.equal(graced.usedGrace, true);
+  assert.equal(graced.currentStreak, 3);
+  assert.equal(graced.restGraceAvailable, false);
+  // Walk 3 more consecutive days -> streak 6 recharges grace
+  recordDailyWalkActivity(s, '2026-12-05');
+  recordDailyWalkActivity(s, '2026-12-06');
+  const recharged = recordDailyWalkActivity(s, '2026-12-07');
+  assert.equal(recharged.currentStreak, 6);
+  assert.equal(recharged.restGraceAvailable, true);
+
+  // Daily Forage cap = 3, replenished after 2 lens harvests
+  const dKey = '2026-12-07';
+  assert.equal(getRemainingForages(s, dKey), DAILY_FORAGE_CAP);
+  assert.deepEqual(consumeForageCharge(s, dKey), { ok: true, remaining: 2 });
+  assert.deepEqual(consumeForageCharge(s, dKey), { ok: true, remaining: 1 });
+  assert.deepEqual(consumeForageCharge(s, dKey), { ok: true, remaining: 0 });
+  assert.equal(consumeForageCharge(s, dKey).ok, false);
+  assert.equal(rechargeForageFromLens(s, dKey).recharged, false);
+  assert.equal(rechargeForageFromLens(s, dKey).recharged, true);
+  assert.equal(getRemainingForages(s, dKey), 1);
+
+  // Perceptual 8x8 aHash catches near-identical frames while passing distinct gradients
+  const makeGradRGBA = (mode) => {
+    const buf = new Uint8ClampedArray(16 * 16 * 4);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const i = (y * 16 + x) * 4;
+        const v = mode === 'left' ? x * 16 : (15 - x) * 16;
+        buf[i] = v;
+        buf[i + 1] = v;
+        buf[i + 2] = 128;
+        buf[i + 3] = 255;
+      }
+    }
+    return buf;
+  };
+  const hLeft = computeImageAHash(makeGradRGBA('left'), 16, 16);
+  const hRight = computeImageAHash(makeGradRGBA('right'), 16, 16);
+  assert.ok(hammingDistance(hLeft, hRight) > 6);
+  assert.equal(checkAndRecordPhotoHash(s, hLeft, dKey).duplicate, false);
+  assert.equal(checkAndRecordPhotoHash(s, hLeft, dKey).duplicate, true);
+  assert.equal(checkAndRecordPhotoHash(s, hRight, dKey).duplicate, false);
+
+  // Evaluate and claim daily bounty
+  const daily = ensureDailyState(s, dKey);
+  daily.finds = 5;
+  daily.lensFinds = 5;
+  daily.bestStreak = 4;
+  EL_KEYS.forEach((k) => {
+    daily.elCounts[k] = 2;
+  });
+  daily.brews = 1;
+  const evals = evaluateDailyBounties(s, dKey);
+  assert.equal(evals.every((b) => b.done), true);
+  const claimRes = claimDailyBounty(s, evals[0].id, dKey);
+  assert.equal(claimRes.ok, true);
+  assert.equal(claimDailyBounty(s, evals[0].id, dKey).reason, 'already-claimed');
+});
+
+test('Campfire Alchemy, Gear Perks, Sanctuary progression, and JSON Save Export/Import work cleanly', () => {
+  const s = freshState(makeDraft({ cls: 'oak' }), '2026-12-06');
+  addSatchelCharges(s, 'bark', 2);
+  addSatchelCharges(s, 'bloom', 2);
+  addSatchelCharges(s, 'leaf', 2);
+
+  assert.equal(canBrewRecipe(s, 'tonic'), true);
+  const brewed = brewElixir(s, 'tonic', '2026-12-06');
+  assert.equal(brewed.ok, true);
+  assert.equal(s.elixirs.tonic, 2); // started with 1 + brewed 1
+  assert.equal(RECIPES.sunpetal.battleOnly, false);
+
+  assert.equal(brewElixir(s, 'sunpetal', '2026-12-06').ok, true);
+  const dewRes = useTrailElixir(s, 'sunpetal');
+  assert.equal(dewRes.ok, true);
+  assert.equal(dewRes.charges, 2);
+
+  // Gear perk requires Tier I (Lv 2+)
+  assert.equal(setGearPerk(s, 'bark', 'bramble').reason, 'locked');
+  applyElementXP(s, 'bark', 100);
+  assert.equal(setGearPerk(s, 'bark', 'bramble').ok, true);
+  assert.equal(s.gearPerks.bark, 'bramble');
+  assert.ok(GEAR_PERKS.bark.bramble);
+
+  // Sanctuary grows with finds, herbarium & trials
+  assert.equal(getSanctuaryProgress(s).stage, 0);
+  s.stats.finds = 8;
+  Object.keys(HERBARIUM.slice(0, 12)).forEach((i) => {
+    recordHerbariumDiscovery(s, HERBARIUM[i], 'common', '2026-12-06');
+  });
+  const sanc = getSanctuaryProgress(s);
+  assert.ok(sanc.stage >= 2);
+  assert.ok(sanc.companions.includes('fireflies'));
+  assert.ok(sanc.companions.includes('fox'));
+  assert.ok(sanc.companions.includes('owl'));
+
+  // Round-trip save export / import
+  const json = exportSaveJSON(s);
+  const imported = importSaveJSON(json);
+  assert.equal(imported.ok, true);
+  assert.equal(imported.state.name, s.name);
+  assert.equal(importSaveJSON('{bad json').ok, false);
+  assert.equal(importSaveJSON('{"v":99}').ok, false);
+});
+
+test('Playable Wildwood Expeditions resolve turn-based combat, perks, elixirs, and victory rewards', () => {
+  const s = freshState(makeDraft({ cls: 'earth' }), '2026-12-06');
+  applyElementXP(s, 'stone', 100);
+  applyElementXP(s, 'bark', 100);
+  setGearPerk(s, 'stone', 'shaker');
+  setGearPerk(s, 'bark', 'bramble');
+  s.satchel.stone = 3;
+  s.satchel.fungus = 2;
+  s.elixirs.tonic = 1;
+
+  assert.equal(EXPEDITIONS.length, 5);
+  assert.ok(computePlayerMaxHP(s) >= 100);
+
+  const battle = createBattleState(s, 't_briar', '2026-12-06', () => 0.1);
+  assert.equal(battle.status, 'fighting');
+  assert.equal(battle.player.thorns, 3); // Brambleplate perk active!
+
+  // Swift elixir does not advance boss turn
+  const tBefore = battle.turn;
+  executePlayerAction(battle, s, { type: 'elixir', recipeId: 'tonic' }, () => 0.1);
+  assert.equal(battle.turn, tBefore);
+
+  // Cast Stone skill, Fungus skill, and Strikes until Briar Thornhound yields
+  executePlayerAction(battle, s, { type: 'skill', el: 'stone' }, () => 0.1);
+  executePlayerAction(battle, s, { type: 'skill', el: 'fungus' }, () => 0.1);
+  let safety = 0;
+  while (battle.status === 'fighting' && safety < 15) {
+    executePlayerAction(battle, s, { type: 'strike' }, () => 0.1);
+    safety++;
+  }
+  assert.equal(battle.status, 'victory');
+
+  const ptsBefore = s.points;
+  const vic = applyBattleVictory(battle, s, '2026-12-06');
+  assert.equal(vic.ok, true);
+  assert.equal(vic.seal, 'Briar-Walker');
+  assert.ok(s.trialsCompleted.includes('t_briar'));
+  assert.equal(s.points, ptsBefore + 2);
+
+  // Daily hunt battle initializes and scales cleanly
+  const dailyHunt = createDailyHuntExpedition(s, '2026-12-06');
+  assert.equal(dailyHunt.isDaily, true);
+  const dBattle = createBattleState(s, 'daily_hunt', '2026-12-06', () => 0.2);
+  assert.equal(dBattle.isDaily, true);
+});
+
+test('pixel-art.js sprites, 45 Herbarium plates, and animated drawPixelKnight render validly', () => {
+  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'pixel-art.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'pixel-world.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  assert.equal(typeof pixelWorld.createWorldRenderer, 'function');
+
+  const requiredIcons = [
+    'bark', 'leaf', 'stone', 'bloom', 'fungus', 'camera', 'forage', 'trail',
+    'wilds', 'gear', 'codex', 'hero', 'heart', 'shield', 'sword', 'spark',
+    'sun', 'moon', 'dawn', 'dusk', 'flame', 'seal', 'flask', 'lock', 'star',
+    'check', 'soundOn', 'soundOff', 'export', 'reset', 'fox', 'owl', 'fawn',
+  ];
+  for (const key of requiredIcons) {
+    assert.ok(pixelArt.PIXEL_ICONS[key], `Missing PIXEL_ICONS.${key}`);
+    assert.equal(pixelArt.validateSpriteGrid(pixelArt.PIXEL_ICONS[key]), true, `Invalid PIXEL_ICONS.${key}`);
+  }
+
+  for (const spec of HERBARIUM) {
+    assert.ok(pixelArt.HERBARIUM_SPRITES[spec.id], `Missing herbarium sprite for ${spec.id}`);
+    assert.equal(
+      pixelArt.validateSpriteGrid(pixelArt.HERBARIUM_SPRITES[spec.id]),
+      true,
+      `Invalid 16x16 sprite for ${spec.id}`
+    );
+  }
+
+  for (let tier = 0; tier <= 3; tier++) {
+    for (const animState of ['idle', 'walk', 'attack', 'guard', 'hurt', 'victory']) {
+      const rects = [];
+      const mockCtx = {
+        fillStyle: '',
+        fillRect(x, y, w, h) {
+          assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h));
+          rects.push([x, y, w, h]);
+        },
+      };
+      pixelArt.drawPixelKnight(
+        mockCtx,
+        0,
+        0,
+        2,
+        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
+        { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier },
+        { state: animState, tick: 15 }
+      );
+      assert.ok(rects.length > 40, `Expected full layered pixel knight draw for tier ${tier} (${animState})`);
+    }
+  }
 });
