@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import * as gameLogic from '../game-logic.js';
+import * as expeditionLogic from '../expedition-logic.js';
 import * as avatarArt from '../avatar-art.js';
 
 const {
@@ -16,12 +17,18 @@ const {
   HAIRCOL,
   QUESTS,
   TRIALS,
+  HERBARIUM,
+  DAILY_FORAGE_CAP,
+  RECIPES,
+  GEAR_PERKS,
   FORAGE_RARITY,
   HARVEST_TUNING,
   freshState,
   validateSaveData,
   loadSave,
   saveState,
+  exportSaveJSON,
+  importSaveJSON,
   isQuotaExceededError,
   statOf,
   totalLevel,
@@ -35,6 +42,26 @@ const {
   updateTrailStreak,
   computeHarvestXP,
   makeSpecimen,
+  matchSpeciesForHarvest,
+  recordHerbariumDiscovery,
+  getHerbariumProgress,
+  recordDailyWalkActivity,
+  getDailyBounties,
+  evaluateDailyBounties,
+  claimDailyBounty,
+  ensureDailyState,
+  getRemainingForages,
+  consumeForageCharge,
+  rechargeForageFromLens,
+  computeImageAHash,
+  hammingDistance,
+  checkAndRecordPhotoHash,
+  addSatchelCharges,
+  canBrewRecipe,
+  brewElixir,
+  useTrailElixir,
+  setGearPerk,
+  getSanctuaryProgress,
   evaluateTrial,
   attemptTrial,
   getClaimableQuestCount,
@@ -43,6 +70,15 @@ const {
   describeFindSource,
   classifyPixelsFallback,
 } = gameLogic;
+
+const {
+  EXPEDITIONS,
+  computePlayerMaxHP,
+  createDailyHuntExpedition,
+  createBattleState,
+  executePlayerAction,
+  applyBattleVictory,
+} = expeditionLogic;
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -587,4 +623,197 @@ test('Wildwood Trials, Class Relic Trial bonuses, and HUD badge counters resolve
   // Quest q_trial1 becomes claimable
   assert.equal(QUESTS.find((q) => q.id === 'q_trial1').prog(oak), 1);
   assert.ok(getClaimableQuestCount(oak) >= 1);
+});
+
+test('45-plate Herbarium compendium, species matching, and mastery tracking work cleanly', () => {
+  assert.equal(HERBARIUM.length, 45);
+  for (const elKey of EL_KEYS) {
+    assert.equal(HERBARIUM.filter((s) => s.el === elKey).length, 9);
+  }
+
+  const s = freshState(makeDraft({ cls: 'wild' }), '2026-12-06');
+  const spec = matchSpeciesForHarvest('bloom', 'common', 'foxglove flower', 'dusk', () => 0.2);
+  assert.equal(spec.id, 'bloom_foxglove');
+
+  const d1 = recordHerbariumDiscovery(s, spec, 'common', '2026-12-06');
+  assert.equal(d1.isNew, true);
+  assert.equal(d1.mastery, 1);
+  assert.equal(d1.discoveredCount, 1);
+
+  recordHerbariumDiscovery(s, spec, 'uncommon', '2026-12-06');
+  const d3 = recordHerbariumDiscovery(s, spec, 'common', '2026-12-06');
+  assert.equal(d3.isNew, false);
+  assert.equal(d3.count, 3);
+  assert.equal(d3.mastery, 2);
+
+  const prog = getHerbariumProgress(s);
+  assert.equal(prog.discovered, 1);
+  assert.equal(prog.total, 45);
+  assert.equal(prog.byElement.bloom.discovered, 1);
+});
+
+test('Daily bounties, walk calendar streak with rest grace, forage cap, and perceptual duplicate hash work cleanly', () => {
+  const day1 = '2026-12-01';
+  const bountiesA = getDailyBounties(day1);
+  const bountiesB = getDailyBounties(day1);
+  assert.equal(bountiesA.length, 3);
+  assert.deepEqual(
+    bountiesA.map((b) => b.id),
+    bountiesB.map((b) => b.id)
+  );
+
+  const s = freshState(makeDraft({ cls: 'wind' }), day1);
+  // Walk calendar + 1-day rest grace + 3-day recharge
+  assert.equal(recordDailyWalkActivity(s, '2026-12-01').currentStreak, 1);
+  assert.equal(recordDailyWalkActivity(s, '2026-12-02').currentStreak, 2);
+  // Miss 2026-12-03, resume 2026-12-04 -> grace preserves streak!
+  const graced = recordDailyWalkActivity(s, '2026-12-04');
+  assert.equal(graced.usedGrace, true);
+  assert.equal(graced.currentStreak, 3);
+  assert.equal(graced.restGraceAvailable, false);
+  // Walk 3 more consecutive days -> streak 6 recharges grace
+  recordDailyWalkActivity(s, '2026-12-05');
+  recordDailyWalkActivity(s, '2026-12-06');
+  const recharged = recordDailyWalkActivity(s, '2026-12-07');
+  assert.equal(recharged.currentStreak, 6);
+  assert.equal(recharged.restGraceAvailable, true);
+
+  // Daily Forage cap = 3, replenished after 2 lens harvests
+  const dKey = '2026-12-07';
+  assert.equal(getRemainingForages(s, dKey), DAILY_FORAGE_CAP);
+  assert.deepEqual(consumeForageCharge(s, dKey), { ok: true, remaining: 2 });
+  assert.deepEqual(consumeForageCharge(s, dKey), { ok: true, remaining: 1 });
+  assert.deepEqual(consumeForageCharge(s, dKey), { ok: true, remaining: 0 });
+  assert.equal(consumeForageCharge(s, dKey).ok, false);
+  assert.equal(rechargeForageFromLens(s, dKey).recharged, false);
+  assert.equal(rechargeForageFromLens(s, dKey).recharged, true);
+  assert.equal(getRemainingForages(s, dKey), 1);
+
+  // Perceptual 8x8 aHash catches near-identical frames while passing distinct gradients
+  const makeGradRGBA = (mode) => {
+    const buf = new Uint8ClampedArray(16 * 16 * 4);
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        const i = (y * 16 + x) * 4;
+        const v = mode === 'left' ? x * 16 : (15 - x) * 16;
+        buf[i] = v;
+        buf[i + 1] = v;
+        buf[i + 2] = 128;
+        buf[i + 3] = 255;
+      }
+    }
+    return buf;
+  };
+  const hLeft = computeImageAHash(makeGradRGBA('left'), 16, 16);
+  const hRight = computeImageAHash(makeGradRGBA('right'), 16, 16);
+  assert.ok(hammingDistance(hLeft, hRight) > 6);
+  assert.equal(checkAndRecordPhotoHash(s, hLeft, dKey).duplicate, false);
+  assert.equal(checkAndRecordPhotoHash(s, hLeft, dKey).duplicate, true);
+  assert.equal(checkAndRecordPhotoHash(s, hRight, dKey).duplicate, false);
+
+  // Evaluate and claim daily bounty
+  const daily = ensureDailyState(s, dKey);
+  daily.finds = 5;
+  daily.lensFinds = 5;
+  daily.bestStreak = 4;
+  EL_KEYS.forEach((k) => {
+    daily.elCounts[k] = 2;
+  });
+  daily.brews = 1;
+  const evals = evaluateDailyBounties(s, dKey);
+  assert.equal(evals.every((b) => b.done), true);
+  const claimRes = claimDailyBounty(s, evals[0].id, dKey);
+  assert.equal(claimRes.ok, true);
+  assert.equal(claimDailyBounty(s, evals[0].id, dKey).reason, 'already-claimed');
+});
+
+test('Campfire Alchemy, Gear Perks, Sanctuary progression, and JSON Save Export/Import work cleanly', () => {
+  const s = freshState(makeDraft({ cls: 'oak' }), '2026-12-06');
+  addSatchelCharges(s, 'bark', 2);
+  addSatchelCharges(s, 'bloom', 2);
+  addSatchelCharges(s, 'leaf', 2);
+
+  assert.equal(canBrewRecipe(s, 'tonic'), true);
+  const brewed = brewElixir(s, 'tonic', '2026-12-06');
+  assert.equal(brewed.ok, true);
+  assert.equal(s.elixirs.tonic, 2); // started with 1 + brewed 1
+  assert.equal(RECIPES.sunpetal.battleOnly, false);
+
+  assert.equal(brewElixir(s, 'sunpetal', '2026-12-06').ok, true);
+  const dewRes = useTrailElixir(s, 'sunpetal');
+  assert.equal(dewRes.ok, true);
+  assert.equal(dewRes.charges, 2);
+
+  // Gear perk requires Tier I (Lv 2+)
+  assert.equal(setGearPerk(s, 'bark', 'bramble').reason, 'locked');
+  applyElementXP(s, 'bark', 100);
+  assert.equal(setGearPerk(s, 'bark', 'bramble').ok, true);
+  assert.equal(s.gearPerks.bark, 'bramble');
+  assert.ok(GEAR_PERKS.bark.bramble);
+
+  // Sanctuary grows with finds, herbarium & trials
+  assert.equal(getSanctuaryProgress(s).stage, 0);
+  s.stats.finds = 8;
+  Object.keys(HERBARIUM.slice(0, 12)).forEach((i) => {
+    recordHerbariumDiscovery(s, HERBARIUM[i], 'common', '2026-12-06');
+  });
+  const sanc = getSanctuaryProgress(s);
+  assert.ok(sanc.stage >= 2);
+  assert.ok(sanc.companions.includes('fireflies'));
+  assert.ok(sanc.companions.includes('fox'));
+  assert.ok(sanc.companions.includes('owl'));
+
+  // Round-trip save export / import
+  const json = exportSaveJSON(s);
+  const imported = importSaveJSON(json);
+  assert.equal(imported.ok, true);
+  assert.equal(imported.state.name, s.name);
+  assert.equal(importSaveJSON('{bad json').ok, false);
+  assert.equal(importSaveJSON('{"v":99}').ok, false);
+});
+
+test('Playable Wildwood Expeditions resolve turn-based combat, perks, elixirs, and victory rewards', () => {
+  const s = freshState(makeDraft({ cls: 'earth' }), '2026-12-06');
+  applyElementXP(s, 'stone', 100);
+  applyElementXP(s, 'bark', 100);
+  setGearPerk(s, 'stone', 'shaker');
+  setGearPerk(s, 'bark', 'bramble');
+  s.satchel.stone = 3;
+  s.satchel.fungus = 2;
+  s.elixirs.tonic = 1;
+
+  assert.equal(EXPEDITIONS.length, 5);
+  assert.ok(computePlayerMaxHP(s) >= 100);
+
+  const battle = createBattleState(s, 't_briar', '2026-12-06', () => 0.1);
+  assert.equal(battle.status, 'fighting');
+  assert.equal(battle.player.thorns, 3); // Brambleplate perk active!
+
+  // Swift elixir does not advance boss turn
+  const tBefore = battle.turn;
+  executePlayerAction(battle, s, { type: 'elixir', recipeId: 'tonic' }, () => 0.1);
+  assert.equal(battle.turn, tBefore);
+
+  // Cast Stone skill, Fungus skill, and Strikes until Briar Thornhound yields
+  executePlayerAction(battle, s, { type: 'skill', el: 'stone' }, () => 0.1);
+  executePlayerAction(battle, s, { type: 'skill', el: 'fungus' }, () => 0.1);
+  let safety = 0;
+  while (battle.status === 'fighting' && safety < 15) {
+    executePlayerAction(battle, s, { type: 'strike' }, () => 0.1);
+    safety++;
+  }
+  assert.equal(battle.status, 'victory');
+
+  const ptsBefore = s.points;
+  const vic = applyBattleVictory(battle, s, '2026-12-06');
+  assert.equal(vic.ok, true);
+  assert.equal(vic.seal, 'Briar-Walker');
+  assert.ok(s.trialsCompleted.includes('t_briar'));
+  assert.equal(s.points, ptsBefore + 2);
+
+  // Daily hunt battle initializes and scales cleanly
+  const dailyHunt = createDailyHuntExpedition(s, '2026-12-06');
+  assert.equal(dailyHunt.isDaily, true);
+  const dBattle = createBattleState(s, 'daily_hunt', '2026-12-06', () => 0.2);
+  assert.equal(dBattle.isDaily, true);
 });
