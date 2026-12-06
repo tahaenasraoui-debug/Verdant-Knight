@@ -1608,14 +1608,14 @@ export function drawPixelKnight(ctx, originX, originY, scale, avatar, equipped =
   P(10, 5, 12, 11, WOODLAND_PALETTE.outline);
   P(11, 6, 10, 9, skin);
   P(11, 13, 10, 2, skinDark);
-  // Eyes with warm white gleam
-  P(12, 10, 2, 2, WOODLAND_PALETTE.outline);
-  P(18, 10, 2, 2, WOODLAND_PALETTE.outline);
-  P(12, 10, 1, 1, WOODLAND_PALETTE.white);
-  P(18, 10, 1, 1, WOODLAND_PALETTE.white);
-  // Warm rosy blush + subtle mouth
-  P(11, 12, 2, 1, skinDark);
-  P(19, 12, 2, 1, skinDark);
+  // Heroic eyes (closer spacing + 2px iris + top sparkle pixel)
+  P(13, 10, 2, 2, WOODLAND_PALETTE.outline);
+  P(17, 10, 2, 2, WOODLAND_PALETTE.outline);
+  P(13, 10, 1, 1, WOODLAND_PALETTE.white);
+  P(17, 10, 1, 1, WOODLAND_PALETTE.white);
+  // Subtle warm cheek & mouth
+  P(11, 12, 2, 1, shadeHex(skin, -18));
+  P(19, 12, 2, 1, shadeHex(skin, -18));
   P(15, 13, 2, 1, shadeHex(skinDark, -25));
 
   // Trail markings
@@ -1632,10 +1632,12 @@ export function drawPixelKnight(ctx, originX, originY, scale, avatar, equipped =
     P(18, 11, 3, 1, '#c9c9c9');
   }
 
-  // 7. Hairstyle (drawn over forehead cleanly)
+  // 7. Hairstyle (sculpted bangs & side locks)
   P(10, 4, 12, 4, WOODLAND_PALETTE.outline);
   P(11, 5, 10, 3, hairCol);
   P(12, 5, 8, 1, hairLight);
+  P(11, 7, 3, 2, hairDark);
+  P(18, 7, 3, 2, hairDark);
   if (hairIdx === 0) {
     // Braids
     P(9, 7, 3, 8, WOODLAND_PALETTE.outline);

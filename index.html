@@ -33,7 +33,7 @@
       <button type="button" class="px-btn gold block" id="btnContinue">Continue Chronicle</button>
       <button type="button" class="px-btn green block" id="btnNew">Begin New Chronicle</button>
       <button type="button" class="px-btn ghost small block" id="btnTitleImport">Import Save File (JSON)</button>
-      <input type="file" id="titleImportFile" accept=".json,application/json" class="hidden">
+      <input type="file" id="titleImportFile" accept=".json,application/json" class="sr-file">
       <div class="muted-note hud-font" style="font-size:10px;">Offline PWA / On-Device WebGPU Vision / Zero Telemetry</div>
     </div>
   </div>
@@ -133,7 +133,7 @@
           <img class="px-ico lg" id="icoCamMain" alt="">
           <span>Harvest Specimen (+25% XP)</span>
         </button>
-        <input type="file" id="fileInput" accept="image/*" capture="environment" class="hidden">
+        <input type="file" id="fileInput" accept="image/*" capture="environment" class="sr-file">
 
         <div id="scanZone" class="scan-box hidden" aria-live="polite">
           <span id="scanText">Analyzing specimen</span><span id="scanDots">...</span>
@@ -304,7 +304,7 @@
             <button type="button" class="px-btn small wood" id="btnExportSave">Export JSON Save</button>
             <button type="button" class="px-btn small ghost" id="btnImportSave">Import JSON Save</button>
           </div>
-          <input type="file" id="heroImportFile" accept=".json,application/json" class="hidden">
+          <input type="file" id="heroImportFile" accept=".json,application/json" class="sr-file">
         </div>
       </div>
     </div>
@@ -391,6 +391,7 @@ import {
   setGearPerk,
   getSanctuaryProgress,
   getClaimableQuestCount,
+  getReadyTrialCount,
   getClaimableBountyCount,
   classifyPixelsFallback,
   mapLabelToElement,
@@ -1869,7 +1870,8 @@ function renderHero() {
   const sanc = getSanctuaryProgress(S);
   $('sanctuaryStageLabel').textContent = sanc.stageName;
   const cal = S.calendar || { currentStreak: 0, bestStreak: 0, restGraceAvailable: true };
-  $('walkStreakSummary').innerHTML = `<div style="display:flex;justify-content:space-between;"><span>Walk Streak</span><strong>${cal.currentStreak} days (Best ${cal.bestStreak}d)</strong></div>
+  const dayWord = cal.currentStreak === 1 ? 'day' : 'days';
+  $('walkStreakSummary').innerHTML = `<div style="display:flex;justify-content:space-between;"><span>Walk Streak</span><strong>${cal.currentStreak} ${dayWord} (Best ${cal.bestStreak}d)</strong></div>
     <div style="display:flex;justify-content:space-between;margin-top:4px;"><span>Campfire Rest Grace</span><strong>${cal.restGraceAvailable ? 'Ready (1 missed day safe)' : 'Recharges at 3d streak'}</strong></div>`;
 
   const compDefs = [
