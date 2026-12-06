@@ -9,7 +9,6 @@ import * as gameLogic from '../game-logic.js';
 import * as expeditionLogic from '../expedition-logic.js';
 import * as pixelArt from '../pixel-art.js';
 import * as pixelWorld from '../pixel-world.js';
-import * as avatarArt from '../avatar-art.js';
 
 const {
   SAVE_KEY,
@@ -372,50 +371,56 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.match(indexHtml, /<link\s+rel="icon"[^>]+href="icons\/icon\.svg">/);
   assert.match(indexHtml, /navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js['"]\s*\)/);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'styles.css')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'avatar-art.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'expedition-logic.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-art.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-world.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-512.png')), true);
 
-  for (const fontFile of ['cinzel.woff2', 'lora.woff2', 'lora-italic.woff2', 'jakarta.woff2', 'jbmono.woff2']) {
+  for (const fontFile of ['pixelify.woff2', 'silkscreen.woff2', 'silkscreen-bold.woff2', 'jakarta.woff2']) {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'fonts', fontFile)), true, `Missing font ${fontFile}`);
   }
   for (const artFile of [
-    'world-bg.webp',
-    'crest.webp',
-    'class-oak.webp',
-    'class-wind.webp',
-    'class-earth.webp',
-    'class-wild.webp',
-    'class-marrow.webp',
+    'px-title-valley.png',
+    'px-portrait-oak.png',
+    'px-portrait-wind.png',
+    'px-portrait-earth.png',
+    'px-portrait-wild.png',
+    'px-portrait-marrow.png',
+    'px-boss-briar.png',
+    'px-boss-golem.png',
+    'px-boss-moth.png',
+    'px-boss-spore.png',
+    'px-boss-stag.png',
   ]) {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'art', artFile)), true, `Missing art ${artFile}`);
   }
 
-  // Verify every symbol imported from ./game-logic.js exists as an export
-  const importMatch = indexHtml.match(/import\s*\{([\s\S]*?)\}\s*from\s*['"]\.\/game-logic\.js['"]/);
-  assert.ok(importMatch, 'Expected named import from ./game-logic.js in index.html');
-  const importedNames = importMatch[1]
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => s.split(/\s+as\s+/)[0].trim());
-  for (const name of importedNames) {
-    assert.ok(Object.hasOwn(gameLogic, name), `Missing export "${name}" in game-logic.js`);
+  // Verify every symbol imported from local ES modules exists as an export
+  const moduleChecks = [
+    ['./game-logic.js', gameLogic],
+    ['./expedition-logic.js', expeditionLogic],
+    ['./pixel-art.js', pixelArt],
+    ['./pixel-world.js', pixelWorld],
+  ];
+  for (const [specifier, modExports] of moduleChecks) {
+    const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const importMatch = indexHtml.match(new RegExp(`import\\s*\\{([^{}]*?)\\}\\s*from\\s*['"]${escaped}['"]`));
+    assert.ok(importMatch, `Expected named import from ${specifier} in index.html`);
+    const importedNames = importMatch[1]
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map((s) => s.split(/\s+as\s+/)[0].trim());
+    for (const name of importedNames) {
+      assert.ok(Object.hasOwn(modExports, name), `Missing export "${name}" in ${specifier}`);
+    }
   }
 
-  const artImportMatch = indexHtml.match(/import\s*\{([^{}]*?)\}\s*from\s*['"]\.\/avatar-art\.js['"]/);
-  assert.ok(artImportMatch, 'Expected named import from ./avatar-art.js in index.html');
-  const artImportedNames = artImportMatch[1]
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((s) => s.split(/\s+as\s+/)[0].trim());
-  for (const name of artImportedNames) {
-    assert.ok(Object.hasOwn(avatarArt, name), `Missing export "${name}" in avatar-art.js`);
-  }
-
-  // Extract inline module script and validate syntax with Node
+  // Extract single inline module script and validate syntax with Node
+  const allScripts = indexHtml.match(/<script\b[^>]*>[\s\S]*?<\/script>/g) || [];
+  assert.equal(allScripts.length, 1, 'Expected exactly one inline script block in index.html');
   const scriptMatch = indexHtml.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(scriptMatch, 'Expected <script type="module"> block in index.html');
   execFileSync(process.execPath, ['--input-type=module', '--check'], {
@@ -432,46 +437,32 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
   }
 
-  // Verify sw.js syntax and required v3 shell assets
+  // Verify sw.js syntax and required v4 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v3/);
+  assert.match(swCode, /verdant-knight-shell-v4/);
   for (const asset of [
     './index.html',
     './styles.css',
     './game-logic.js',
-    './avatar-art.js',
+    './expedition-logic.js',
+    './pixel-art.js',
+    './pixel-world.js',
     './manifest.json',
     './icons/icon.svg',
     './icons/icon-192.png',
     './icons/icon-512.png',
-    './fonts/cinzel.woff2',
-    './art/world-bg.webp',
-    './art/crest.webp',
+    './fonts/pixelify.woff2',
+    './fonts/silkscreen.woff2',
+    './fonts/silkscreen-bold.woff2',
+    './fonts/jakarta.woff2',
+    './art/px-title-valley.png',
+    './art/px-portrait-oak.png',
+    './art/px-boss-briar.png',
+    './art/px-boss-stag.png',
   ]) {
     assert.ok(swCode.includes(asset), `Missing SW asset ${asset}`);
-  }
-});
-
-test('avatar-art.js renders valid illustrated knight and portrait SVGs across all classes and tiers', () => {
-  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'avatar-art.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
-  for (const cls of ['oak', 'wind', 'earth', 'wild', 'marrow']) {
-    for (let tier = 0; tier <= 3; tier++) {
-      const svg = avatarArt.renderKnightSVG(
-        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
-        { cls, equipped: { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier }, label: 'Knight & "Title"' }
-      );
-      assert.match(svg, /^<svg class="knight-svg"/);
-      assert.match(svg, /<\/svg>$/);
-      assert.equal(svg.includes('undefined'), false);
-      assert.equal(/stroke="[^"]+"\s+[^>]*stroke="/.test(svg), false);
-      const psvg = avatarArt.renderKnightPortraitSVG(
-        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
-        { cls, equipped: { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier } }
-      );
-      assert.match(psvg, /^<svg class="knight-portrait"/);
-    }
   }
 });
 

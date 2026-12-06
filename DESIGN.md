@@ -1,61 +1,60 @@
-# DESIGN.md — Illuminated Botanical Grimoire & Sunlit Woodland Realm
+# Visual Design Specification: The Verdant Knight (16-Bit Woodland Pixel RPG)
 
-Replacement visual system and craft contract for **The Verdant Knight: Chronicles of the Realm**.
+## 1. Visual Identity & Aesthetic Direction
 
-## 1. Visual World & Art Direction
+**Sunlit Meadow & Carved Timber** — inspired directly by **Stardew Valley** dialogue boxes/hotbars and **Terraria** inventory grids and boss encounters.
 
-* **World:** An **Illuminated Botanical Grimoire** bound in deep pine-leather (`#121d16`) opening onto warm daylight-readable vellum & parchment spreads (`#f5eedc`), framed with antique brass rules and jewel-toned naturalist inks, set against a hand-painted sunlit ancient woodland sanctuary (`art/world-bg.webp`).
-* **Character & Key Art:**
-  * **Title Backdrop & Crest:** `art/world-bg.webp` (16:9 golden-hour forest clearing) paired with `art/crest.webp` (gilded oak-shield heraldic medallion).
-  * **Painted Class Archetype Portraits:** `art/class-oak.webp`, `art/class-wind.webp`, `art/class-earth.webp`, `art/class-wild.webp`, and `art/class-marrow.webp` displayed in arched gallery frames across Character Creation, Hero Portrait mode, and the Knight Header medallion.
-  * **Dynamic Illustrated SVG Paper-Doll (`avatar-art.js`):** Replaces pixel rectangles with cel-shaded vector storybook knight artwork (`renderKnightSVG` / `renderKnightPortraitSVG`) featuring warm ink outlines, dynamic skin & hair shading, 4 hairstyles, 4 trail markings, all 5 Tier-0 starting relics, and all 15 Tier I–III visual armor/cloak/weapon/circlet/shield pieces.
+Every interactive surface looks hand-carved from warm meadow oak or dark cedar planking stitched over a living 16-bit pixel woodland. No rounded SaaS pills, no frosted glassmorphism blur, no thin wireframe vector strokes, and no serif-cream template chrome.
 
-## 2. Color Palette & Verified Contrast Contract
+## 2. Core Color Tokens
 
-### Binding & Daylight Folio Surfaces
+| Token | Hex | Role |
+| :--- | :--- | :--- |
+| `--ink` | `#24140e` | Dark espresso pixel ink, primary body copy, 1px sprite & frame outlines |
+| `--ink-muted` | `#6b3e1e` | Secondary notes, subtitles, lock hints |
+| `--wood-dark` | `#3f2210` | Deep carved timber borders and cedar HUD backgrounds |
+| `--wood-mid` | `#6b3e1e` | Honey-oak panel rims, slot bevels, divider rules |
+| `--wood-light` | `#9e6234` | Sunlit oak rim highlights and stepped button shoulders |
+| `--wood-hi` | `#e5a94c` | Warm brass rivets and active inventory slot framing |
+| `--parchment` | `#f5dca8` | Primary sunlit dialogue card fill (`11.8:1` contrast vs. `--ink`) |
+| `--parchment-inset` | `#e5c280` | Recessed parchment inset wells, quest rows, herbarium trays |
+| `--meadow-dark` | `#1c4f24` | Forest floor shadow backdrop & deep button borders |
+| `--meadow-mid` | `#2d7a36` | Active primary CTA green & healthy HP fill |
+| `--meadow-hi` | `#4cab42` | Glossy 2px top pixel highlight on bars & active triggers |
+| `--gold` | `#ffe27a` | Active slot corner brackets, XP sparks, crit popups |
+| `--crimson` | `#c43b4b` | Boss HP bars, crimson Realm Seals, warning danger actions |
 
-| Token | Hex / Value | Role | Verified Contrast |
-|---|---|---|---|
-| `--leather` | `#121d16` | Outer pine-leather binding & navigation dock | `15.37:1` vs `--on-dark` |
-| `--leather-hi` | `#18281e` | Elevated header banner & active dock slot | `13.70:1` vs `--on-dark` |
-| `--parchment` | `#f5eedc` | Open grimoire folio spread & modal pages | `15.19:1` vs `--ink` |
-| `--vellum` | `#ebe1ca` | Inset folio cards, herbarium plates, trial banners | `13.52:1` vs `--ink` |
-| `--recessed` | `#e1d4b7` | Progress tracks, form inputs, recessed specimen wells | `11.97:1` vs `--ink` |
-| `--ink` | `#1e1812` | Primary iron-gall editorial ink | `15.19:1` on parchment |
-| `--ink-dim` | `#4d4a3f` | Secondary captions, metadata, timestamps | `7.67:1` on parchment |
-| `--brass-ink` | `#78500d` | Antique brass accents & labels on light parchment | `6.15:1` on parchment |
-| `--brass-border` | `rgba(120, 80, 13, 0.30)` | Fine folio border rules & divider lines | Decorative |
-| `--gold` | `#e5be53` | Antique gilt on dark leather & title screen chrome | `9.75:1` on leather |
-| `--forest` | `#1a3324` | Astrolabe lens interior & primary dark ink accents | `11.76:1` on parchment |
-| `--forest-btn` | `#1d4d2f` | Primary confirmation CTA background | `8.65:1` vs `--on-dark` |
-| `--on-dark` | `#f7f1e3` | Warm ivory text on forest/leather fills | `15.37:1` on leather |
+### Element Swatches
+* **Bark & Timber (`DEF`):** `#8c4b1e`
+* **Foliage & Needles (`DEX`):** `#2d7a36`
+* **Stones & Minerals (`STR`):** `#4c6d82`
+* **Flowers & Berries (`WIS`):** `#c43b68`
+* **Fungi, Moss & Lichen (`END`):** `#5a8f29`
 
-### Jewel-Toned Botanical Elemental Inks
+## 3. Pixel Typography & Rendering Rules
 
-| Element | Token | Hex | Stat | Contrast vs `--parchment` | Contrast vs `--vellum` |
-|---|---|---|---|---|---|
-| Bark & Timber | `--el-bark` | `#7b4214` | `DEF` | `6.90:1` | `6.14:1` |
-| Foliage & Needles | `--el-leaf` | `#1d6634` | `DEX` | `6.04:1` | `5.38:1` |
-| Stones & Minerals | `--el-stone` | `#3b4d5c` | `STR` | `7.55:1` | `6.73:1` |
-| Flowers & Berries | `--el-bloom` | `#962354` | `WIS` | `6.81:1` | `6.06:1` |
-| Fungi, Moss & Lichen | `--el-fungus` | `#3d611e` | `END` | `6.20:1` | `5.52:1` |
+* **Display & Headings (`Pixelify Sans`, `fonts/pixelify.woff2`):** Game title, screen headers, class names, boss names, button labels.
+* **HUD Telemetry (`Silkscreen`, `fonts/silkscreen.woff2` & `fonts/silkscreen-bold.woff2`):** HP/Guard/XP readouts, satchel charges, day/streak counters, badge counts.
+* **Field Notes (`Plus Jakarta Sans`, `fonts/jakarta.woff2`):** Multi-sentence botanical field notes inside Codex specimen modals and relic passive tooltips for clear legibility.
+* **Pixel Scaling:** Every sprite, portrait, boss, icon, and world canvas (`#titleCanvas`, `#worldCanvas`, `#createKnightCanvas`, `#gearKnightCanvas`, `#heroKnightCanvas`) renders strictly with `image-rendering: pixelated; image-rendering: crisp-edges;`.
 
-*Forbidden pairings:* Never place `--gold` (`#e5be53`) text directly on `--parchment` (`#f5eedc`) — always use `--brass-ink` (`#78500d`) on light surfaces and reserve `--gold` for `--leather` / `--forest` dark surfaces.
+## 4. Spatial & Component System
 
-## 3. Self-Hosted Offline Typography (`fonts/*.woff2`)
+1. **9-Slice Carved Timber Borders (`border-image` SVG `shape-rendering="crispEdges"`):**
+   * `.wood-panel`: Honey-oak 24×24 pixel 9-slice border with corner brass rivets and `#f5dca8` warm Stardew parchment interior.
+   * `.timber-bar`: Deep dark cedar `#381d0f` plank frame for top HUD bar and fixed bottom hotbar dock.
+   * `.parchment-inset`: Stepped recessed `#e5c280` slot wells inside panels.
+2. **Terraria/Stardew Inventory Slots (`.px-slot`):**
+   * Hard `0px` corners, 3px recessed pixel frame (`#3f2210` outer, `#6b3e1e` bevel, `#c8a263` tray), active selection signaled with bright `#ffe27a` inner pixel border and corner gleam.
+3. **Stepped 3D Pixel Buttons (`.px-btn`):**
+   * Zero `border-radius`, crisp `#24140e` outline, 2px top edge highlight, 4px darker bottom shadow lip, physical 2px downward depress on `:active`.
+4. **Live Persistent World Viewport (`.world-frame`):**
+   * Fixed `360x168` virtual pixel canvas displayed in crisp 16:7 landscape atop `#scr-game`, switching dynamically between the **Sanctuary Glade** (day/night lighting, campfire, growing Shrine/Oak, Knight, unlocked Fox/Owl/Fawn companions) and active **Boss Battle Arena** (`Wilds` encounters).
 
-All fonts ship locally in `fonts/` as variable WOFF2 files (zero external CDN calls):
+## 5. Strict Anti-Slop Checklist
 
-| Role | Family | Token | Usage |
-|---|---|---|---|
-| Display / Headings | **Cinzel** (`500..700`) | `--font-display` | Game title, folio headings, knight name, trial names |
-| Editorial Prose | **Lora** (`400..700`, normal & italic) | `--font-serif` | Flavor subtitles, naturalist descriptions, specimen lore |
-| UI & Controls | **Plus Jakarta Sans** (`400..700`) | `--font-sans` | Buttons, filters, form labels, nav tabs |
-| Telemetry & Stats | **JetBrains Mono** (`400..700`) | `--font-mono` | XP counters, levels, stat values, AI confidence (`tabular-nums`) |
-
-## 4. Signature Surfaces & Layout Rules
-
-* **Title Screen:** Full-bleed painted woodland sanctuary (`art/world-bg.webp`) with atmospheric gradient vignette, floating circular heraldic crest (`art/crest.webp`), engraved `Cinzel` display typography, and translucent pine-leather action bar.
-* **Open Grimoire Folio Spread (`>= 900px`):** Trail Mode, Character Creation, Hero, and Gear present as balanced 2-page parchment spreads (`max-width: 1080px`) with subtle center spine shadow, arched gallery frames for painted/SVG character art, and generous clearance above the floating leather-and-brass dock (`padding-bottom: calc(124px + var(--sab))`).
-* **Astrolabe Lens Shutter:** `#harvestBtn` renders as a deep forest-emerald optical lens (`#1a3324`) framed by double burnished-brass compass rings and warm ivory/gold camera icon — eliminating the legacy flat yellow disk.
-* **Craft Floor:** No uniform thick yellow boxes, no nested boxed cards, no em dashes (`—`) in UI copy, no emojis as icons, full keyboard `:focus-visible` outlines, and full `@media (prefers-reduced-motion: reduce)` compliance.
+* Zero `border-radius: 999px` rounded capsules or pill chips.
+* Zero `backdrop-filter: blur()` or translucent dark SaaS glass cards.
+* Zero generic thin-stroke inline SVG icon sets (100% replaced by 16×16 `PIXEL_ICONS` from `pixel-art.js`).
+* Zero tracked-out ALL-CAPS eyebrow spam or artificial middle-dot chains (`A · B · C`).
+* All motion honors `@media (prefers-reduced-motion: reduce)` and pauses canvas loops when the tab is hidden.
