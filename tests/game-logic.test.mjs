@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 import * as gameLogic from '../game-logic.js';
 import * as expeditionLogic from '../expedition-logic.js';
+import * as pixelArt from '../pixel-art.js';
+import * as pixelWorld from '../pixel-world.js';
 import * as avatarArt from '../avatar-art.js';
 
 const {
@@ -816,4 +818,53 @@ test('Playable Wildwood Expeditions resolve turn-based combat, perks, elixirs, a
   assert.equal(dailyHunt.isDaily, true);
   const dBattle = createBattleState(s, 'daily_hunt', '2026-12-06', () => 0.2);
   assert.equal(dBattle.isDaily, true);
+});
+
+test('pixel-art.js sprites, 45 Herbarium plates, and animated drawPixelKnight render validly', () => {
+  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'pixel-art.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'pixel-world.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  assert.equal(typeof pixelWorld.createWorldRenderer, 'function');
+
+  const requiredIcons = [
+    'bark', 'leaf', 'stone', 'bloom', 'fungus', 'camera', 'forage', 'trail',
+    'wilds', 'gear', 'codex', 'hero', 'heart', 'shield', 'sword', 'spark',
+    'sun', 'moon', 'dawn', 'dusk', 'flame', 'seal', 'flask', 'lock', 'star',
+    'check', 'soundOn', 'soundOff', 'export', 'reset', 'fox', 'owl', 'fawn',
+  ];
+  for (const key of requiredIcons) {
+    assert.ok(pixelArt.PIXEL_ICONS[key], `Missing PIXEL_ICONS.${key}`);
+    assert.equal(pixelArt.validateSpriteGrid(pixelArt.PIXEL_ICONS[key]), true, `Invalid PIXEL_ICONS.${key}`);
+  }
+
+  for (const spec of HERBARIUM) {
+    assert.ok(pixelArt.HERBARIUM_SPRITES[spec.id], `Missing herbarium sprite for ${spec.id}`);
+    assert.equal(
+      pixelArt.validateSpriteGrid(pixelArt.HERBARIUM_SPRITES[spec.id]),
+      true,
+      `Invalid 16x16 sprite for ${spec.id}`
+    );
+  }
+
+  for (let tier = 0; tier <= 3; tier++) {
+    for (const animState of ['idle', 'walk', 'attack', 'guard', 'hurt', 'victory']) {
+      const rects = [];
+      const mockCtx = {
+        fillStyle: '',
+        fillRect(x, y, w, h) {
+          assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h));
+          rects.push([x, y, w, h]);
+        },
+      };
+      pixelArt.drawPixelKnight(
+        mockCtx,
+        0,
+        0,
+        2,
+        { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
+        { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier },
+        { state: animState, tick: 15 }
+      );
+      assert.ok(rects.length > 40, `Expected full layered pixel knight draw for tier ${tier} (${animState})`);
+    }
+  }
 });
