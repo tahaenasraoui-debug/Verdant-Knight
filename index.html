@@ -445,10 +445,13 @@ import {
   getClaimableQuestCount,
   getReadyTrialCount,
   getClaimableBountyCount,
-  classifyPixelsFallback,
-  mapLabelToElement,
+  analyzePhotoTexture,
+  evaluateZeroShotEmbedding,
+  classifyPixelsWithGate,
   describeFindSource,
+  describeRejectedFind,
 } from './game-logic.js';
+import { VISION_MODEL_ID, getDecodedVisionPrompts } from './vision-prompts.js';
 import {
   EXPEDITIONS,
   computePlayerMaxHP,
@@ -506,7 +509,11 @@ if ('serviceWorker' in navigator) {
 }
 
 /* ---------------- Open-Weight AI Vision Pipeline ---------------- */
-let aiClassifier = null;
+let visionProcessor = null;
+let visionModel = null;
+let visionRawImage = null;
+let aiLoadPromise = null;
+let aiLoadProgress = 0;
 let aiStatus = 'idle';
 
 function pxImg(key, cls = 'sm', alt = '') {
@@ -521,15 +528,16 @@ function updateAIStatusChip() {
 
   if (aiStatus === 'webgpu' || aiStatus === 'wasm') {
     chip.classList.add('ready');
-    chip.innerHTML = `${pxImg('spark', 'sm')} <span>${aiStatus === 'webgpu' ? 'MobileNetV4 WebGPU' : 'MobileNetV4 WASM'}</span>`;
+    chip.innerHTML = `${pxImg('spark', 'sm')} <span>${aiStatus === 'webgpu' ? 'MobileCLIP WebGPU' : 'MobileCLIP WASM'}</span>`;
     return;
   }
   if (aiStatus === 'loading') {
-    chip.innerHTML = `${pxImg('spark', 'sm')} <span>Loading Vision AI...</span>`;
+    const pctTag = aiLoadProgress > 0 && aiLoadProgress < 100 ? ` ${Math.round(aiLoadProgress)}%` : '...';
+    chip.innerHTML = `${pxImg('spark', 'sm')} <span>Loading Vision AI${pctTag}</span>`;
     return;
   }
   if (aiStatus === 'offline') {
-    chip.innerHTML = `${pxImg('lock', 'sm')} <span>Color Lens (Offline)</span>`;
+    chip.innerHTML = `${pxImg('lock', 'sm')} <span>Offline Texture Lens</span>`;
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'chip-retry';
@@ -545,53 +553,84 @@ function updateAIStatusChip() {
 }
 
 async function initVisionAI(force = false) {
-  if (aiClassifier || aiStatus === 'loading') return;
-  if (aiStatus === 'offline' && !force) return;
+  if (visionModel) return true;
+  if (aiLoadPromise) return aiLoadPromise;
+  if (aiStatus === 'offline' && !force) return false;
 
   aiStatus = 'loading';
+  aiLoadProgress = 0;
   updateAIStatusChip();
 
-  let pipeline;
-  try {
-    const mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.0.0');
-    pipeline = mod.pipeline;
-    mod.env.allowLocalModels = false;
-  } catch (err) {
-    aiStatus = 'offline';
-    updateAIStatusChip();
-    console.warn('Transformers.js dynamic import failed (offline or blocked):', err);
-    return;
-  }
-
-  try {
-    aiClassifier = await pipeline(
-      'image-classification',
-      'onnx-community/mobilenetv4_conv_small.e2400_r224_in1k',
-      { device: 'webgpu' }
-    );
-    aiStatus = 'webgpu';
-    updateAIStatusChip();
-    toast('Vision AI ready', 'MobileNetV4 WebGPU loaded');
-  } catch (err) {
+  aiLoadPromise = (async () => {
+    let AutoProcessor;
+    let CLIPVisionModelWithProjection;
+    let RawImage;
     try {
-      aiClassifier = await pipeline(
-        'image-classification',
-        'onnx-community/mobilenetv4_conv_small.e2400_r224_in1k',
-        { device: 'wasm' }
-      );
-      aiStatus = 'wasm';
+      const mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1');
+      mod.env.allowLocalModels = false;
+      AutoProcessor = mod.AutoProcessor;
+      CLIPVisionModelWithProjection = mod.CLIPVisionModelWithProjection;
+      RawImage = mod.RawImage;
+      visionRawImage = RawImage;
+    } catch (err) {
+      aiStatus = 'offline';
       updateAIStatusChip();
-      toast('Vision AI ready', 'MobileNetV4 WASM loaded');
+      console.warn('Transformers.js dynamic import failed (offline or blocked):', err);
+      return false;
+    }
+
+    const onProgress = (info) => {
+      if (info && info.status === 'progress' && Number.isFinite(info.progress)) {
+        aiLoadProgress = Math.max(aiLoadProgress, Math.min(99, info.progress));
+        updateAIStatusChip();
+      }
+    };
+
+    try {
+      visionProcessor = await AutoProcessor.from_pretrained(VISION_MODEL_ID);
+      if (typeof navigator !== 'undefined' && navigator.gpu) {
+        try {
+          visionModel = await CLIPVisionModelWithProjection.from_pretrained(VISION_MODEL_ID, {
+            device: 'webgpu',
+            dtype: 'fp16',
+            progress_callback: onProgress,
+          });
+          aiStatus = 'webgpu';
+          aiLoadProgress = 100;
+          updateAIStatusChip();
+          toast('Vision AI ready', 'MobileCLIP-S0 WebGPU loaded');
+          return true;
+        } catch (webgpuErr) {
+          console.warn('WebGPU vision init failed, falling back to WASM:', webgpuErr);
+        }
+      }
+
+      visionModel = await CLIPVisionModelWithProjection.from_pretrained(VISION_MODEL_ID, {
+        device: 'wasm',
+        dtype: 'fp32',
+        progress_callback: onProgress,
+      });
+      aiStatus = 'wasm';
+      aiLoadProgress = 100;
+      updateAIStatusChip();
+      toast('Vision AI ready', 'MobileCLIP-S0 WASM loaded');
+      return true;
     } catch (e) {
+      visionModel = null;
       aiStatus = 'offline';
       updateAIStatusChip();
       console.warn('Vision AI initialization failed:', e);
+      return false;
     }
-  }
+  })().finally(() => {
+    aiLoadPromise = null;
+  });
+
+  return aiLoadPromise;
 }
 
 window.addEventListener('online', () => {
-  if (S && !aiClassifier && aiStatus === 'offline') {
+  if (S && !visionModel && aiStatus === 'offline') {
     initVisionAI(true);
   }
 });
@@ -1263,11 +1302,11 @@ function openSettingsModal() {
   const curOverride = S.rpg.seasonOverride;
   const aiLabel =
     aiStatus === 'webgpu'
-      ? 'Ready (WebGPU)'
+      ? 'MobileCLIP-S0 Ready (WebGPU)'
       : aiStatus === 'wasm'
-      ? 'Ready (WASM)'
+      ? 'MobileCLIP-S0 Ready (WASM)'
       : aiStatus === 'loading'
-      ? 'Caching Model (~15 MB)...'
+      ? 'Caching MobileCLIP-S0 (~45 MB WASM)...'
       : 'Offline / Not Cached';
 
   const seasonBtns = [
@@ -1306,7 +1345,7 @@ function openSettingsModal() {
       </div>
       <div class="settings-row">
         <div><strong>Vision AI Cache</strong><div class="hud-font muted-note" style="font-size:9.5px;">${esc(aiLabel)}</div></div>
-        <button type="button" class="px-btn small gold" id="setBtnCacheAi" ${aiClassifier || aiStatus === 'loading' ? 'disabled' : ''}>${aiClassifier ? 'Cached' : 'Pre-Cache'}</button>
+        <button type="button" class="px-btn small gold" id="setBtnCacheAi" ${visionModel || aiStatus === 'loading' ? 'disabled' : ''}>${visionModel ? 'Cached' : 'Pre-Cache'}</button>
       </div>
     </div>
     <div style="display:flex;gap:8px;margin-top:10px;">
@@ -3011,26 +3050,54 @@ function maybeOpenAlloc() {
   }
 }
 
-async function classifySpecimenImage(canvas, dataUrl) {
-  let fallbackReason = 'unavailable';
-  let topLabel = null;
-  if (aiClassifier) {
+let textureSampleCanvas = null;
+function getTextureRgba48(canvas) {
+  if (canvas && canvas.width === 48 && canvas.height === 48) {
+    return canvas.getContext('2d').getImageData(0, 0, 48, 48).data;
+  }
+  if (!textureSampleCanvas) {
+    textureSampleCanvas = document.createElement('canvas');
+    textureSampleCanvas.width = 48;
+    textureSampleCanvas.height = 48;
+  }
+  const sctx = textureSampleCanvas.getContext('2d');
+  sctx.clearRect(0, 0, 48, 48);
+  if (canvas) {
+    sctx.drawImage(canvas, 0, 0, canvas.width || 48, canvas.height || 48, 0, 0, 48, 48);
+  }
+  return sctx.getImageData(0, 0, 48, 48).data;
+}
+
+async function classifySpecimenImage(canvas, dataUrl, { waitForAi = true } = {}) {
+  const rgba48 = getTextureRgba48(canvas);
+  const texture = analyzePhotoTexture(rgba48, 48, 48);
+  if (!texture.usable) {
+    return {
+      accepted: false,
+      method: visionModel ? 'ai' : 'fallback',
+      reason: texture.reason,
+      elKey: null,
+      topLabel: texture.reason,
+    };
+  }
+
+  if (waitForAi && !visionModel && aiLoadPromise) {
+    await Promise.race([aiLoadPromise, new Promise((r) => setTimeout(r, 25000))]);
+  }
+
+  if (visionModel && visionProcessor && visionRawImage) {
     try {
-      const results = await aiClassifier(dataUrl, { topk: 5 });
-      if (Array.isArray(results) && results.length > 0) topLabel = results[0].label || null;
-      for (const res of results) {
-        const mapped = mapLabelToElement(res.label);
-        if (mapped) return { elKey: mapped, method: 'ai', label: res.label, score: res.score };
-      }
-      fallbackReason = 'unmatched';
+      const rawImg = await visionRawImage.fromURL(dataUrl);
+      const inputs = await visionProcessor(rawImg);
+      const { image_embeds } = await visionModel(inputs);
+      const normVec = image_embeds.normalize().data;
+      return evaluateZeroShotEmbedding(normVec, getDecodedVisionPrompts(), { texture });
     } catch (err) {
-      fallbackReason = 'error';
-      console.warn('AI inference failed, falling back:', err);
+      console.warn('MobileCLIP inference failed, falling back to offline texture gate:', err);
     }
   }
-  const data = canvas.getContext('2d').getImageData(0, 0, 48, 48).data;
-  const elKey = classifyPixelsFallback(data);
-  return { elKey, method: 'fallback', reason: fallbackReason, topLabel };
+
+  return classifyPixelsWithGate(rgba48, 48, 48);
 }
 
 function processCapturedDataUrl(dataUrl) {
@@ -3038,28 +3105,44 @@ function processCapturedDataUrl(dataUrl) {
   const img = new Image();
   img.onload = () => {
     if (!img.width || !img.height) return;
+    const side = Math.min(img.width, img.height);
+    const sx = (img.width - side) / 2;
+    const sy = (img.height - side) / 2;
+
     const tc = document.createElement('canvas');
     tc.width = 48;
     tc.height = 48;
     const tctx = tc.getContext('2d');
-    const side = Math.min(img.width, img.height);
-    tctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 48, 48);
+    tctx.drawImage(img, sx, sy, side, side, 0, 0, 48, 48);
     const rgba = tctx.getImageData(0, 0, 48, 48).data;
     const photoHash = computeImageAHash(rgba, 48, 48);
     let thumb = null;
-    try { thumb = tc.toDataURL('image/jpeg', 0.6); } catch (err) {}
+    try { thumb = tc.toDataURL('image/jpeg', 0.65); } catch (err) {}
 
-    runScan('lens', async () => {
-      const classification = await classifySpecimenImage(tc, dataUrl);
-      completeFind(classification.elKey, thumb, true, classification, photoHash);
-    });
+    const vc = document.createElement('canvas');
+    vc.width = 256;
+    vc.height = 256;
+    vc.getContext('2d').drawImage(img, sx, sy, side, side, 0, 0, 256, 256);
+    let aiDataUrl = dataUrl;
+    try { aiDataUrl = vc.toDataURL('image/jpeg', 0.9); } catch (err) {}
+
+    runScan(
+      'lens',
+      () => classifySpecimenImage(tc, aiDataUrl, { waitForAi: true }),
+      (classification) => {
+        if (!classification || !classification.accepted) {
+          showRejectedFindModal({ thumb, classification });
+          return;
+        }
+        completeFind(classification.elKey, thumb, true, classification, photoHash);
+      }
+    );
   };
   img.onerror = () => toast('Unreadable image', 'The Realm could not decode that photo.');
   img.src = dataUrl;
 }
 
-$('harvestBtn').addEventListener('click', () => {
-  sfx.click();
+function openFieldLens() {
   openLiveLensModal({
     modalBox: $('modalBox'),
     openModal,
@@ -3067,14 +3150,27 @@ $('harvestBtn').addEventListener('click', () => {
     onCaptureDataUrl: processCapturedDataUrl,
     onChooseFileFallback: () => $('fileInput').click(),
     async classifyPreviewFrame(canvas, dataUrl) {
-      const res = await classifySpecimenImage(canvas, dataUrl);
+      const res = await classifySpecimenImage(canvas, dataUrl, { waitForAi: false });
+      if (!res.accepted) {
+        const hint = res.topLabel ? `sees: ${res.topLabel}` : 'aim at nature';
+        return { accepted: false, text: `No Specimen (${hint})` };
+      }
       const el = ELEMENTS[res.elKey];
-      return res.method === 'ai'
-        ? `Live Guess: ${el.stat} (${res.label})`
-        : `Live Tone: ${el.name.split(/[\s,]+/)[0]} (${el.stat})`;
+      const pct = Number.isFinite(res.score) ? ` ${Math.round(res.score * 100)}%` : '';
+      return {
+        accepted: true,
+        text: res.method === 'ai'
+          ? `Specimen Spotted: ${el.stat} (${res.label}${pct})`
+          : `Textured Specimen: ${el.name.split(/[\s,]+/)[0]} (${el.stat})`,
+      };
     },
     sfx,
   });
+}
+
+$('harvestBtn').addEventListener('click', () => {
+  sfx.click();
+  openFieldLens();
 });
 
 $('fileInput').addEventListener('change', (e) => {
@@ -3098,10 +3194,14 @@ $('btnForage').addEventListener('click', () => {
   }
   sfx.click();
   const elKey = pick(EL_KEYS);
-  runScan('forage', () => completeFind(elKey, null, false, { method: 'forage' }, null));
+  runScan(
+    'forage',
+    () => null,
+    () => completeFind(elKey, null, false, { method: 'forage' }, null)
+  );
 });
 
-async function runScan(mode, cb) {
+async function runScan(mode, cb, onDone) {
   const isLens = mode === 'lens';
   $('scanText').textContent = isLens ? 'Classifying on-device' : 'Foraging nearby undergrowth';
   $('scanDots').textContent = '.';
@@ -3116,15 +3216,25 @@ async function runScan(mode, cb) {
   }, 200);
 
   const minDelayMs = prefersReducedMotion() ? 150 : isLens ? 480 : 320;
+  let result;
+  let failed = false;
   try {
-    await Promise.all([new Promise((r) => setTimeout(r, minDelayMs)), Promise.resolve().then(() => cb())]);
+    const [, out] = await Promise.all([
+      new Promise((r) => setTimeout(r, minDelayMs)),
+      Promise.resolve().then(() => cb()),
+    ]);
+    result = out;
   } catch (err) {
+    failed = true;
     console.warn('Harvest scan error:', err);
   } finally {
     clearInterval(iv);
     $('scanZone').classList.add('hidden');
     $('harvestBtn').disabled = false;
     $('btnForage').disabled = S ? getRemainingForages(S, getLocalDateKey()) <= 0 : false;
+  }
+  if (!failed && typeof onDone === 'function') {
+    onDone(result);
   }
 }
 
@@ -3246,6 +3356,41 @@ function showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb,
     sfx.click();
     closeModal();
     scheduleTimer(maybeOpenAlloc, 180);
+  });
+}
+
+function showRejectedFindModal({ thumb, classification }) {
+  sfx.hurt();
+  const box = $('modalBox');
+  const reasonNote = describeRejectedFind(classification);
+  const confidenceTag = Number.isFinite(classification?.foragingProb) && classification?.method === 'ai'
+    ? `Nature Match: ${Math.round(classification.foragingProb * 100)}%`
+    : 'No XP or Shards Awarded';
+
+  box.innerHTML = `<div style="text-align:center;">
+    <div class="hud-font" style="font-size:10.5px;color:var(--crimson);">FIELD LENS REJECTED</div>
+    <h2 id="modalTitle" class="pixel-h" style="font-size:1.35rem;margin:4px 0;">No Foraging Specimen Detected</h2>
+    <div style="display:flex;justify-content:center;align-items:center;gap:12px;margin:10px 0;">
+      <img class="px-ico" style="width:64px;height:64px;border:3px solid var(--crimson);background:var(--parchment-inset);padding:4px;" src="${getPixelIconDataURL('lock', 4)}" alt="No specimen">
+      ${thumb ? `<img style="width:64px;height:64px;object-fit:cover;border:3px solid var(--ink);" src="${esc(thumb)}" alt="Rejected capture">` : ''}
+    </div>
+    <p style="font-size:13px;margin-bottom:8px;">${reasonNote}</p>
+    <div class="hud-font" style="font-size:11px;color:var(--ink-muted);margin-bottom:10px;">${esc(confidenceTag)} | Tip: Look for tree bark, green leaves, wild stones, blossoms, or fungi (or use Camp Forage).</div>
+    <div style="display:flex;gap:8px;">
+      <button type="button" class="px-btn green" id="btnRejectRetry" style="flex:1;">Retake Specimen</button>
+      <button type="button" class="px-btn wood" id="btnRejectClose" style="flex:1;">Return to Glade</button>
+    </div>
+  </div>`;
+
+  openModal({ locked: true });
+  $('btnRejectRetry').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+    openFieldLens();
+  });
+  $('btnRejectClose').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
   });
 }
 

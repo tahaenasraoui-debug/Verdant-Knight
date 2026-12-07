@@ -1953,7 +1953,10 @@ export function getClaimableBountyCount(state, dateKey = getLocalDateKey()) {
   return evaluateDailyBounties(state, dateKey).filter((b) => b.done && !b.claimed).length;
 }
 
-/* ---------------- Vision Label Mapping & Color Fallback ---------------- */
+/* ---------------- Vision Label Mapping & Zero-Shot Classification ---------------- */
+const NON_NATURE_COMPOUND_LABELS =
+  /\b(?:swimming\s+trunks|bathing\s+trunks|timber\s+wolf|wood\s+rabbit|wood\s+pussy|lawn\s+mower|lawn\s+cart|garden\s+cart|wheelbarrow|barrow|sea\s+cucumber|cairn\s+terrier|rock\s+crab|rock\s+lobster|rock\s+beauty|rock\s+python|chrysanthemum\s+dog|tibetan\s+terrier|grass\s+snake|sand\s+viper|vine\s+snake|cliff\s+dwelling|bee\s+eater)\b/i;
+
 const LABEL_RULES = [
   [
     'fungus',
@@ -1973,12 +1976,21 @@ const LABEL_RULES = [
   ],
   [
     'bloom',
-    /\b(?:dais(?:y|ies)|lady(?:'?s)?[- ]slippers?|ladyslippers?|rapeseed|rose\s?hips?|hip|sunflowers?|dandelions?|popp(?:y|ies)|tulips?|orchids?|roses?|lil(?:y|ies)|lotus(?:es)?|lavender|iris(?:es)?|marigolds?|hibiscus|thistles?|bluebells?|foxgloves?|violets?|peon(?:y|ies)|daffodils?|magnolias?|chrysanthemums?|flowers?|wildflowers?|flowerpots?|petals?|blooms?|blossoms?|bouquets?|(?:straw|black|blue|rasp|cran|elder|mul)?berr(?:y|ies)|pomegranates?|figs?|ladybugs?|ladybeetles?|lady beetles?|ladybirds?|monarchs?|butterfl(?:y|ies)|admirals?|ringlets?|lycaenids?|bees?|honeybees?|bumblebees?)\b/i,
+    /\b(?:dais(?:y|ies)|lady(?:'?s)?[- ]slippers?|ladyslippers?|rapeseed|rose\s?hips?|sunflowers?|dandelions?|popp(?:y|ies)|tulips?|orchids?|roses?|lil(?:y|ies)|lotus(?:es)?|lavender|iris(?:es)?|marigolds?|hibiscus|thistles?|bluebells?|foxgloves?|violets?|peon(?:y|ies)|daffodils?|magnolias?|chrysanthemums?|flowers?|wildflowers?|flowerpots?|petals?|blooms?|blossoms?|bouquets?|(?:straw|black|blue|rasp|cran|elder|mul)?berr(?:y|ies)|pomegranates?|figs?|ladybugs?|ladybeetles?|lady beetles?|ladybirds?|monarchs?|butterfl(?:y|ies)|admirals?|ringlets?|lycaenids?|bees?|honeybees?|bumblebees?)\b/i,
   ],
 ];
 
+export const ZERO_SHOT_THRESHOLDS = {
+  minForagingProb: 0.6,
+  minElProb: 0.28,
+  minPosSim: 0.185,
+  minMargin: 0.02,
+  logitScale: 100,
+};
+
 export function mapLabelToElement(label) {
   if (typeof label !== 'string' || !label.trim()) return null;
+  if (NON_NATURE_COMPOUND_LABELS.test(label)) return null;
   for (const [elKey, pattern] of LABEL_RULES) {
     if (pattern.test(label)) return elKey;
   }
@@ -1994,16 +2006,270 @@ export function describeFindSource(byCamera, classification) {
     const pct = Number.isFinite(classification.score)
       ? ` · ${Math.round(classification.score * 100)}%`
       : '';
-    return `Analyzed on-device by MobileNetV4 (${label}${pct}).`;
+    const engineName = classification.engine === 'mobilenet' ? 'MobileNetV4' : 'MobileCLIP Vision';
+    return `Analyzed on-device by ${engineName} (${label}${pct}).`;
   }
   if (classification && classification.reason === 'unmatched') {
     const top = classification.topLabel ? ` (top guess: "${esc(classification.topLabel)}")` : '';
-    return `Classified via color-heuristic fallback: MobileNetV4 found no matching nature label${top}.`;
+    return `Classified via offline texture lens: Vision AI found no matching nature label${top}.`;
   }
   if (classification && classification.reason === 'error') {
-    return 'Classified via color-heuristic fallback: MobileNetV4 inference failed.';
+    return 'Classified via offline texture lens: Vision AI inference failed.';
   }
-  return 'Classified via color-heuristic fallback (MobileNetV4 offline or unavailable).';
+  return 'Classified via offline texture lens (MobileCLIP AI offline or unavailable).';
+}
+
+export function describeRejectedFind(classification) {
+  const reason = classification?.reason || 'low-confidence';
+  if (reason === 'too-dark') {
+    return 'Frame is too dark to spot any natural detail. Step into brighter light and try again.';
+  }
+  if (reason === 'overexposed') {
+    return 'Frame is washed out or overexposed. Point away from glare or bright screens and try again.';
+  }
+  if (reason === 'blank-or-blurry') {
+    return 'Frame is too uniform or out of focus. Hold steady near textured bark, leaves, stones, blooms, or fungi.';
+  }
+  if (reason === 'flat-offline') {
+    return 'While offline, the Field Lens requires natural organic texture and contrast (plain walls, desks, and screens are ignored).';
+  }
+  if (reason === 'non-nature' && classification?.topLabel) {
+    return `MobileCLIP Vision saw "${esc(classification.topLabel)}" instead of a wild specimen. Point your lens at bark, foliage, stones, flowers, or fungi.`;
+  }
+  if (reason === 'non-nature') {
+    return 'No natural foraging specimen detected. Aim outdoors at bark, foliage, stones, flowers, or fungi.';
+  }
+  return 'No clear bark, foliage, stone, bloom, or mushroom stood out in that shot. Move closer to one specimen and try again.';
+}
+
+export function analyzePhotoTexture(rgba, width = 48, height = 48) {
+  const n = width * height;
+  if (!rgba || !rgba.length || width < 2 || height < 2 || rgba.length < n * 4) {
+    return {
+      usable: false,
+      reason: 'blank-or-blurry',
+      metrics: { meanLuma: 0, lumaStd: 0, meanSat: 0, edgeEnergy: 0, flatRatio: 1 },
+    };
+  }
+
+  const lumas = new Float32Array(n);
+  let sumL = 0;
+  let sumSat = 0;
+  for (let i = 0; i < n; i++) {
+    const off = i * 4;
+    const r = rgba[off] / 255;
+    const g = rgba[off + 1] / 255;
+    const b = rgba[off + 2] / 255;
+    const mx = Math.max(r, g, b);
+    const mn = Math.min(r, g, b);
+    const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    lumas[i] = l;
+    sumL += l;
+    sumSat += mx > 0 ? (mx - mn) / mx : 0;
+  }
+
+  const meanLuma = sumL / n;
+  const meanSat = sumSat / n;
+  let varL = 0;
+  let edgeSum = 0;
+  let edgeCount = 0;
+  let flatPairs = 0;
+  let hPairs = 0;
+
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const idx = y * width + x;
+      const dl = lumas[idx] - meanLuma;
+      varL += dl * dl;
+      if (x + 1 < width) {
+        edgeSum += Math.abs(lumas[idx] - lumas[idx + 1]);
+        edgeCount++;
+        const a = idx * 4;
+        const b = (idx + 1) * 4;
+        const maxDiff = Math.max(
+          Math.abs(rgba[a] - rgba[b]),
+          Math.abs(rgba[a + 1] - rgba[b + 1]),
+          Math.abs(rgba[a + 2] - rgba[b + 2])
+        );
+        if (maxDiff < 6) flatPairs++;
+        hPairs++;
+      }
+      if (y + 1 < height) {
+        edgeSum += Math.abs(lumas[idx] - lumas[idx + width]);
+        edgeCount++;
+      }
+    }
+  }
+
+  const lumaStd = Math.sqrt(varL / n);
+  const edgeEnergy = edgeCount > 0 ? edgeSum / edgeCount : 0;
+  const flatRatio = hPairs > 0 ? flatPairs / hPairs : 1;
+  const metrics = {
+    meanLuma: +meanLuma.toFixed(4),
+    lumaStd: +lumaStd.toFixed(4),
+    meanSat: +meanSat.toFixed(4),
+    edgeEnergy: +edgeEnergy.toFixed(4),
+    flatRatio: +flatRatio.toFixed(4),
+  };
+
+  let usable = true;
+  let reason = 'ok';
+  if (meanLuma < 0.055 && lumaStd < 0.045) {
+    usable = false;
+    reason = 'too-dark';
+  } else if (meanLuma > 0.92 && meanSat < 0.12 && lumaStd < 0.06) {
+    usable = false;
+    reason = 'overexposed';
+  } else if (lumaStd < 0.032 || edgeEnergy < 0.018) {
+    usable = false;
+    reason = 'blank-or-blurry';
+  }
+
+  return { usable, reason, metrics };
+}
+
+export function evaluateZeroShotEmbedding(
+  imageEmbed,
+  prompts,
+  { texture = null, thresholds = {} } = {}
+) {
+  if (texture && !texture.usable) {
+    return {
+      accepted: false,
+      method: 'ai',
+      engine: 'mobileclip',
+      reason: texture.reason,
+      elKey: null,
+      label: null,
+      score: 0,
+      topLabel: texture.reason,
+    };
+  }
+  if (!imageEmbed || !imageEmbed.length || !Array.isArray(prompts) || !prompts.length) {
+    return {
+      accepted: false,
+      method: 'ai',
+      engine: 'mobileclip',
+      reason: 'low-confidence',
+      elKey: null,
+      label: null,
+      score: 0,
+      topLabel: null,
+    };
+  }
+
+  const cfg = { ...ZERO_SHOT_THRESHOLDS, ...thresholds };
+  const dim = imageEmbed.length;
+  let normSq = 0;
+  for (let i = 0; i < dim; i++) normSq += imageEmbed[i] * imageEmbed[i];
+  const invNorm = normSq > 0 ? 1 / Math.sqrt(normSq) : 0;
+  if (invNorm === 0) {
+    return {
+      accepted: false,
+      method: 'ai',
+      engine: 'mobileclip',
+      reason: 'low-confidence',
+      elKey: null,
+      label: null,
+      score: 0,
+      topLabel: null,
+    };
+  }
+
+  const sims = new Float64Array(prompts.length);
+  let maxScaled = -Infinity;
+  for (let p = 0; p < prompts.length; p++) {
+    const pv = prompts[p].vec;
+    let s = 0;
+    const len = Math.min(dim, pv?.length || 0);
+    for (let i = 0; i < len; i++) {
+      s += imageEmbed[i] * invNorm * pv[i];
+    }
+    sims[p] = s;
+    const scaled = s * cfg.logitScale;
+    if (scaled > maxScaled) maxScaled = scaled;
+  }
+
+  const exps = new Float64Array(prompts.length);
+  let expSum = 0;
+  for (let p = 0; p < prompts.length; p++) {
+    const e = Math.exp(sims[p] * cfg.logitScale - maxScaled);
+    exps[p] = e;
+    expSum += e;
+  }
+
+  let foragingProb = 0;
+  const elProbs = { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 };
+  let bestPos = { sim: -Infinity, prob: 0, label: '', el: null };
+  let bestNeg = { sim: -Infinity, prob: 0, label: '' };
+  const bestPosByEl = {};
+
+  for (let p = 0; p < prompts.length; p++) {
+    const pr = prompts[p];
+    const sim = sims[p];
+    const prob = expSum > 0 ? exps[p] / expSum : 0;
+    if (pr.kind === 'nature' && pr.el) {
+      foragingProb += prob;
+      elProbs[pr.el] = (elProbs[pr.el] || 0) + prob;
+      if (sim > bestPos.sim) bestPos = { sim, prob, label: pr.label, el: pr.el };
+      if (!bestPosByEl[pr.el] || sim > bestPosByEl[pr.el].sim) {
+        bestPosByEl[pr.el] = { sim, prob, label: pr.label, el: pr.el };
+      }
+    } else if (sim > bestNeg.sim) {
+      bestNeg = { sim, prob, label: pr.label };
+    }
+  }
+
+  let topEl = EL_KEYS[0];
+  let topElProb = -1;
+  for (const elKey of EL_KEYS) {
+    const prob = elProbs[elKey] || 0;
+    if (prob > topElProb) {
+      topElProb = prob;
+      topEl = elKey;
+    }
+  }
+
+  const margin = bestPos.sim - bestNeg.sim;
+  const chosenPrompt = bestPosByEl[topEl] || bestPos;
+  const accepted =
+    foragingProb >= cfg.minForagingProb &&
+    topElProb >= cfg.minElProb &&
+    bestPos.sim >= cfg.minPosSim &&
+    margin >= cfg.minMargin;
+
+  if (accepted) {
+    return {
+      accepted: true,
+      method: 'ai',
+      engine: 'mobileclip',
+      elKey: topEl,
+      label: chosenPrompt.label,
+      score: +foragingProb.toFixed(4),
+      elScore: +topElProb.toFixed(4),
+      sim: +bestPos.sim.toFixed(4),
+      topLabel: chosenPrompt.label,
+      topNegLabel: bestNeg.label || null,
+      margin: +margin.toFixed(4),
+    };
+  }
+
+  return {
+    accepted: false,
+    method: 'ai',
+    engine: 'mobileclip',
+    reason: bestNeg.sim >= bestPos.sim ? 'non-nature' : 'low-confidence',
+    elKey: null,
+    label: null,
+    score: +(Number.isFinite(bestNeg.prob) ? bestNeg.prob : 0).toFixed(4),
+    topLabel: bestNeg.label || null,
+    bestNatureLabel: bestPos.label || null,
+    foragingProb: +foragingProb.toFixed(4),
+    elScore: +Math.max(0, topElProb).toFixed(4),
+    posSim: Number.isFinite(bestPos.sim) ? +bestPos.sim.toFixed(4) : 0,
+    negSim: Number.isFinite(bestNeg.sim) ? +bestNeg.sim.toFixed(4) : 0,
+    margin: Number.isFinite(margin) ? +margin.toFixed(4) : 0,
+  };
 }
 
 export function classifyPixelsFallback(data, rng = Math.random) {
@@ -2064,4 +2330,37 @@ export function classifyPixelsFallback(data, rng = Math.random) {
     }
   }
   return best;
+}
+
+export function classifyPixelsWithGate(rgba, width = 48, height = 48, rng = Math.random) {
+  const texture = analyzePhotoTexture(rgba, width, height);
+  if (!texture.usable) {
+    return {
+      accepted: false,
+      method: 'fallback',
+      reason: texture.reason,
+      elKey: null,
+      topLabel: texture.reason,
+      texture,
+    };
+  }
+  const { flatRatio, edgeEnergy, meanSat } = texture.metrics;
+  if (flatRatio > 0.6 || edgeEnergy < 0.045 || (meanSat < 0.1 && edgeEnergy < 0.075)) {
+    return {
+      accepted: false,
+      method: 'fallback',
+      reason: 'flat-offline',
+      elKey: null,
+      topLabel: 'flat or monochrome surface',
+      texture,
+    };
+  }
+  const elKey = classifyPixelsFallback(rgba, rng);
+  return {
+    accepted: true,
+    elKey,
+    method: 'fallback',
+    reason: 'offline',
+    texture,
+  };
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'verdant-knight-shell-v8';
+const CACHE_NAME = 'verdant-knight-shell-v9';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const SHELL_ASSETS = [
   './audio-engine.js',
   './ui-map.js',
   './ui-lens.js',
+  './vision-prompts.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',

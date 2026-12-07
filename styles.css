@@ -1554,6 +1554,17 @@ select:focus-visible {
   inset: 14%;
   border: 2px dashed rgba(255, 226, 122, 0.85);
   pointer-events: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lens-reticle.locked {
+  border: 3px solid #72e65d;
+  box-shadow: inset 0 0 14px rgba(114, 230, 93, 0.28), 0 0 10px rgba(114, 230, 93, 0.35);
+}
+
+.lens-reticle.rejected {
+  border: 2px dashed #f27c9d;
+  box-shadow: inset 0 0 12px rgba(242, 124, 157, 0.22);
 }
 
 .lens-fallback-msg {
