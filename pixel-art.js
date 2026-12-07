@@ -8,6 +8,14 @@
  */
 import { CLASSES, HERBARIUM, heroTitle, getHerbariumProgress } from './game-logic.js';
 
+export const HERO_SPRITES = {
+  oak: 'art/px-hero-oak.png',
+  wind: 'art/px-hero-wind.png',
+  earth: 'art/px-hero-earth.png',
+  wild: 'art/px-hero-wild.png',
+  marrow: 'art/px-hero-marrow.png',
+};
+
 export const WOODLAND_PALETTE = {
   outline: '#24140e',
   woodDark: '#3f2210',
@@ -1496,35 +1504,145 @@ export function getSpeciesPlateDataURL(speciesId, discovered = true, pixelScale 
   return url;
 }
 
-/* ---------------- 32x36 Animated Pixel Knight Renderer ---------------- */
-export function drawPixelKnight(ctx, originX, originY, scale, avatar, equipped = {}, anim = {}) {
-  if (!ctx || typeof ctx.fillRect !== 'function') return;
+/* ---------------- 64x64 Crisp Class Hero Sprite + Layer Renderer ---------------- */
+let _heroFlashCanvas = null;
 
+function drawHeroFallback(P, ctx, scale, originX, originY, breathY, vicHop, lungeX, walkStep, guardBrace, avatar, equipped) {
   const skin = avatar?.skin || '#c98d5f';
-  const skinDark = shadeHex(skin, -28);
   const hairCol = avatar?.hairColor || '#5a3a1e';
-  const hairLight = shadeHex(hairCol, 28);
-  const hairDark = shadeHex(hairCol, -26);
-  const hairIdx = Number.isInteger(avatar?.hair) ? avatar.hair : 1;
-  const paintIdx = Number.isInteger(avatar?.paint) ? avatar.paint : 0;
-
   const barkT = equipped.bark || 0;
   const leafT = equipped.leaf || 0;
-  const stoneT = equipped.stone || 0;
-  const bloomT = equipped.bloom || 0;
-  const fungusT = equipped.fungus || 0;
+  ctx.fillStyle = 'rgba(20, 12, 8, 0.35)';
+  ctx.fillRect(Math.round(originX + (8 + lungeX) * scale), Math.round(originY + 33 * scale), Math.round(16 * scale), Math.round(2 * scale));
+  P(10, 5, 12, 11, WOODLAND_PALETTE.outline);
+  P(11, 6, 10, 9, skin);
+  P(10, 4, 12, 4, WOODLAND_PALETTE.outline);
+  P(11, 5, 10, 3, hairCol);
+  P(13, 10, 2, 2, WOODLAND_PALETTE.outline);
+  P(17, 10, 2, 2, WOODLAND_PALETTE.outline);
+  P(9, 15, 14, 13, WOODLAND_PALETTE.outline);
+  P(10, 16, 12, 11, leafT >= 2 ? '#2d7a36' : '#3b7338');
+  P(10, 27 + (walkStep > 0 ? -1 : 0), 5, 7, WOODLAND_PALETTE.outline);
+  P(17, 27 + (walkStep < 0 ? -1 : 0), 5, 7, WOODLAND_PALETTE.outline);
+  P(11, 28, 3, 5, barkT >= 1 ? '#7d4d24' : '#4d2b16');
+  P(18, 28, 3, 5, barkT >= 1 ? '#7d4d24' : '#4d2b16');
+  if (guardBrace > 0) {
+    P(4, 16, 5, 8, WOODLAND_PALETTE.outline);
+  }
+}
+
+function drawRelicAndBannerEffects(ctx, originX, originY, scale, avatar, equipped, anim) {
+  const step = Math.max(1, Math.round(scale * 0.5));
+  const breathY = anim.state === 'idle' ? (Math.floor((anim.tick || 0) / 22) % 2) : 0;
+  const vicHop = anim.state === 'victory' ? (Math.floor((anim.tick || 0) / 10) % 2 ? -2 : 0) : 0;
+  const lungeX = anim.state === 'attack' ? 3 : anim.state === 'hurt' ? -2 : 0;
+  const tick = anim.tick || 0;
+
+  const R = (vx, vy, w, h, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(
+      Math.round(originX + (vx + lungeX) * scale),
+      Math.round(originY + (vy + breathY + vicHop) * scale),
+      Math.max(1, Math.round(w * scale)),
+      Math.max(1, Math.round(h * scale))
+    );
+  };
+
+  // Optional Heraldry Banner behind hero on workshop / preview cards
+  if (anim.showBanner) {
+    const poleX = -5;
+    const clothCol = avatar?.skin || '#d99a1e';
+    const clothShade = shadeHex(clothCol, -36);
+    const crestCol = avatar?.hairColor || '#ffe27a';
+    const finial = Number.isInteger(avatar?.hair) ? avatar.hair : 1;
+    const wave = Math.floor(tick / 14) % 2;
+
+    // Carved wooden pole
+    R(poleX, 4, 2, 30, WOODLAND_PALETTE.outline);
+    R(poleX, 5, 1, 28, '#9e6234');
+    // Brass finial variations (0: Spear, 1: Oak Leaf, 2: Sun Star, 3: Crown)
+    R(poleX - 1, 2, 4, 3, WOODLAND_PALETTE.outline);
+    R(poleX, 3, 2, 2, finial === 2 ? '#ffe27a' : finial === 1 ? '#4cab42' : crestCol);
+    // Pennant banner cloth
+    R(poleX + 1, 6, 7 + wave, 11, WOODLAND_PALETTE.outline);
+    R(poleX + 1, 7, 6 + wave, 9, clothCol);
+    R(poleX + 1, 13, 5 + wave, 3, clothShade);
+    // Crest emblem centered on banner
+    R(poleX + 3, 9, 3, 3, crestCol);
+  }
+
+  // Floating Trail Sigil (paint index 1..3)
+  const paintIdx = Number.isInteger(avatar?.paint) ? avatar.paint : 0;
+  if (paintIdx > 0) {
+    const sy = 6 + Math.round(Math.sin(tick * 0.08) * 1.2);
+    const sigCol = paintIdx === 1 ? '#e5b344' : paintIdx === 2 ? '#96db5a' : '#b7d4e6';
+    R(26, sy, 3, 3, WOODLAND_PALETTE.outline);
+    R(27, sy + 1, 1, 1, sigCol);
+  }
+
+  // Subtle orbiting Tier I-III Relic Sparks (drawn crisp without cluttering sprite)
+  const auraCol = avatar?.hairColor || '#ffe27a';
+  if ((equipped.bark || 0) >= 1) R(2, 24, 2, 2, '#e5b344');
+  if ((equipped.leaf || 0) >= 1) R(28, 12 + (Math.floor(tick / 12) % 2), 2, 2, '#4cab42');
+  if ((equipped.stone || 0) >= 1) R(27, 22, 2, 2, '#7da0b5');
+  if ((equipped.bloom || 0) >= 1) R(14, 2, 3, 2, equipped.bloom >= 3 ? '#ffe27a' : auraCol);
+  if ((equipped.fungus || 0) >= 1) R(6, 28 - (Math.floor(tick / 16) % 2), 2, 2, '#96db5a');
+  return step;
+}
+
+export function drawPixelKnight(ctx, originX, originY, scale, avatar, equipped = {}, anim = {}) {
+  if (!ctx || typeof ctx.fillRect !== 'function') return;
 
   const state = anim.state || 'idle';
   const tick = Number.isFinite(anim.tick) ? anim.tick : 0;
   const flashWhite = Boolean(anim.flash);
-
-  // Subtle idle breathing / combat offsets in virtual pixels
   const breathY = state === 'idle' ? (Math.floor(tick / 20) % 2) : 0;
   const walkStep = state === 'walk' ? (Math.floor(tick / 8) % 2 ? 1 : -1) : 0;
   const lungeX = state === 'attack' ? 3 : state === 'hurt' ? -2 : 0;
   const guardBrace = state === 'guard' ? 1 : 0;
   const vicHop = state === 'victory' ? (Math.floor(tick / 10) % 2 ? -2 : 0) : 0;
 
+  const heroImg = anim.heroImg;
+  if (heroImg && heroImg.complete && heroImg.naturalWidth > 0 && typeof ctx.drawImage === 'function') {
+    // Ground contact shadow aligned neatly beneath 64x64 hero sprite
+    ctx.fillStyle = 'rgba(20, 12, 8, 0.35)';
+    ctx.fillRect(
+      Math.round(originX + (7 + lungeX) * scale),
+      Math.round(originY + 33 * scale),
+      Math.round(18 * scale),
+      Math.max(2, Math.round(2 * scale))
+    );
+
+    drawRelicAndBannerEffects(ctx, originX, originY, scale, avatar, equipped, anim);
+
+    const drawSize = Math.round(32 * scale);
+    const dx = Math.round(originX + lungeX * scale);
+    const dy = Math.round(originY + (3 + breathY + vicHop + (guardBrace ? 1 : 0)) * scale);
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(heroImg, dx, dy, drawSize, drawSize);
+
+    if (flashWhite && typeof document !== 'undefined') {
+      if (!_heroFlashCanvas) {
+        _heroFlashCanvas = document.createElement('canvas');
+        _heroFlashCanvas.width = 64;
+        _heroFlashCanvas.height = 64;
+      }
+      const fctx = _heroFlashCanvas.getContext('2d');
+      fctx.clearRect(0, 0, 64, 64);
+      fctx.imageSmoothingEnabled = false;
+      fctx.drawImage(heroImg, 0, 0, 64, 64);
+      fctx.globalCompositeOperation = 'source-in';
+      fctx.fillStyle = '#fff9ea';
+      fctx.fillRect(0, 0, 64, 64);
+      fctx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(_heroFlashCanvas, dx, dy, drawSize, drawSize);
+    }
+    ctx.imageSmoothingEnabled = prevSmooth;
+    return;
+  }
+
+  // Fallback for Node unit tests or before raster sprite finishes loading
   const P = (vx, vy, w, h, col) => {
     ctx.fillStyle = flashWhite ? '#fff9ea' : col;
     ctx.fillRect(
@@ -1534,176 +1652,19 @@ export function drawPixelKnight(ctx, originX, originY, scale, avatar, equipped =
       Math.round(h * scale)
     );
   };
-
-  // Ground contact shadow (not shifted vertically)
-  ctx.fillStyle = 'rgba(20, 12, 8, 0.35)';
-  ctx.fillRect(Math.round(originX + (8 + lungeX) * scale), Math.round(originY + 33 * scale), Math.round(16 * scale), Math.round(2 * scale));
-
-  // 1. Cloak / Mantle behind knight
-  const capeCol = leafT >= 3 ? '#1c5a2b' : leafT === 2 ? '#2d7a36' : '#6b3e1e';
-  const capeTrim = leafT >= 3 ? '#e5b344' : leafT >= 2 ? '#4cab42' : '#4a2a12';
-  const sway = Math.floor(tick / 14) % 2;
-  P(8 - sway, 15, 16 + sway, 14, WOODLAND_PALETTE.outline);
-  P(9 - sway, 16, 14 + sway, 12, capeCol);
-  P(9 - sway, 26, 14 + sway, 2, capeTrim);
-
-  // 2. Boots & Greaves (with walk stride & Bark Tier I greaves)
-  const lFootY = 27 + (walkStep > 0 ? -1 : 0);
-  const rFootY = 27 + (walkStep < 0 ? -1 : 0);
-  const bootCol = barkT >= 1 ? '#7d4d24' : '#4d2b16';
-  const bootLight = barkT >= 1 ? '#b0783f' : '#734222';
-  P(10, lFootY, 5, 7, WOODLAND_PALETTE.outline);
-  P(17, rFootY, 5, 7, WOODLAND_PALETTE.outline);
-  P(11, lFootY + 1, 3, 5, bootCol);
-  P(18, rFootY + 1, 3, 5, bootCol);
-  P(11, lFootY + 1, 3, 2, barkT >= 1 ? WOODLAND_PALETTE.leafBright : bootLight);
-  P(18, rFootY + 1, 3, 2, barkT >= 1 ? WOODLAND_PALETTE.leafBright : bootLight);
-  P(11, lFootY + 4, 3, 2, '#3b2010');
-  P(18, rFootY + 4, 3, 2, '#3b2010');
-
-  // 3. Torso Tunic / Ironwood / Sylvan Plate
-  const torsoBase = barkT >= 3 ? '#3b7338' : barkT >= 2 ? '#7a4b25' : '#2d7a36';
-  const torsoHi = barkT >= 3 ? '#74b856' : barkT >= 2 ? '#a86f38' : '#4cab42';
-  P(9, 15, 14, 13, WOODLAND_PALETTE.outline);
-  P(10, 16, 12, 11, torsoBase);
-  P(11, 16, 10, 4, torsoHi);
-  // Pauldrons at T2/T3
-  if (barkT >= 2) {
-    P(7, 15, 4, 5, WOODLAND_PALETTE.outline);
-    P(21, 15, 4, 5, WOODLAND_PALETTE.outline);
-    P(8, 16, 3, 3, barkT >= 3 ? WOODLAND_PALETTE.goldMid : '#9e6234');
-    P(21, 16, 3, 3, barkT >= 3 ? WOODLAND_PALETTE.goldMid : '#9e6234');
-  }
-  // Belt + Sash
-  P(10, 24, 12, 2, fungusT >= 1 ? '#5a8f29' : '#3f2210');
-  P(15, 24, 2, 2, WOODLAND_PALETTE.goldBright);
-
-  // Bloom Charm / Amulet on chest
-  if (bloomT >= 1) {
-    P(14, 17, 4, 4, WOODLAND_PALETTE.outline);
-    P(15, 18, 2, 2, bloomT >= 2 ? '#ff9922' : '#ffe27a');
-  }
-
-  // 4. Arms (+ Leaf Wraps bracers)
-  P(7, 17 + guardBrace, 3, 7, WOODLAND_PALETTE.outline);
-  P(22, 17, 3, 7, WOODLAND_PALETTE.outline);
-  P(8, 18 + guardBrace, 2, 4, leafT >= 1 ? '#369648' : '#25612c');
-  P(22, 18, 2, 4, leafT >= 1 ? '#369648' : '#25612c');
-  P(8, 22 + guardBrace, 2, 2, skin);
-  P(22, 22, 2, 2, skin);
-
-  // 5. Left-side Shield (Wood / Mycelium Shield T2 / Spore-Mother Aegis T3)
-  if (fungusT >= 2 || guardBrace > 0) {
-    const sx = 3;
-    const sy = 16 + guardBrace;
-    P(sx, sy, 6, 9, WOODLAND_PALETTE.outline);
-    const shCore = fungusT >= 3 ? '#5a8f29' : fungusT === 2 ? '#7b4c29' : '#6b3e1e';
-    const shTrim = fungusT >= 3 ? '#b5f558' : '#e5b344';
-    P(sx + 1, sy + 1, 4, 7, shCore);
-    P(sx + 1, sy + 1, 4, 1, shTrim);
-    P(sx + 2, sy + 3, 2, 3, fungusT >= 2 ? '#ffe27a' : shTrim);
-  }
-
-  // 6. Head & Expressive Face
-  P(10, 5, 12, 11, WOODLAND_PALETTE.outline);
-  P(11, 6, 10, 9, skin);
-  P(11, 13, 10, 2, skinDark);
-  // Heroic eyes (closer spacing + 2px iris + top sparkle pixel)
-  P(13, 10, 2, 2, WOODLAND_PALETTE.outline);
-  P(17, 10, 2, 2, WOODLAND_PALETTE.outline);
-  P(13, 10, 1, 1, WOODLAND_PALETTE.white);
-  P(17, 10, 1, 1, WOODLAND_PALETTE.white);
-  // Subtle warm cheek & mouth
-  P(11, 12, 2, 1, shadeHex(skin, -18));
-  P(19, 12, 2, 1, shadeHex(skin, -18));
-  P(15, 13, 2, 1, shadeHex(skinDark, -25));
-
-  // Trail markings
-  if (paintIdx === 1) {
-    // Mud Smear
-    P(11, 11, 2, 2, '#6b3e1e');
-    P(19, 11, 2, 2, '#6b3e1e');
-  } else if (paintIdx === 2) {
-    // Leaf Runic glowing sigil
-    P(15, 7, 2, 2, '#7ce85b');
-  } else if (paintIdx === 3) {
-    // Ash war stripes
-    P(11, 11, 3, 1, '#c9c9c9');
-    P(18, 11, 3, 1, '#c9c9c9');
-  }
-
-  // 7. Hairstyle (sculpted bangs & side locks)
-  P(10, 4, 12, 4, WOODLAND_PALETTE.outline);
-  P(11, 5, 10, 3, hairCol);
-  P(12, 5, 8, 1, hairLight);
-  P(11, 7, 3, 2, hairDark);
-  P(18, 7, 3, 2, hairDark);
-  if (hairIdx === 0) {
-    // Braids
-    P(9, 7, 3, 8, WOODLAND_PALETTE.outline);
-    P(20, 7, 3, 8, WOODLAND_PALETTE.outline);
-    P(10, 8, 1, 6, hairCol);
-    P(21, 8, 1, 6, hairCol);
-    P(10, 13, 1, 1, WOODLAND_PALETTE.goldMid);
-    P(21, 13, 1, 1, WOODLAND_PALETTE.goldMid);
-  } else if (hairIdx === 1) {
-    // Wild Shag
-    P(11, 3, 3, 2, hairDark);
-    P(16, 3, 4, 2, hairCol);
-    P(9, 7, 2, 5, hairDark);
-    P(21, 7, 2, 5, hairDark);
-  } else if (hairIdx === 2) {
-    // Ponytail
-    P(20, 5, 4, 6, WOODLAND_PALETTE.outline);
-    P(21, 6, 2, 5, hairCol);
-  }
-
-  // 8. Headgear: Briar Hood (leaf T2+) OR Bloom-Rune Circlet (bloom T3)
-  if (leafT >= 2) {
-    P(9, 3, 14, 4, WOODLAND_PALETTE.outline);
-    P(10, 4, 12, 2, '#2d7a36');
-    P(10, 4, 4, 2, '#4cab42');
-  }
-  if (bloomT >= 3) {
-    P(11, 4, 10, 3, WOODLAND_PALETTE.outline);
-    P(12, 5, 8, 1, WOODLAND_PALETTE.goldBright);
-    P(15, 4, 2, 2, '#e84c82');
-  }
-
-  // 9. Right-hand Weapon (dynamic tier & attack swing!)
-  const wSwingY = state === 'attack' ? 14 : state === 'victory' ? 10 : 18;
-  const wX = state === 'attack' ? 25 : 23;
-  if (stoneT >= 3) {
-    // Granite Greatsword
-    P(wX, wSwingY - 10, 4, 14, WOODLAND_PALETTE.outline);
-    P(wX + 1, wSwingY - 9, 2, 11, '#8eaebf');
-    P(wX + 1, wSwingY - 8, 1, 9, '#d8eef7');
-    P(wX - 1, wSwingY + 2, 6, 2, WOODLAND_PALETTE.goldMid);
-  } else if (stoneT === 2) {
-    // Basalt Mace
-    P(wX + 1, wSwingY - 4, 2, 8, WOODLAND_PALETTE.outline);
-    P(wX + 1, wSwingY - 3, 2, 6, '#7a4b25');
-    P(wX - 1, wSwingY - 8, 6, 5, WOODLAND_PALETTE.outline);
-    P(wX, wSwingY - 7, 4, 3, '#698599');
-  } else if (stoneT === 1) {
-    // Flint Dagger
-    P(wX, wSwingY - 4, 3, 7, WOODLAND_PALETTE.outline);
-    P(wX + 1, wSwingY - 3, 1, 5, '#b7d4e6');
-  } else {
-    // Trail Hardwood Staff
-    P(wX + 1, wSwingY - 6, 2, 14, WOODLAND_PALETTE.outline);
-    P(wX + 1, wSwingY - 5, 1, 12, '#9e6234');
-  }
+  drawHeroFallback(P, ctx, scale, originX, originY, breathY, vicHop, lungeX, walkStep, guardBrace, avatar, equipped);
+  drawRelicAndBannerEffects(ctx, originX, originY, scale, avatar, equipped, anim);
 }
 
 export function renderKnightCanvas(avatar, equipped = {}, scale = 4, anim = {}) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
-  c.width = 32 * scale;
+  const hasBanner = Boolean(anim?.showBanner);
+  c.width = (hasBanner ? 40 : 32) * scale;
   c.height = 36 * scale;
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
-  drawPixelKnight(ctx, 0, 0, scale, avatar, equipped, anim);
+  drawPixelKnight(ctx, hasBanner ? 7 * scale : 0, 0, scale, avatar, equipped, anim);
   return c;
 }
 
@@ -1713,7 +1674,7 @@ export function renderKnightDataURL(avatar, equipped = {}, scale = 4, anim = {})
 }
 
 /* ---------------- Walk Chronicle Postcard (640x380 PNG Export) ---------------- */
-export function renderChronicleCardCanvas(state, { streakDays = 0 } = {}) {
+export function renderChronicleCardCanvas(state, { streakDays = 0, heroImg = null, bgImg = null } = {}) {
   if (typeof document === 'undefined') return null;
   const c = document.createElement('canvas');
   c.width = 640;
@@ -1721,17 +1682,20 @@ export function renderChronicleCardCanvas(state, { streakDays = 0 } = {}) {
   const ctx = c.getContext('2d');
   ctx.imageSmoothingEnabled = false;
 
-  // Sky + Meadow Backdrop
-  const skyGrad = ctx.createLinearGradient(0, 0, 0, 260);
-  skyGrad.addColorStop(0, '#4d92d9');
-  skyGrad.addColorStop(1, '#a9e2f5');
-  ctx.fillStyle = skyGrad;
-  ctx.fillRect(14, 14, 612, 240);
-
-  ctx.fillStyle = '#386e48';
-  ctx.fillRect(14, 150, 612, 110);
-  ctx.fillStyle = '#53a644';
-  ctx.fillRect(14, 240, 612, 126);
+  // Sky + Meadow Backdrop (use painted glade backdrop if loaded)
+  if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+    ctx.drawImage(bgImg, 14, 14, 612, 352);
+  } else {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, 260);
+    skyGrad.addColorStop(0, '#4d92d9');
+    skyGrad.addColorStop(1, '#a9e2f5');
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(14, 14, 612, 240);
+    ctx.fillStyle = '#386e48';
+    ctx.fillRect(14, 150, 612, 110);
+    ctx.fillStyle = '#53a644';
+    ctx.fillRect(14, 240, 612, 126);
+  }
 
   // Outer carved oak border
   ctx.fillStyle = '#3f2210';
@@ -1751,8 +1715,8 @@ export function renderChronicleCardCanvas(state, { streakDays = 0 } = {}) {
   ctx.fillStyle = '#f6e7c1';
   ctx.fillRect(216, 40, 388, 300);
 
-  // Pixel Knight on Left
-  drawPixelKnight(ctx, 50, 146, 4, state.avatar, state.equipped, { state: 'victory', tick: 0 });
+  // Hero Sprite on Left
+  drawPixelKnight(ctx, 48, 174, 4, state.avatar, state.equipped, { state: 'victory', tick: 0, heroImg, showBanner: true });
 
   // Title & Identity Text
   const cls = CLASSES[state.cls] || CLASSES.oak;
@@ -1786,7 +1750,7 @@ export function renderChronicleCardCanvas(state, { streakDays = 0 } = {}) {
   if (!recent.length) {
     ctx.fillStyle = '#6b3e1e';
     ctx.font = '14px sans-serif';
-    ctx.fillText('No field specimens logged yet — step onto the trail!', 240, 232);
+    ctx.fillText('No field specimens logged yet, step onto the trail!', 240, 232);
   }
 
   ctx.fillStyle = '#8c4b1e';

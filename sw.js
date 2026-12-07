@@ -1,9 +1,10 @@
-const CACHE_NAME = 'verdant-knight-shell-v4';
+const CACHE_NAME = 'verdant-knight-shell-v7';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './game-logic.js',
+  './rpg-lore.js',
   './expedition-logic.js',
   './pixel-art.js',
   './pixel-world.js',
@@ -16,16 +17,27 @@ const SHELL_ASSETS = [
   './fonts/silkscreen-bold.woff2',
   './fonts/jakarta.woff2',
   './art/px-title-valley.png',
+  './art/px-forest-canopy.png',
+  './art/px-glade-day.png',
+  './art/px-glade-night.png',
   './art/px-portrait-oak.png',
   './art/px-portrait-wind.png',
   './art/px-portrait-earth.png',
   './art/px-portrait-wild.png',
   './art/px-portrait-marrow.png',
+  './art/px-hero-oak.png',
+  './art/px-hero-wind.png',
+  './art/px-hero-earth.png',
+  './art/px-hero-wild.png',
+  './art/px-hero-marrow.png',
   './art/px-boss-briar.png',
   './art/px-boss-golem.png',
   './art/px-boss-moth.png',
   './art/px-boss-spore.png',
   './art/px-boss-stag.png',
+  './art/px-npc-alden.png',
+  './art/px-npc-veyra.png',
+  './art/px-npc-orin.png',
 ];
 
 self.addEventListener('install', (event) => {

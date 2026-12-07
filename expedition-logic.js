@@ -17,6 +17,15 @@ import {
   totalLevel,
   unlockedTier,
 } from './game-logic.js';
+import {
+  BLADE_RANKS,
+  addShards,
+  ensureRpgState,
+  getRegionById,
+  hasCharm,
+  unlockCharm,
+  unlockLoreTablet,
+} from './rpg-lore.js';
 
 export const EXPEDITIONS = [
   {
@@ -160,7 +169,7 @@ export function getExpeditionDef(state, expeditionId, dateKey = getLocalDateKey(
 }
 
 export function computePlayerMaxHP(state) {
-  return 60 + statOf(state, 'bark') * 2 + statOf(state, 'fungus') * 2;
+  return 60 + statOf(state, 'bark') * 2 + statOf(state, 'fungus') * 2 + (hasCharm(state, 'stalwart_shell') ? 18 : 0);
 }
 
 function hasPerk(state, elKey, perkKey) {
@@ -183,18 +192,27 @@ function pickNextIntent(expedition, turn, rng) {
   return { ...template, preview };
 }
 
-export function createBattleState(state, expeditionId, dateKey = getLocalDateKey(), rng = Math.random) {
+export function createBattleState(state, expeditionId, dateKey = getLocalDateKey(), rng = Math.random, opts = {}) {
   const exp = getExpeditionDef(state, expeditionId, dateKey);
   if (!exp) return null;
 
+  const r = ensureRpgState(state);
+  const blade = BLADE_RANKS[r?.bladeRank || 0] || BLADE_RANKS[0];
   const maxHp = computePlayerMaxHP(state);
+  const startHp = Number.isFinite(opts.carryHp) ? clamp(Math.round(opts.carryHp), 1, maxHp) : maxHp;
   const trialDef = TRIALS.find((t) => t.id === expeditionId);
   const powerInfo = trialDef ? evaluateTrial(state, trialDef) : null;
-  const startThorns = hasPerk(state, 'bark', 'bramble') ? 3 : 0;
+  const startThorns = (hasPerk(state, 'bark', 'bramble') ? 3 : 0) + (hasCharm(state, 'thorns_bough') ? 3 : 0);
+  const startGuard = (hasPerk(state, 'bark', 'bramble') ? 4 : 0) + (hasCharm(state, 'stalwart_shell') ? 4 : 0);
+  const baseSoul =
+    (Number.isFinite(opts.startSoul) ? opts.startSoul : 0) +
+    (hasCharm(state, 'soul_catcher') ? 1 : 0) +
+    (hasCharm(state, 'kingsoul_sprout') ? 1 : 0);
 
   return {
     expeditionId: exp.id,
     isDaily: Boolean(exp.isDaily),
+    isSkirmish: false,
     name: exp.name,
     bossName: exp.bossName,
     bossTitle: exp.bossTitle,
@@ -206,13 +224,17 @@ export function createBattleState(state, expeditionId, dateKey = getLocalDateKey
     seal: exp.seal,
     recommendedPower: exp.recommendedPower,
     playerPower: powerInfo ? powerInfo.power : Math.round(totalLevel(state) * 10),
+    bladeRank: blade.rank,
+    bladeName: blade.name,
     turn: 1,
     status: 'fighting',
     player: {
-      hp: maxHp,
+      hp: startHp,
       maxHp,
-      guard: startThorns ? 4 : 0,
+      guard: startGuard,
       thorns: startThorns,
+      soul: clamp(baseSoul, 0, 6),
+      maxSoul: 6,
       evade: false,
       focus: false,
       poison: 0,
@@ -231,7 +253,74 @@ export function createBattleState(state, expeditionId, dateKey = getLocalDateKey
     intent: pickNextIntent(exp, 1, rng),
     log: [
       `Encountered ${exp.bossName}!`,
-      startThorns ? 'Brambleplate surrounds your knight with 3 Thorns.' : 'Read the boss intent and choose your stance.',
+      startThorns ? `Your thorns crest (+${startThorns} Thorns).` : 'Read the boss intent and choose your stance.',
+    ],
+    rewardsClaimed: false,
+  };
+}
+
+export function createSkirmishBattleState(state, regionId, opts = {}, rng = Math.random) {
+  const reg = getRegionById(regionId);
+  if (!reg?.skirmish) return null;
+
+  const sk = reg.skirmish;
+  const r = ensureRpgState(state);
+  const blade = BLADE_RANKS[r?.bladeRank || 0] || BLADE_RANKS[0];
+  const maxHp = computePlayerMaxHP(state);
+  const startHp = Number.isFinite(opts.carryHp) ? clamp(Math.round(opts.carryHp), 1, maxHp) : maxHp;
+  const startThorns = (hasPerk(state, 'bark', 'bramble') ? 3 : 0) + (hasCharm(state, 'thorns_bough') ? 3 : 0);
+  const startGuard = (hasPerk(state, 'bark', 'bramble') ? 4 : 0) + (hasCharm(state, 'stalwart_shell') ? 4 : 0);
+  const baseSoul =
+    (Number.isFinite(opts.startSoul) ? opts.startSoul : 0) +
+    (hasCharm(state, 'soul_catcher') ? 1 : 0) +
+    (hasCharm(state, 'kingsoul_sprout') ? 1 : 0);
+
+  return {
+    expeditionId: reg.id,
+    isDaily: false,
+    isSkirmish: true,
+    name: `${reg.name} (Vanguard)`,
+    bossName: sk.name,
+    bossTitle: sk.title,
+    sprite: sk.sprite,
+    biome: sk.biome,
+    featuredEl: sk.featuredEl || 'bark',
+    rewardPoints: 0,
+    rewardXp: 15,
+    shardsReward: sk.shards || 20,
+    seal: null,
+    recommendedPower: reg.recommendedPower,
+    playerPower: Math.round(totalLevel(state) * 10),
+    bladeRank: blade.rank,
+    bladeName: blade.name,
+    turn: 1,
+    status: 'fighting',
+    player: {
+      hp: startHp,
+      maxHp,
+      guard: startGuard,
+      thorns: startThorns,
+      soul: clamp(baseSoul, 0, 6),
+      maxSoul: 6,
+      evade: false,
+      focus: false,
+      poison: 0,
+      weaken: 0,
+    },
+    boss: {
+      hp: sk.hp,
+      maxHp: sk.hp,
+      atk: sk.atk,
+      guard: 0,
+      thorns: 0,
+      poison: 0,
+      weaken: 0,
+    },
+    intents: sk.intents,
+    intent: pickNextIntent({ atk: sk.atk, intents: sk.intents }, 1, rng),
+    log: [
+      `Ambushed along the road by ${sk.name}!`,
+      'Clear this vanguard to reach the Wayfarer Bench.',
     ],
     rewardsClaimed: false,
   };
@@ -256,6 +345,12 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   let swiftAction = false;
 
   const powerMult = (p.focus ? 1.65 : 1) * (p.weaken > 0 ? 0.78 : 1);
+  const bladeBonus = BLADE_RANKS[state?.rpg?.bladeRank || 0]?.atkBonus || 0;
+  const bossMult = !battle.isSkirmish && !battle.isDaily && hasCharm(state, 'pale_ring') ? 1.25 : 1;
+  const maxSoul = p.maxSoul || 6;
+  const gainSoul = (amt) => {
+    p.soul = clamp((p.soul || 0) + amt, 0, maxSoul);
+  };
 
   if (action.type === 'elixir') {
     const rid = action.recipeId;
@@ -287,13 +382,46 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   } else if (action.type === 'strike') {
     const str = statOf(state, 'stone');
     const perkMult = hasPerk(state, 'stone', 'quarry') ? 1.15 : 1;
-    const raw = Math.round((10 + str * 0.45) * perkMult * powerMult);
+    const raw = Math.round((10 + bladeBonus + str * 0.45) * perkMult * bossMult * powerMult);
     p.focus = false;
     const res = dealDamageToTarget(b, raw);
     const primaryEl = CLASSES[state.cls].el;
     addSatchelCharges(state, primaryEl, 1);
+    gainSoul(hasCharm(state, 'soul_catcher') ? 2 : 1);
     events.push({ kind: 'player-attack', amount: raw, hpDmg: res.hpDmg, crit: powerMult > 1.3 });
-    battle.log.push(`Knight strikes for ${raw} dmg (${res.hpDmg} HP) and gathers +1 ${primaryEl} charge.`);
+    battle.log.push(`Knight strikes with ${battle.bladeName || 'Blade'} for ${raw} dmg (${res.hpDmg} HP).`);
+  } else if (action.type === 'soul_focus') {
+    const cost = hasCharm(state, 'quick_focus') ? 2 : 3;
+    if ((p.soul || 0) < cost) {
+      events.push({ kind: 'notice', text: `Need ${cost} Soul to Focus.` });
+      return { battle, events };
+    }
+    p.soul -= cost;
+    const healBase = hasCharm(state, 'quick_focus') ? 42 : 28;
+    const healed = Math.min(p.maxHp - p.hp, healBase);
+    p.hp += healed;
+    p.poison = 0;
+    p.weaken = 0;
+    events.push({ kind: 'heal', target: 'player', amount: healed });
+    if (hasCharm(state, 'spore_shroom')) {
+      dealDamageToTarget(b, 8);
+      b.poison += 2;
+      events.push({ kind: 'poison', target: 'boss', amount: 8, stacks: 2 });
+      battle.log.push(`Focus Soul restores ${healed} HP & Spore Bell blasts 8 dmg (+2 Poison)!`);
+    } else {
+      battle.log.push(`Focus Soul knits torn marrow (+${healed} HP, ailments cleansed).`);
+    }
+  } else if (action.type === 'soul_blast') {
+    if ((p.soul || 0) < 3) {
+      events.push({ kind: 'notice', text: 'Need 3 Soul for Weald-Blast.' });
+      return { battle, events };
+    }
+    p.soul -= 3;
+    const raw = Math.round((24 + statOf(state, 'bloom') * 1.1 + bladeBonus * 1.5) * bossMult * powerMult);
+    p.focus = false;
+    b.hp = Math.max(0, b.hp - raw);
+    events.push({ kind: 'player-attack', amount: raw, hpDmg: raw, crit: true, skill: 'bloom' });
+    battle.log.push(`Weald-Blast pierces all Guard for ${raw} pure Soul dmg!`);
   } else if (action.type === 'guard') {
     const def = statOf(state, 'bark');
     const guardGain = 10 + Math.round(def * 0.55);
@@ -321,17 +449,18 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
       battle.log.push(`Oak Bastion grants +${guardGain} Guard and +${thornGain} Thorns.`);
     } else if (el === 'leaf') {
       const dex = statOf(state, 'leaf');
-      const baseDmg = 14 + Math.round(dex * 0.85);
+      const cloakMult = hasCharm(state, 'mothwing_cloak') ? 1.15 : 1;
+      const baseDmg = 14 + bladeBonus + Math.round(dex * 0.85);
       p.focus = false;
       if (hasPerk(state, 'leaf', 'razorvine')) {
-        const hit1 = Math.round(baseDmg * 0.65 * powerMult);
-        const hit2 = Math.round(baseDmg * 0.5 * powerMult);
+        const hit1 = Math.round(baseDmg * 0.65 * cloakMult * bossMult * powerMult);
+        const hit2 = Math.round(baseDmg * 0.5 * cloakMult * bossMult * powerMult);
         dealDamageToTarget(b, hit1);
         dealDamageToTarget(b, hit2);
         events.push({ kind: 'player-attack', amount: hit1 + hit2, skill: 'leaf', doubleHit: true });
         battle.log.push(`Razor Vine strikes twice for ${hit1} + ${hit2} dmg!`);
       } else {
-        const dmg = Math.round(baseDmg * powerMult);
+        const dmg = Math.round(baseDmg * cloakMult * bossMult * powerMult);
         dealDamageToTarget(b, dmg);
         if (hasPerk(state, 'leaf', 'galestep') || rng() < 0.35) p.evade = true;
         events.push({ kind: 'player-attack', amount: dmg, skill: 'leaf', evade: p.evade });
@@ -346,7 +475,8 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
       } else {
         b.weaken += 1;
       }
-      const dmg = Math.round((18 + str * 0.95) * perkMult * powerMult);
+      if (!battle.isSkirmish && !battle.isDaily && hasCharm(state, 'pale_ring')) b.weaken += 1;
+      const dmg = Math.round((18 + bladeBonus + str * 0.95) * perkMult * bossMult * powerMult);
       p.focus = false;
       dealDamageToTarget(b, dmg);
       events.push({ kind: 'player-attack', amount: dmg, skill: 'stone', crit: true });
@@ -364,7 +494,7 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
       battle.log.push(`Sunpetal Mend restores ${healed} HP${p.focus ? ' & focuses next hit' : ''}.`);
     } else if (el === 'fungus') {
       const end = statOf(state, 'fungus');
-      const dmg = Math.round((8 + end * 0.45) * powerMult);
+      const dmg = Math.round((8 + Math.floor(bladeBonus * 0.6) + end * 0.45) * bossMult * powerMult);
       p.focus = false;
       const poisonStacks = 4 + (hasPerk(state, 'fungus', 'blight') ? 2 : 0);
       b.poison += poisonStacks;
@@ -381,7 +511,7 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   }
 
   // Boss thorn retaliation check only if player attacked boss guard-thorns
-  if ((action.type === 'strike' || (action.type === 'skill' && ['leaf', 'stone', 'fungus'].includes(action.el))) && b.thorns > 0 && b.hp > 0) {
+  if ((action.type === 'strike' || action.type === 'soul_blast' || (action.type === 'skill' && ['leaf', 'stone', 'fungus'].includes(action.el))) && b.thorns > 0 && b.hp > 0) {
     const tDmg = Math.min(b.thorns, 4);
     dealDamageToTarget(p, tDmg);
     events.push({ kind: 'thorns', target: 'player', amount: tDmg });
@@ -425,6 +555,9 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   } else {
     const weakMult = b.weaken > 0 ? 0.7 : 1;
     const rawBossDmg = Math.max(2, Math.round(b.atk * (intent.mult || 1) * weakMult));
+    if (!p.evade && hasCharm(state, 'mothwing_cloak') && rng() < 0.2) {
+      p.evade = true;
+    }
     if (p.evade) {
       p.evade = false;
       events.push({ kind: 'evade', target: 'player', label: intent.label });
@@ -433,6 +566,9 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
       const hit = dealDamageToTarget(p, rawBossDmg);
       events.push({ kind: 'boss-attack', amount: rawBossDmg, hpDmg: hit.hpDmg, absorbed: hit.absorbed, label: intent.label });
       battle.log.push(`${battle.bossName} uses ${intent.label} for ${rawBossDmg} dmg (${hit.absorbed} blocked, ${hit.hpDmg} HP).`);
+      if (hit.hpDmg > 0 && hasCharm(state, 'grubsong_acorn')) {
+        gainSoul(1);
+      }
       if (p.thorns > 0) {
         const th = p.thorns;
         b.hp = Math.max(0, b.hp - th);
@@ -479,6 +615,15 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   }
 
   battle.turn += 1;
+  if (hasCharm(state, 'dreamshield_petal') && battle.turn % 3 === 0) {
+    p.guard += 10;
+    events.push({ kind: 'guard', target: 'player', amount: 10 });
+    battle.log.push('Dreamshield Petal weaves +10 Guard around you.');
+  }
+  if (hasCharm(state, 'kingsoul_sprout')) {
+    gainSoul(1);
+    p.hp = Math.min(p.maxHp, p.hp + 4);
+  }
   battle.intent = pickNextIntent({ atk: b.atk, intents: battle.intents }, battle.turn, rng);
   return { battle, events };
 }
@@ -488,6 +633,21 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
     return { ok: false, reason: 'not-claimable' };
   }
   battle.rewardsClaimed = true;
+  ensureRpgState(state);
+
+  if (battle.isSkirmish) {
+    const shardsEarned = addShards(state, battle.shardsReward || 20);
+    const xpRes = applyElementXP(state, battle.featuredEl || 'bark', battle.rewardXp || 15);
+    return {
+      ok: true,
+      isSkirmish: true,
+      shardsEarned,
+      xpEl: battle.featuredEl || 'bark',
+      xpAmount: battle.rewardXp || 15,
+      xpRes,
+    };
+  }
+
   const daily = ensureDailyState(state, dateKey);
   daily.battlesWon += 1;
   recordDailyWalkActivity(state, dateKey);
@@ -497,12 +657,14 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
     daily.huntCleared = true;
     const pts = firstToday ? battle.rewardPoints : 0;
     state.points += pts;
+    const shardsEarned = addShards(state, firstToday ? 28 : 14);
     const xpRes = applyElementXP(state, battle.featuredEl, firstToday ? battle.rewardXp : 15);
     return {
       ok: true,
       isDaily: true,
       firstToday,
       rewardPoints: pts,
+      shardsEarned,
       xpEl: battle.featuredEl,
       xpAmount: firstToday ? battle.rewardXp : 15,
       xpRes,
@@ -510,10 +672,16 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
     };
   }
 
+  const reg = getRegionById(battle.expeditionId);
   const firstClear = !state.trialsCompleted.includes(battle.expeditionId);
+  const unlockedCharm = reg?.bossReward?.charmId && unlockCharm(state, reg.bossReward.charmId) ? reg.bossReward.charmId : null;
+  const unlockedTablet = reg?.bossReward?.tabletId && unlockLoreTablet(state, reg.bossReward.tabletId) ? reg.bossReward.tabletId : null;
+  const shardsEarned = addShards(state, firstClear ? (reg?.bossReward?.shards || 45) : 18);
+
   if (firstClear) {
     state.trialsCompleted.push(battle.expeditionId);
     state.points += battle.rewardPoints;
+    state.rpg.delvesCleared += 1;
     const xpRes = applyElementXP(state, battle.featuredEl, 40);
     return {
       ok: true,
@@ -521,6 +689,10 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
       firstClear: true,
       rewardPoints: battle.rewardPoints,
       seal: battle.seal,
+      shardsEarned,
+      unlockedCharm,
+      unlockedTablet,
+      epilogueReady: battle.expeditionId === 't_crown' && !state.rpg?.epilogueOath,
       xpEl: battle.featuredEl,
       xpAmount: 40,
       xpRes,
@@ -535,6 +707,10 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
     firstClear: false,
     rewardPoints: 0,
     seal: null,
+    shardsEarned,
+    unlockedCharm,
+    unlockedTablet,
+    epilogueReady: battle.expeditionId === 't_crown' && !state.rpg?.epilogueOath,
     xpEl: battle.featuredEl,
     xpAmount: 20,
     xpRes,

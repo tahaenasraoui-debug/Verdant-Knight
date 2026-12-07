@@ -80,22 +80,23 @@
 html,
 body {
   min-height: 100%;
-  background-color: var(--meadow-dark);
-  background-image:
-    repeating-linear-gradient(
-      to bottom,
-      #1a362a 0px,
-      #1a362a 120px,
-      #183123 120px,
-      #183123 240px,
-      #14291b 240px,
-      #14291b 360px
-    );
+  background-color: #12261b;
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.45;
   overflow-x: hidden;
+}
+
+#forestBgCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 img,
@@ -385,6 +386,8 @@ select:focus-visible {
 
 /* ---------------- Screen Shell ---------------- */
 .screen {
+  position: relative;
+  z-index: 1;
   width: 100%;
   min-height: 100vh;
 }
@@ -605,12 +608,13 @@ select:focus-visible {
 
 .knight-stage {
   display: grid;
-  place-items: center;
-  padding: 12px;
-  background:
-    linear-gradient(180deg, #7ec8e3 0%, #c7f0fc 58%, #4cab42 58%, #388a32 76%, #9e683b 76%, #6b3e1e 100%);
+  place-items: end center;
+  padding: 8px 8px 0;
+  background: #3c85cf url('art/px-glade-day.png') 28% bottom / cover no-repeat;
+  image-rendering: pixelated;
   border: 3px solid var(--ink);
   min-height: 164px;
+  overflow: hidden;
 }
 
 .sw-row {
@@ -757,7 +761,7 @@ select:focus-visible {
 
 #worldCanvas {
   width: 100%;
-  height: 192px;
+  height: 210px;
   display: block;
   border: 3px solid var(--ink);
   background: #3c85cf;
@@ -766,7 +770,7 @@ select:focus-visible {
 
 @media (max-height: 680px) and (min-width: 761px) {
   #worldCanvas {
-    height: 152px;
+    height: 176px;
   }
 }
 
@@ -804,7 +808,7 @@ select:focus-visible {
 
 .trail-actions-card {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   text-align: center;
 }
 
@@ -845,9 +849,9 @@ select:focus-visible {
 }
 
 .shutter-btn {
-  min-height: 76px;
-  padding: 10px 14px;
-  font-size: 18px;
+  min-height: 60px;
+  padding: 8px 14px;
+  font-size: 17px;
 }
 
 .scan-box {
@@ -880,6 +884,66 @@ select:focus-visible {
   font-size: 11px;
   font-weight: 700;
   color: var(--ink);
+}
+
+/* ---------------- Focus Grove Concentration Panel ---------------- */
+.focus-grove-box {
+  display: grid;
+  gap: 8px;
+}
+
+.focus-species-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.focus-species-btn {
+  background: var(--parchment-inset);
+  border: 3px solid var(--wood-dark);
+  padding: 6px 4px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-family: var(--font-hud);
+  font-size: 9px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.focus-species-btn.sel {
+  background: var(--meadow-dark);
+  color: var(--parchment-light);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 2px #9e6234, 0 0 0 2px var(--ink);
+}
+
+.focus-dur-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.focus-stage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--parchment-inset);
+  border: 3px solid var(--wood-dark);
+}
+
+.focus-timer-big {
+  font-family: var(--font-hud);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--meadow-dark);
+}
+
+.focus-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .el-row {
@@ -1222,6 +1286,168 @@ select:focus-visible {
   border-color: var(--meadow-dark);
 }
 
+/* ---------------- RPG WORLD ATLAS, DELVE, CHARMS, NPCS & LORE ---------------- */
+.soul-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.soul-pips {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.soul-pip {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  background: var(--cedar-bg);
+}
+
+.soul-pip.full {
+  background: #fff3d1;
+  box-shadow: inset 2px 2px 0 #7dc7ff, 0 0 4px #ffe27a;
+}
+
+.delve-steps {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.delve-pip {
+  padding: 6px 4px;
+  text-align: center;
+  border: 2px solid var(--wood-dark);
+  background: var(--parchment-inset);
+  font-family: var(--font-hud);
+  font-size: 9.5px;
+  color: var(--ink-muted);
+}
+
+.delve-pip.active {
+  background: var(--gold);
+  border-color: var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.delve-pip.done {
+  background: var(--meadow-mid);
+  border-color: var(--ink);
+  color: var(--parchment-light);
+}
+
+.delve-choices {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.npc-list {
+  display: grid;
+  gap: 10px;
+}
+
+.npc-card {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 10px;
+  background: var(--parchment-inset);
+  border: 3px solid var(--wood-dark);
+}
+
+.npc-portrait {
+  width: 76px;
+  height: 76px;
+  border: 3px solid var(--ink);
+  background: var(--cedar-bg);
+  overflow: hidden;
+}
+
+.npc-portrait img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.npc-quote {
+  font-style: italic;
+  font-size: 13px;
+  padding: 8px 10px;
+  background: var(--parchment-light);
+  border: 2px solid var(--wood-light);
+  margin: 6px 0;
+}
+
+.notch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  margin: 6px 0 10px;
+}
+
+.notch-pip {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  background: var(--parchment-deep);
+}
+
+.notch-pip.used {
+  background: var(--meadow-mid);
+  box-shadow: inset 2px 2px 0 var(--gold);
+}
+
+.charm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.charm-slot {
+  min-height: 90px;
+  padding: 8px 6px;
+}
+
+.charm-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.tablet-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.tablet-card {
+  padding: 10px 12px;
+  background: var(--parchment-inset);
+  border: 3px solid var(--wood-dark);
+}
+
+.tablet-card.unlocked {
+  background: var(--parchment-light);
+  border-color: var(--wood-mid);
+}
+
+.oath-grid {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 /* ---------------- BOTTOM CARVED HOTBAR ---------------- */
 #tabnav {
   position: fixed;
@@ -1381,8 +1607,20 @@ select:focus-visible {
     grid-template-columns: 1fr;
   }
 
-  .companion-grid {
-    grid-template-columns: 1fr;
+  .companion-grid,
+  .charm-grid,
+  .charm-shop-grid,
+  .delve-steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .npc-card {
+    grid-template-columns: 64px 1fr;
+  }
+
+  .npc-portrait {
+    width: 64px;
+    height: 64px;
   }
 }
 

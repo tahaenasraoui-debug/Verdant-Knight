@@ -5,8 +5,135 @@
  * - Sanctuary mode: day/night wooded glade, progressive shrine/oak, Knight & companions
  * - Battle mode: biome-tinted encounter stage, Knight vs transparent 64x64 pixel boss
  */
-import { drawPixelKnight } from './pixel-art.js';
-import { getSanctuaryProgress, getTimeOfDay } from './game-logic.js';
+import { drawPixelKnight, HERO_SPRITES } from './pixel-art.js';
+import {
+  FOREST_SPECIES,
+  getFocusProgress,
+  getLivingForestLayout,
+  getSanctuaryProgress,
+  getTimeOfDay,
+} from './game-logic.js';
+
+/* ---------------- Crisp 16-Bit Pixel Tree & Woodland Prop Drawer ---------------- */
+export function drawPixelForestTree(ctx, x, groundY, speciesId = 'oak_tree', stage = 3, withered = false, scale = 1, tick = 0) {
+  if (!ctx || typeof ctx.fillRect !== 'function') return;
+  const sp = FOREST_SPECIES[speciesId] || FOREST_SPECIES.oak_tree;
+  const s = Math.max(1, scale);
+  const sway = withered || stage === 0 ? 0 : Math.round(Math.sin(tick * 0.03 + x * 0.05) * (stage >= 3 ? 1 : 0.4));
+  const P = (vx, vy, w, h, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(
+      Math.round(x + (vx + sway * (vy < -6 ? 1 : 0)) * s),
+      Math.round(groundY + vy * s),
+      Math.max(1, Math.round(w * s)),
+      Math.max(1, Math.round(h * s))
+    );
+  };
+  // Draw organic rounded cluster with 1px dark outline, shadow body, and stepped top highlights
+  const Tuft = (cx, cy, r, baseCol, hiCol, dkCol) => {
+    P(cx - r, cy - r + 1, r * 2, r * 2 - 2, '#1a110b');
+    P(cx - r + 1, cy - r, r * 2 - 2, r * 2, '#1a110b');
+    P(cx - r + 1, cy - r + 1, r * 2 - 2, r * 2 - 2, dkCol);
+    P(cx - r + 1, cy - r + 1, r * 2 - 3, r * 2 - 3, baseCol);
+    P(cx - r + 2, cy - r + 1, Math.max(2, r), Math.max(2, Math.floor(r * 0.85)), hiCol);
+  };
+  const O = '#1a110b';
+  const pulse = (Math.floor(tick / 16) + Math.abs(Math.round(x))) % 2 === 0;
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(10, 18, 12, 0.36)';
+  ctx.fillRect(Math.round(x - 6 * s), Math.round(groundY - 1 * s), Math.round(12 * s), Math.max(1, Math.round(2 * s)));
+
+  if (withered) {
+    P(-2, -17, 4, 17, O);
+    P(-1, -16, 2, 16, '#423632');
+    P(-1, -14, 1, 12, '#5e4f49');
+    P(-6, -13, 5, 2, O);
+    P(-5, -12, 4, 1, '#5e4f49');
+    P(1, -10, 5, 2, O);
+    P(1, -9, 4, 1, '#423632');
+    return;
+  }
+
+  if (stage <= 0) {
+    P(-4, -2, 8, 2, O);
+    P(-3, -2, 6, 1, '#6b3e1e');
+    P(-3, -5, 3, 3, O);
+    P(0, -5, 3, 3, O);
+    P(-2, -4, 2, 2, '#96db5a');
+    P(0, -4, 2, 2, sp.leafColor);
+    return;
+  }
+
+  if (stage === 1) {
+    P(-1, -8, 2, 8, O);
+    P(0, -7, 1, 7, sp.trunkColor);
+    Tuft(0, -10, 4, sp.leafColor, sp.accentColor, '#143b22');
+    return;
+  }
+
+  if (speciesId === 'lantern_cap') {
+    const h = stage >= 3 ? 13 : 9;
+    P(-2, -h, 5, h, O);
+    P(-1, -h + 1, 3, h - 1, '#b8a07a');
+    P(-1, -h + 1, 2, h - 2, '#efe0be');
+    const cr = stage >= 3 ? 8 : 6;
+    P(-cr, -h - 4, cr * 2, 6, O);
+    P(-cr + 2, -h - 6, cr * 2 - 4, 5, O);
+    P(-cr + 1, -h - 3, cr * 2 - 2, 4, '#24522e');
+    P(-cr + 3, -h - 5, cr * 2 - 6, 5, sp.leafColor);
+    P(-cr + 3, -h - 3, 2, 2, pulse ? '#ffe27a' : sp.accentColor);
+    P(1, -h - 4, 2, 2, pulse ? '#fff9ea' : '#ffe27a');
+    P(cr - 5, -h - 2, 2, 2, sp.accentColor);
+    return;
+  }
+
+  if (speciesId === 'pine_tree') {
+    const th = stage >= 3 ? 10 : 7;
+    P(-2, -th, 4, th, O);
+    P(-1, -th + 1, 2, th - 1, sp.trunkColor);
+    const tiers = stage >= 3 ? 4 : 3;
+    for (let t = 0; t < tiers; t++) {
+      const halfW = (stage >= 3 ? 8 : 6) - t * 1.6;
+      const by = -7 - t * 6;
+      for (let row = 0; row < 6; row++) {
+        const rw = Math.max(2, Math.round((halfW * (6 - row)) / 3));
+        const rx = -Math.floor(rw / 2);
+        P(rx - 1, by - row, rw + 2, 1, O);
+        P(rx, by - row, rw, 1, row > 3 ? sp.accentColor : t === 0 ? '#164526' : sp.leafColor);
+      }
+    }
+    return;
+  }
+
+  if (speciesId === 'cedar_cairn') {
+    const th = stage >= 3 ? 16 : 11;
+    P(-3, -6, 6, 6, O);
+    P(-2, -5, 4, 5, '#4c6d82');
+    P(-2, -5, 3, 2, '#7da0b5');
+    P(-2, -th, 4, th - 5, O);
+    P(-1, -th + 1, 2, th - 6, '#5e3518');
+    Tuft(-4, -th - 2, 5, sp.leafColor, sp.accentColor, '#173832');
+    Tuft(4, -th - 3, 5, sp.leafColor, sp.accentColor, '#173832');
+    Tuft(0, -th - 6, 6, sp.leafColor, '#96db5a', '#173832');
+    return;
+  }
+
+  // Oak & Cherry Blossom multi-cluster canopy
+  const th = stage >= 3 ? 12 : 9;
+  P(-2, -th, 5, th, O);
+  P(-1, -th + 1, 3, th - 1, sp.trunkColor);
+  P(-1, -th + 2, 1, th - 3, '#8c4b1e');
+  const dk = speciesId === 'cherry_bloom' ? '#8c284a' : '#16421d';
+  const r = stage >= 3 ? 6 : 4;
+  Tuft(-4, -th - 2, r, sp.leafColor, sp.accentColor, dk);
+  Tuft(4, -th - 2, r, sp.leafColor, sp.accentColor, dk);
+  Tuft(0, -th - 6, r + 1, sp.leafColor, sp.accentColor, dk);
+  if (stage >= 3) {
+    P(-3, -th - 4, 1, 1, speciesId === 'cherry_bloom' ? '#fff3d1' : '#ffe27a');
+    P(3, -th - 7, 1, 1, speciesId === 'cherry_bloom' ? '#fff3d1' : '#ffe27a');
+  }
+}
 
 export const WORLD_W = 360;
 export const WORLD_H = 168;
@@ -25,6 +152,15 @@ const BIOME_PALETTES = {
   hollow: { top: '#1a2e22', mid: '#315435', low: '#6b9445', pineFar: '#193b25', pineNear: '#10291b', turf: '#4a7a2c', stone: '#5e503d' },
   crown: { top: '#1f4259', mid: '#4e8a6b', low: '#ffe27a', pineFar: '#1c5238', pineNear: '#144226', turf: '#58b843', stone: '#b8860b' },
   daily: SKY_PALETTES.day,
+};
+
+const BIOME_TINTS = {
+  briar: null,
+  granite: 'rgba(110, 148, 180, 0.20)',
+  glade: 'rgba(115, 76, 175, 0.22)',
+  hollow: 'rgba(74, 128, 52, 0.22)',
+  crown: 'rgba(255, 220, 110, 0.14)',
+  daily: 'rgba(247, 146, 41, 0.10)',
 };
 
 export function createWorldRenderer(canvas, { onKnightClick } = {}) {
@@ -46,6 +182,9 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
   let bossAnimTimer = 0;
   let bossFlashTimer = 0;
   let shakeTimer = 0;
+  let slashTimer = 0;
+  let slashColor = '#ffe27a';
+  let guardTimer = 0;
 
   const particles = [];
   const popups = [];
@@ -135,9 +274,26 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     });
   }
 
+  function gladeMapX(x) {
+    if (vw <= 480) {
+      const sx = Math.max(0, Math.min(480 - vw, Math.round((480 - vw) / 2)));
+      return Math.round(x - sx);
+    }
+    return Math.round((x / 480) * vw);
+  }
+
+  function getSanctuaryKnightX() {
+    return Math.max(24, gladeMapX(142));
+  }
+
+  function getHeroImg() {
+    const cls = currentState?.cls || 'oak';
+    return loadImage(HERO_SPRITES[cls] || HERO_SPRITES.oak);
+  }
+
   function battleCoords() {
-    const kx = Math.round(vw * 0.16);
-    const bx = Math.max(kx + 96, Math.round(vw * 0.84) - 64);
+    const kx = Math.max(20, gladeMapX(116));
+    const bx = Math.min(vw - 84, Math.max(kx + 96, gladeMapX(300)));
     return { kx, kcx: kx + 32, bx, bcx: bx + 32 };
   }
 
@@ -152,11 +308,14 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
         bossAnimTimer = 14;
         shakeTimer = 10;
         const skillCols = { leaf: '#4cab42', stone: '#b7d4e6', fungus: '#96db5a' };
-        spawnBurst(bcx, 102, skillCols[ev.skill] || '#ffe27a', ev.crit ? 18 : 12);
+        slashTimer = 14;
+        slashColor = skillCols[ev.skill] || '#ffe27a';
+        spawnBurst(bcx, 102, slashColor, ev.crit ? 18 : 12);
         spawnPopup(bcx - 10, 74, `-${ev.amount}`, ev.crit ? '#ffe27a' : '#fff9ea');
       } else if (ev.kind === 'guard') {
         knightAnim = 'guard';
         knightAnimTimer = 22;
+        guardTimer = 18;
         spawnBurst(kcx, 112, '#7da0b5', 10, -0.5);
         spawnPopup(kcx - 12, 82, `+${ev.amount} GUARD`, '#b7d4e6');
       } else if (ev.kind === 'heal') {
@@ -173,6 +332,7 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
         bossAnimTimer = 16;
         knightAnim = ev.hpDmg > 0 ? 'hurt' : 'guard';
         knightAnimTimer = 16;
+        if (ev.hpDmg <= 0) guardTimer = 16;
         shakeTimer = ev.hpDmg > 0 ? 10 : 4;
         spawnBurst(kcx, 112, ev.hpDmg > 0 ? '#f79229' : '#7da0b5', 12);
         spawnPopup(kcx - 12, 82, ev.hpDmg > 0 ? `-${ev.hpDmg}` : 'BLOCKED!', ev.hpDmg > 0 ? '#f27c9d' : '#b7d4e6');
@@ -198,19 +358,26 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
   }
 
+  function preloadWorldAssets(state, battle) {
+    loadImage('art/px-glade-day.png');
+    loadImage('art/px-glade-night.png');
+    if (state?.cls && HERO_SPRITES[state.cls]) loadImage(HERO_SPRITES[state.cls]);
+    if (battle?.sprite) loadImage(battle.sprite);
+  }
+
   function setMode(nextMode, state, battle = null) {
     mode = nextMode;
     currentState = state;
     currentBattle = battle;
     if (nextMode === 'title') loadImage('art/px-title-valley.png');
-    if (battle?.sprite) loadImage(battle.sprite);
+    preloadWorldAssets(state, battle);
     syncCanvasAspect();
   }
 
   function updateData(state, battle = null) {
     currentState = state;
     currentBattle = battle;
-    if (battle?.sprite) loadImage(battle.sprite);
+    preloadWorldAssets(state, battle);
   }
 
   function drawSkyAndParallax(pal, tod) {
@@ -327,33 +494,100 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
   }
 
-  function drawHearthAndLandmarks(sanctuary, tod) {
-    const cx = Math.round(vw * 0.54);
-    const cy = 138;
+  function drawGladeBackdrop(tod, pal, biomeTint = null, isBattle = false) {
+    const isNightGlade = tod === 'night' || tod === 'dusk';
+    const bgSrc = isNightGlade ? 'art/px-glade-night.png' : 'art/px-glade-day.png';
+    const bg = loadImage(bgSrc);
 
-    // Stepped soft circular lantern firelight (never a sharp rectangle)
-    if (tod === 'night' || tod === 'dusk') {
-      ctx.fillStyle = 'rgba(247, 146, 41, 0.10)';
-      ctx.fillRect(cx - 22, cy - 10, 44, 16);
-      ctx.fillRect(cx - 16, cy - 14, 32, 24);
-      ctx.fillStyle = 'rgba(255, 226, 122, 0.14)';
-      ctx.fillRect(cx - 10, cy - 8, 20, 14);
+    if (bg && bg.complete && bg.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = false;
+      let mapX;
+      let mapY;
+      if (vw <= 480) {
+        const sx = Math.max(0, Math.min(480 - vw, Math.round((480 - vw) / 2)));
+        ctx.drawImage(bg, sx, 0, vw, 168, 0, 0, vw, vh);
+        mapX = (x) => Math.round(x - sx);
+        mapY = (y) => Math.round(y);
+      } else {
+        const sy = Math.min(24, Math.round((vw - 480) * 0.12));
+        const sh = Math.max(142, 168 - sy);
+        ctx.drawImage(bg, 0, sy, 480, sh, 0, 0, vw, vh);
+        mapX = (x) => Math.round((x / 480) * vw);
+        mapY = (y) => Math.round(((y - sy) / sh) * vh);
+      }
+
+      // In boss encounters, patch the stone firepit cleanly in mapped coordinates so bosses stand on meadow turf
+      if (isBattle) {
+        const py = isNightGlade ? 122 : 120;
+        const dx = mapX(258);
+        const dw = Math.max(24, mapX(376) - dx);
+        const dy = mapY(py);
+        ctx.drawImage(bg, 148, py, 114, 168 - py, dx, dy, dw, vh - dy);
+      }
+
+      if (tod === 'dawn') {
+        ctx.fillStyle = 'rgba(245, 165, 95, 0.16)';
+        ctx.fillRect(0, 0, vw, vh);
+      } else if (tod === 'dusk') {
+        ctx.fillStyle = 'rgba(176, 78, 92, 0.18)';
+        ctx.fillRect(0, 0, vw, vh);
+      }
+      if (biomeTint) {
+        ctx.fillStyle = biomeTint;
+        ctx.fillRect(0, 0, vw, vh);
+      }
+      return { mapX, mapY, hasGladeBg: true };
     }
 
+    drawSkyAndParallax(pal, tod);
+    return {
+      mapX: (x) => Math.round((x / 480) * vw),
+      mapY: (y) => y,
+      hasGladeBg: false,
+    };
+  }
+
+  function drawHearthAndLandmarks(sanctuary, tod, mapX, mapY, hasGladeBg = false) {
+    const isNightGlade = tod === 'night' || tod === 'dusk';
+    const cx = hasGladeBg ? mapX(isNightGlade ? 326 : 314) : Math.round(vw * 0.54);
+    const cy = hasGladeBg ? mapY(isNightGlade ? 140 : 135) : 138;
+
+    // Warm firelight aura in night/dusk
+    if (tod === 'night' || tod === 'dusk') {
+      ctx.fillStyle = 'rgba(247, 146, 41, 0.14)';
+      ctx.fillRect(cx - 26, cy - 12, 52, 20);
+      ctx.fillRect(cx - 20, cy - 17, 40, 28);
+      ctx.fillStyle = 'rgba(255, 226, 122, 0.18)';
+      ctx.fillRect(cx - 12, cy - 10, 24, 16);
+    }
+
+    if (!hasGladeBg) {
+      ctx.fillStyle = '#24140e';
+      ctx.fillRect(cx - 10, cy + 2, 20, 6);
+      ctx.fillStyle = '#698599';
+      ctx.fillRect(cx - 9, cy + 3, 4, 3);
+      ctx.fillRect(cx + 5, cy + 3, 4, 3);
+    }
+    // Crossed hardwood logs + 3-frame warm hearth fire sized cleanly to stone ring
     ctx.fillStyle = '#24140e';
-    ctx.fillRect(cx - 10, cy + 2, 20, 6);
-    ctx.fillStyle = '#698599';
-    ctx.fillRect(cx - 9, cy + 3, 4, 3);
-    ctx.fillRect(cx + 5, cy + 3, 4, 3);
+    ctx.fillRect(cx - 9, cy + 1, 18, 5);
     ctx.fillStyle = '#6b3e1e';
-    ctx.fillRect(cx - 5, cy + 1, 10, 4);
+    ctx.fillRect(cx - 8, cy + 2, 16, 3);
+    ctx.fillStyle = '#9e6234';
+    ctx.fillRect(cx - 6, cy + 2, 5, 2);
+    ctx.fillRect(cx + 2, cy + 2, 4, 2);
+
     const fFrame = Math.floor(tick / 6) % 3;
     ctx.fillStyle = '#cf4a1f';
-    ctx.fillRect(cx - 4, cy - 4 - fFrame, 8, 6);
+    ctx.fillRect(cx - 7, cy - 5 - fFrame, 14, 7);
+    ctx.fillRect(cx - 4, cy - 9 - ((fFrame + 1) % 2), 8, 5);
     ctx.fillStyle = '#f79229';
-    ctx.fillRect(cx - 3, cy - 3 - ((fFrame + 1) % 2), 6, 5);
+    ctx.fillRect(cx - 5, cy - 4 - ((fFrame + 1) % 2), 10, 6);
+    ctx.fillRect(cx - 2, cy - 8 - (fFrame % 2), 4, 4);
     ctx.fillStyle = '#ffea80';
-    ctx.fillRect(cx - 1, cy - 2 - (fFrame % 2), 3, 3);
+    ctx.fillRect(cx - 3, cy - 2 - (fFrame % 2), 6, 4);
+    ctx.fillStyle = '#fff9ea';
+    ctx.fillRect(cx - 1, cy - 2, 2, 2);
 
     if (tick % 14 === 0 && particles.length < 28 && !reducedMotion()) {
       particles.push({
@@ -367,35 +601,32 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
       });
     }
 
-    const treeX = Math.max(16, Math.round(vw * 0.12));
+    const shrineX = hasGladeBg ? Math.max(18, Math.min(vw - 24, mapX(96))) : Math.max(16, Math.round(vw * 0.12));
     if (sanctuary.stage >= 3) {
+      // Carved golden woodland shrine waystone
       ctx.fillStyle = '#24140e';
-      ctx.fillRect(treeX + 16, 74, 16, 60);
-      ctx.fillStyle = '#6b3e1e';
-      ctx.fillRect(treeX + 18, 76, 12, 56);
-      ctx.fillStyle = '#1c4f24';
-      ctx.fillRect(treeX - 10, 42, 68, 42);
-      ctx.fillStyle = '#2d7a36';
-      ctx.fillRect(treeX - 4, 46, 56, 32);
+      ctx.fillRect(shrineX + 12, 104, 18, 30);
+      ctx.fillStyle = '#698599';
+      ctx.fillRect(shrineX + 14, 106, 14, 26);
+      ctx.fillStyle = '#b7d4e6';
+      ctx.fillRect(shrineX + 15, 107, 4, 22);
       ctx.fillStyle = '#4cab42';
-      ctx.fillRect(treeX + 2, 48, 42, 18);
-      ctx.fillStyle = '#f27c9d';
-      ctx.fillRect(treeX + 2, 56, 4, 4);
-      ctx.fillRect(treeX + 34, 62, 4, 4);
+      ctx.fillRect(shrineX + 10, 102, 22, 5);
       ctx.fillStyle = '#ffe27a';
-      ctx.fillRect(treeX + 20, 50, 4, 4);
+      ctx.fillRect(shrineX + 19, 113, 4, 6);
+      ctx.fillStyle = '#f27c9d';
+      ctx.fillRect(shrineX + 12, 103, 3, 3);
+      ctx.fillRect(shrineX + 27, 103, 3, 3);
     } else if (sanctuary.stage >= 1) {
       ctx.fillStyle = '#24140e';
-      ctx.fillRect(treeX + 18, 108, 6, 26);
-      ctx.fillStyle = '#6b3e1e';
-      ctx.fillRect(treeX + 19, 110, 4, 23);
-      ctx.fillStyle = '#1c4f24';
-      ctx.fillRect(treeX + 8, 90, 26, 20);
+      ctx.fillRect(shrineX + 16, 118, 10, 16);
+      ctx.fillStyle = '#698599';
+      ctx.fillRect(shrineX + 17, 119, 8, 14);
       ctx.fillStyle = '#4cab42';
-      ctx.fillRect(treeX + 11, 92, 20, 14);
+      ctx.fillRect(shrineX + 15, 116, 12, 4);
     }
 
-    const lx = Math.round(vw * 0.74);
+    const lx = hasGladeBg ? Math.max(18, Math.min(vw - 24, mapX(386))) : Math.round(vw * 0.74);
     if (sanctuary.stage >= 2) {
       const ly = 98;
       ctx.fillStyle = '#24140e';
@@ -412,15 +643,15 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     if (sanctuary.companions.includes('fireflies')) {
       for (let i = 0; i < 6; i++) {
         const fx = Math.round(vw * 0.2 + ((i * vw * 0.13) % (vw * 0.68))) + Math.round(Math.sin(tick * 0.04 + i * 1.7) * 8);
-        const fy = 116 + Math.round(Math.cos(tick * 0.05 + i * 2.1) * 6);
+        const fy = 114 + Math.round(Math.cos(tick * 0.05 + i * 2.1) * 6);
         ctx.fillStyle = ((Math.floor(tick / 10) + i) % 2 === 0) ? '#ffea80' : '#96db5a';
         ctx.fillRect(fx, fy, 2, 2);
       }
     }
 
     if (sanctuary.companions.includes('fox')) {
-      const fx = cx + 32 + Math.round(Math.sin(tick * 0.015) * 10);
-      const fy = 128;
+      const fx = Math.max(18, Math.min(vw - 24, cx - 54)) + Math.round(Math.sin(tick * 0.015) * 6);
+      const fy = 136;
       ctx.fillStyle = '#24140e';
       ctx.fillRect(fx, fy + 2, 14, 9);
       ctx.fillStyle = '#cf4a1f';
@@ -433,8 +664,8 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
 
     if (sanctuary.companions.includes('owl')) {
-      const ox = sanctuary.stage >= 2 ? lx : treeX + 18;
-      const oy = sanctuary.stage >= 2 ? 87 : 79;
+      const ox = sanctuary.stage >= 2 ? lx : shrineX + 16;
+      const oy = sanctuary.stage >= 2 ? 87 : 93;
       const blink = Math.floor(tick / 60) % 6 === 0;
       ctx.fillStyle = '#24140e';
       ctx.fillRect(ox, oy, 8, 11);
@@ -450,8 +681,8 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
 
     if (sanctuary.companions.includes('fawn')) {
-      const dx = Math.round(vw * 0.86);
-      const dy = 120 + (Math.floor(tick / 28) % 2);
+      const dx = hasGladeBg ? Math.max(18, Math.min(vw - 24, mapX(416))) : Math.round(vw * 0.86);
+      const dy = 128 + (Math.floor(tick / 28) % 2);
       ctx.fillStyle = '#24140e';
       ctx.fillRect(dx, dy + 4, 16, 12);
       ctx.fillStyle = '#9e6234';
@@ -467,29 +698,37 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
   function drawSanctuaryScene() {
     const tod = getTimeOfDay();
     const pal = SKY_PALETTES[tod] || SKY_PALETTES.day;
-    drawSkyAndParallax(pal, tod);
+    const { mapX, mapY, hasGladeBg } = drawGladeBackdrop(tod, pal);
 
     const sanctuary = getSanctuaryProgress(currentState || {});
-    drawHearthAndLandmarks(sanctuary, tod);
-
-    const count = currentState?.stats?.finds || 0;
-    for (let i = 0; i < Math.min(14, count + 2); i++) {
-      const tx = 14 + ((i * 37) % Math.max(40, vw - 28));
-      const ty = 136 + (i % 3) * 3;
-      ctx.fillStyle = '#2d7a36';
-      ctx.fillRect(tx, ty, 3, 2);
-      if (i % 2 === 0 && count >= 2) {
-        ctx.fillStyle = i % 4 === 0 ? '#ffe27a' : '#f27c9d';
-        ctx.fillRect(tx + 1, ty - 1, 2, 2);
-      }
-    }
+    drawHearthAndLandmarks(sanctuary, tod, mapX, mapY, hasGladeBg);
 
     if (currentState) {
-      const kx = Math.round(vw * 0.34);
+      const focusProg = getFocusProgress(currentState);
+      if (focusProg.active) {
+        const sx = mapX(226);
+        const sy = mapY(144);
+        drawPixelForestTree(ctx, sx, sy, focusProg.speciesId, focusProg.stage, false, 1.35, tick);
+        if (tick % 16 === 0 && particles.length < 32 && !reducedMotion()) {
+          particles.push({
+            x: sx + (Math.random() - 0.5) * 14,
+            y: sy - 16 - focusProg.stage * 4,
+            vx: (Math.random() - 0.5) * 0.2,
+            vy: -0.35,
+            life: 26,
+            color: (FOREST_SPECIES[focusProg.speciesId] || FOREST_SPECIES.oak_tree).accentColor,
+            size: 1,
+          });
+        }
+      }
+
+      const kx = getSanctuaryKnightX();
       const kState = knightReactTimer > 0 ? 'victory' : 'idle';
-      drawPixelKnight(ctx, kx, 78, 2, currentState.avatar, currentState.equipped, {
+      drawPixelKnight(ctx, kx, 82, 2, currentState.avatar, currentState.equipped, {
         state: kState,
         tick,
+        heroImg: getHeroImg(),
+        showBanner: true,
       });
     }
   }
@@ -524,33 +763,56 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
   }
 
+  function drawBattleVfx(kx, bx) {
+    if (guardTimer > 0) {
+      const gx = kx + 54;
+      for (let i = 0; i < 12; i++) {
+        const yy = 94 + i * 4;
+        const arc = Math.round(Math.sin((i / 11) * Math.PI) * 5);
+        ctx.fillStyle = '#24140e';
+        ctx.fillRect(gx + arc - 1, yy - 1, 5, 5);
+        ctx.fillStyle = (i + Math.floor(tick / 4)) % 3 === 0 ? '#ffe27a' : '#7da0b5';
+        ctx.fillRect(gx + arc, yy, 3, 3);
+      }
+    }
+
+    if (slashTimer > 0) {
+      const prog = 1 - slashTimer / 14;
+      for (let step = 0; step < 16; step++) {
+        const t = step / 15;
+        if (t > prog + 0.35) continue;
+        const sx = Math.round(bx + 8 + t * 48);
+        const sy = Math.round(86 + t * 50 - Math.sin(t * Math.PI) * 8);
+        ctx.fillStyle = '#24140e';
+        ctx.fillRect(sx - 1, sy - 1, 6, 5);
+        ctx.fillStyle = step % 3 === 0 ? '#fff9ea' : slashColor;
+        ctx.fillRect(sx, sy, 4, 3);
+      }
+    }
+  }
+
   function drawBattleScene() {
     const biome = currentBattle?.biome || 'briar';
     const pal = BIOME_PALETTES[biome] || BIOME_PALETTES.briar;
     const tod = biome === 'glade' ? 'night' : biome === 'hollow' ? 'dusk' : 'day';
-    drawSkyAndParallax(pal, tod);
-
-    const mLeft = Math.round(vw * 0.09);
-    const mRight = vw - mLeft - 8;
-    ctx.fillStyle = '#24140e';
-    ctx.fillRect(mLeft, 134, 8, 12);
-    ctx.fillRect(mRight, 134, 8, 12);
-    ctx.fillStyle = pal.stone || '#698599';
-    ctx.fillRect(mLeft + 1, 135, 6, 10);
-    ctx.fillRect(mRight + 1, 135, 6, 10);
+    const tint = Object.hasOwn(BIOME_TINTS, biome) ? BIOME_TINTS[biome] : null;
+    drawGladeBackdrop(tod, pal, tint, true);
 
     const { kx, bx } = battleCoords();
     if (currentState) {
-      drawPixelKnight(ctx, kx, 76, 2, currentState.avatar, currentState.equipped, {
+      drawPixelKnight(ctx, kx, 82, 2, currentState.avatar, currentState.equipped, {
         state: knightAnim,
         tick,
         flash: knightAnim === 'hurt' && knightAnimTimer > 8,
+        heroImg: getHeroImg(),
+        showBanner: false,
       });
     }
 
     if (currentBattle?.sprite) {
-      drawBossSprite(bx, 82, currentBattle.sprite);
+      drawBossSprite(bx, 84, currentBattle.sprite);
     }
+    drawBattleVfx(kx, bx);
   }
 
   function stepParticlesAndPopups() {
@@ -598,6 +860,8 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
     if (bossFlashTimer > 0) bossFlashTimer -= 1;
     if (shakeTimer > 0) shakeTimer -= 1;
+    if (slashTimer > 0) slashTimer -= 1;
+    if (guardTimer > 0) guardTimer -= 1;
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -643,8 +907,8 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     const rect = canvas.getBoundingClientRect();
     const vx = ((evt.clientX - rect.left) / rect.width) * vw;
     const vy = ((evt.clientY - rect.top) / rect.height) * vh;
-    const kx = Math.round(vw * 0.34);
-    if (vx >= kx - 8 && vx <= kx + 72 && vy >= 70 && vy <= 156) {
+    const kx = getSanctuaryKnightX();
+    if (vx >= kx - 12 && vx <= kx + 68 && vy >= 74 && vy <= 156) {
       knightReactTimer = 36;
       spawnBurst(kx + 32, 96, '#ffe27a', 10, -1.0);
       spawnBurst(kx + 32, 102, '#4cab42', 8, -0.8);
@@ -672,4 +936,222 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     spawnBurst,
     triggerBattleEvents,
   };
+}
+
+/* ---------------- Full-Viewport Living Concentration Forest Backdrop ---------------- */
+export function createForestBackdropRenderer(canvas) {
+  const ctx = canvas?.getContext?.('2d');
+  if (!ctx) {
+    return { setState() {}, start() {}, stop() {}, renderFrame() {} };
+  }
+
+  let vw = 360;
+  let vh = 202;
+  let cssW = 960;
+  let cssH = 600;
+  let pixelScale = 3;
+  let currentState = null;
+  let tick = 0;
+  let rafId = null;
+  const imgCache = new Map();
+  const motes = [];
+
+  function loadImg(src) {
+    if (!src || typeof Image === 'undefined') return null;
+    if (imgCache.has(src)) return imgCache.get(src);
+    const img = new Image();
+    img.src = src;
+    imgCache.set(src, img);
+    return img;
+  }
+
+  function reducedMotion() {
+    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  }
+
+  function syncSize() {
+    if (typeof window === 'undefined') return;
+    cssW = Math.max(320, window.innerWidth || 960);
+    cssH = Math.max(320, window.innerHeight || 600);
+    pixelScale = 2;
+    const nw = Math.max(240, Math.round(cssW / pixelScale));
+    const nh = Math.max(240, Math.round(cssH / pixelScale));
+    if (nw !== vw || nh !== vh) {
+      vw = nw;
+      vh = nh;
+      canvas.width = vw;
+      canvas.height = vh;
+    }
+  }
+
+  function setState(state) {
+    currentState = state;
+    loadImg('art/px-forest-canopy.png');
+  }
+
+  function drawFernProp(x, groundY, s) {
+    ctx.fillStyle = '#1b4724';
+    ctx.fillRect(Math.round(x - 5 * s), Math.round(groundY - 4 * s), Math.round(10 * s), Math.round(4 * s));
+    ctx.fillStyle = '#4cab42';
+    ctx.fillRect(Math.round(x - 4 * s), Math.round(groundY - 6 * s), Math.round(3 * s), Math.round(3 * s));
+    ctx.fillRect(Math.round(x + 1 * s), Math.round(groundY - 5 * s), Math.round(3 * s), Math.round(2 * s));
+  }
+
+  function drawLanternProp(x, groundY, s) {
+    const lx = Math.round(x);
+    const ly = Math.round(groundY - 12 * s);
+    ctx.fillStyle = '#24140e';
+    ctx.fillRect(lx, ly, Math.round(2 * s), Math.round(12 * s));
+    ctx.fillRect(lx - Math.round(2 * s), ly + Math.round(2 * s), Math.round(4 * s), Math.round(4 * s));
+    ctx.fillStyle = (Math.floor(tick / 14) % 2) ? '#ffe27a' : '#f79229';
+    ctx.fillRect(lx - Math.round(1 * s), ly + Math.round(3 * s), Math.round(2 * s), Math.round(2 * s));
+  }
+
+  function renderFrame() {
+    syncSize();
+    tick += 1;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    const tod = getTimeOfDay();
+    const bg = loadImg('art/px-forest-canopy.png');
+    if (bg && bg.complete && bg.naturalWidth > 0) {
+      const targetAspect = vw / vh;
+      const srcW = 480;
+      const srcH = 270;
+      const srcAspect = srcW / srcH;
+      if (targetAspect > srcAspect) {
+        const cropH = Math.round(srcW / targetAspect);
+        const sy = Math.max(0, Math.round((srcH - cropH) / 2));
+        ctx.drawImage(bg, 0, sy, srcW, cropH, 0, 0, vw, vh);
+      } else {
+        const cropW = Math.round(srcH * targetAspect);
+        const sx = Math.max(0, Math.round((srcW - cropW) / 2));
+        ctx.drawImage(bg, sx, 0, cropW, srcH, 0, 0, vw, vh);
+      }
+    } else {
+      ctx.fillStyle = '#12261b';
+      ctx.fillRect(0, 0, vw, vh);
+    }
+
+    // Real time-of-day woodland wash + center scrim so central timber/parchment cards stay readable
+    if (tod === 'night') {
+      ctx.fillStyle = 'rgba(10, 18, 36, 0.42)';
+      ctx.fillRect(0, 0, vw, vh);
+    } else if (tod === 'dusk') {
+      ctx.fillStyle = 'rgba(64, 24, 42, 0.24)';
+      ctx.fillRect(0, 0, vw, vh);
+    } else if (tod === 'dawn') {
+      ctx.fillStyle = 'rgba(240, 165, 92, 0.10)';
+      ctx.fillRect(0, 0, vw, vh);
+    }
+
+    // Compute visible outer wing width outside the centered 980px UI shell
+    const layout = getLivingForestLayout(currentState || {}, Date.now());
+    const contentW = Math.min(cssW, 980);
+    const wingCss = Math.max(0, (cssW - contentW) / 2);
+    const wingV = wingCss / pixelScale;
+
+    if (wingV >= 28) {
+      const groundBase = Math.round(vh * 0.96);
+      const drawWing = (props, originX, width) => {
+        for (const pr of props) {
+          const px = Math.round(originX + pr.slotFrac * Math.max(16, width - 20));
+          const py = Math.round(groundBase - (1 - pr.depth) * Math.min(48, vh * 0.14));
+          const ps = pr.scale * 1.15;
+          if (pr.kind === 'fern' || pr.kind === 'mushroom') {
+            drawFernProp(px, py, ps);
+          } else if (pr.kind === 'lantern') {
+            drawLanternProp(px, py, ps);
+          } else {
+            drawPixelForestTree(ctx, px, py, pr.speciesId, pr.stage, pr.withered, ps, tick);
+          }
+        }
+      };
+      drawWing(layout.leftProps, 10, wingV - 14);
+      drawWing(layout.rightProps, vw - wingV + 4, wingV - 14);
+    }
+
+    // Subtle dark vertical glow behind main column so UI panels command full contrast
+    if (wingV >= 16) {
+      const centerHalf = (contentW / 2 + 24) / pixelScale;
+      const midX = vw / 2;
+      const g = ctx.createLinearGradient(midX - centerHalf - 20, 0, midX + centerHalf + 20, 0);
+      g.addColorStop(0, 'rgba(10, 22, 16, 0)');
+      g.addColorStop(0.18, 'rgba(10, 22, 16, 0.34)');
+      g.addColorStop(0.82, 'rgba(10, 22, 16, 0.34)');
+      g.addColorStop(1, 'rgba(10, 22, 16, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.max(0, midX - centerHalf - 20), 0, Math.min(vw, (centerHalf + 20) * 2), vh);
+    }
+
+    // Ambient woodland fireflies & floating golden pollen in outer wings
+    if (!reducedMotion() && tick % 10 === 0 && motes.length < layout.fireflyCount) {
+      const inLeft = wingV >= 24 && Math.random() < 0.5;
+      const mx = wingV >= 24
+        ? (inLeft ? Math.random() * wingV : vw - Math.random() * wingV)
+        : Math.random() * vw;
+      motes.push({
+        x: mx,
+        y: vh * (0.28 + Math.random() * 0.65),
+        vx: (Math.random() - 0.5) * 0.18,
+        vy: -0.06 - Math.random() * 0.14,
+        life: 60 + Math.floor(Math.random() * 60),
+        color: Math.random() > 0.45 ? '#ffe27a' : '#96db5a',
+      });
+    }
+
+    for (let i = motes.length - 1; i >= 0; i--) {
+      const m = motes[i];
+      m.x += m.vx + Math.sin(tick * 0.05 + i) * 0.08;
+      m.y += m.vy;
+      m.life -= 1;
+      if (m.life <= 0) {
+        motes.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = m.color;
+      ctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
+    }
+
+    ctx.restore();
+  }
+
+  function loop() {
+    if (typeof document !== 'undefined' && document.hidden) {
+      rafId = null;
+      return;
+    }
+    renderFrame();
+    if (!reducedMotion() && typeof requestAnimationFrame !== 'undefined') {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function start() {
+    loadImg('art/px-forest-canopy.png');
+    renderFrame();
+    if (!rafId && !reducedMotion() && typeof requestAnimationFrame !== 'undefined') {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function stop() {
+    if (rafId && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', renderFrame);
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+      else start();
+    });
+  }
+
+  return { setState, start, stop, renderFrame };
 }

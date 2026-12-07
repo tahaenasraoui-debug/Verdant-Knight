@@ -12,6 +12,7 @@
 <title>The Verdant Knight: Chronicles of the Realm</title>
 </head>
 <body>
+<canvas id="forestBgCanvas" aria-hidden="true"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="toastWrap" aria-live="polite" aria-atomic="true"></div>
 
@@ -69,19 +70,19 @@
       <div class="parchment-inset">
         <label class="field-lbl first">Live Knight Sprite</label>
         <div class="knight-stage">
-          <canvas id="createKnightCanvas" width="128" height="144" aria-label="Live preview of knight pixel sprite"></canvas>
+          <canvas id="createKnightCanvas" width="160" height="144" aria-label="Live preview of knight pixel sprite"></canvas>
         </div>
 
-        <label class="field-lbl">Skin Tone</label>
+        <label class="field-lbl">Banner Color</label>
         <div class="sw-row" id="skinRow"></div>
 
-        <label class="field-lbl">Hairstyle</label>
+        <label class="field-lbl">Banner Crest</label>
         <div class="sw-row" id="hairRow"></div>
 
-        <label class="field-lbl">Hair Color</label>
+        <label class="field-lbl">Relic Aura</label>
         <div class="sw-row" id="hairColorRow"></div>
 
-        <label class="field-lbl">Trail Markings</label>
+        <label class="field-lbl">Trail Sigil</label>
         <div class="sw-row" id="paintRow"></div>
       </div>
     </div>
@@ -123,35 +124,45 @@
   <!-- TAB 1: TRAIL & DAILY BOUNTIES -->
   <div class="tab-page" id="tab-trail" role="tabpanel" aria-labelledby="tabBtn-trail">
     <div class="trail-split">
-      <div class="wood-panel trail-actions-card">
-        <div class="status-row">
-          <div class="hud-chip" id="aiStatusChip">Checking Vision AI</div>
-          <div class="hud-chip hud-font" id="streakChip">Streak 0x</div>
-        </div>
-
-        <button type="button" class="px-btn green block shutter-btn" id="harvestBtn" aria-label="Harvest specimen with camera">
-          <img class="px-ico lg" id="icoCamMain" alt="">
-          <span>Harvest Specimen (+25% XP)</span>
-        </button>
-        <input type="file" id="fileInput" accept="image/*" capture="environment" class="sr-file">
-
-        <div id="scanZone" class="scan-box hidden" aria-live="polite">
-          <span id="scanText">Analyzing specimen</span><span id="scanDots">...</span>
-        </div>
-
-        <button type="button" class="px-btn wood block" id="btnForage">
-          <img class="px-ico" id="icoForageMain" alt="">
-          <span id="forageLabel">Camp Forage (3/3 Left)</span>
-        </button>
-
-        <div class="muted-note" id="trailBuffNote">Photograph real nature specimens to stack your Variety Streak and fill your Botanical Satchel.</div>
-
-        <div>
-          <div class="panel-head" style="margin-top:4px; margin-bottom:6px; padding-bottom:4px;">
-            <span class="pixel-h" style="font-size:14px;">Botanical Satchel</span>
-            <span class="muted-note hud-font" style="font-size:10px;" id="satchelCapNote">Max 5 per pouch</span>
+      <div style="display:grid; gap:10px; align-content:start;">
+        <div class="wood-panel trail-actions-card">
+          <div class="status-row">
+            <div class="hud-chip" id="aiStatusChip">Checking Vision AI</div>
+            <div class="hud-chip hud-font" id="streakChip">Streak 0x</div>
           </div>
-          <div class="satchel-row" id="satchelRow"></div>
+
+          <button type="button" class="px-btn green block shutter-btn" id="harvestBtn" aria-label="Harvest specimen with camera">
+            <img class="px-ico lg" id="icoCamMain" alt="">
+            <span>Harvest Specimen (+25% XP)</span>
+          </button>
+          <input type="file" id="fileInput" accept="image/*" capture="environment" class="sr-file">
+
+          <div id="scanZone" class="scan-box hidden" aria-live="polite">
+            <span id="scanText">Analyzing specimen</span><span id="scanDots">...</span>
+          </div>
+
+          <button type="button" class="px-btn wood block" id="btnForage">
+            <img class="px-ico" id="icoForageMain" alt="">
+            <span id="forageLabel">Camp Forage (3/3 Left)</span>
+          </button>
+
+          <div class="muted-note" id="trailBuffNote">Photograph real nature specimens to stack your Variety Streak and fill your Botanical Satchel.</div>
+
+          <div>
+            <div class="panel-head" style="margin-top:4px; margin-bottom:6px; padding-bottom:4px;">
+              <span class="pixel-h" style="font-size:14px;">Botanical Satchel</span>
+              <span class="muted-note hud-font" style="font-size:10px;" id="satchelCapNote">Max 5 per pouch</span>
+            </div>
+            <div class="satchel-row" id="satchelRow"></div>
+          </div>
+        </div>
+
+        <div class="wood-panel" id="focusGroveCard">
+          <div class="panel-head">
+            <h3 class="pixel-h" style="font-size:1.1rem;">Focus Grove</h3>
+            <span class="hud-font muted-note" id="focusSummaryLabel">0 Trees · 0m</span>
+          </div>
+          <div id="focusGroveBody" class="focus-grove-box"></div>
         </div>
       </div>
 
@@ -175,22 +186,32 @@
     </div>
   </div>
 
-  <!-- TAB 2: WILDS (PLAYABLE EXPEDITIONS & QUESTS) -->
+  <!-- TAB 2: WILDS (WORLD ATLAS, DELVES, NPCS & QUESTS) -->
   <div class="tab-page hidden" id="tab-wilds" role="tabpanel" aria-labelledby="tabBtn-wilds">
     <div id="wildsBattleView" class="wood-panel battle-deck hidden"></div>
+    <div id="wildsDelveView" class="wood-panel hidden"></div>
 
     <div id="wildsBoardView">
       <div class="subtab-row">
-        <button type="button" class="px-btn small wood" id="subWildsExp">Boss Expeditions</button>
+        <button type="button" class="px-btn small wood" id="subWildsExp">World Atlas</button>
+        <button type="button" class="px-btn small ghost" id="subWildsNpc">Campfire NPCs <span id="subNpcBadge"></span></button>
         <button type="button" class="px-btn small ghost" id="subWildsQuests">Realm Quests <span id="subQuestBadge"></span></button>
       </div>
 
       <div id="wildsExpPane" class="wood-panel">
         <div class="panel-head">
-          <h2 class="pixel-h" style="font-size:1.25rem;">Wildwood Expeditions</h2>
+          <h2 class="pixel-h" style="font-size:1.25rem;">Regions of Aethelgard</h2>
           <span class="hud-font muted-note" id="sealSummary">0/5 Seals</span>
         </div>
         <div class="exp-list" id="expList"></div>
+      </div>
+
+      <div id="wildsNpcPane" class="wood-panel hidden">
+        <div class="panel-head">
+          <h2 class="pixel-h" style="font-size:1.25rem;">Sanctuary Hearth Allies</h2>
+          <span class="hud-font muted-note" id="npcShardLabel">0 Amber Shards</span>
+        </div>
+        <div class="npc-list" id="npcList"></div>
       </div>
 
       <div id="wildsQuestPane" class="wood-panel hidden">
@@ -209,12 +230,22 @@
       <div class="wood-panel gear-sticky">
         <h3 class="pixel-h" style="font-size:1.15rem;">Equipped Knight</h3>
         <div class="knight-stage" style="min-height:152px;">
-          <canvas id="gearKnightCanvas" width="128" height="144" aria-label="Equipped knight sprite"></canvas>
+          <canvas id="gearKnightCanvas" width="160" height="144" aria-label="Equipped knight sprite"></canvas>
         </div>
+        <div class="hud-font" style="font-size:10.5px; color:var(--meadow-dark);" id="gearBladeLabel">Weathered Ash-Branch (+0 ATK)</div>
         <div class="muted-note">Tap unlocked gear slots to equip and customize perks at Lv 2+.</div>
       </div>
 
       <div style="display:grid; gap:10px;">
+        <div class="wood-panel" id="charmNotchesCard">
+          <div class="panel-head">
+            <h2 class="pixel-h" style="font-size:1.25rem;">Charm Notches Bench</h2>
+            <span class="hud-font muted-note" id="charmNotchCount">0/4 Notches</span>
+          </div>
+          <div class="notch-row" id="notchRow"></div>
+          <div class="charm-grid" id="charmGrid"></div>
+        </div>
+
         <div class="wood-panel">
           <div class="panel-head">
             <h2 class="pixel-h" style="font-size:1.25rem;">Campfire Alchemy</h2>
@@ -245,6 +276,7 @@
       <div class="subtab-row">
         <button type="button" class="px-btn small wood" id="subCodexPlates">Herbarium Plates</button>
         <button type="button" class="px-btn small ghost" id="subCodexPhotos">Photo Log</button>
+        <button type="button" class="px-btn small ghost" id="subCodexLore">Lore Tablets <span id="subLoreBadge"></span></button>
       </div>
 
       <div class="pill-row" id="codexFilters" style="margin-bottom:10px;" role="group" aria-label="Filter codex by element"></div>
@@ -258,6 +290,10 @@
         <div class="parchment-inset" id="codexEmpty" style="text-align:center; padding:18px;">
           No field photos logged yet. Harvest a specimen in Trail Mode!
         </div>
+      </div>
+
+      <div id="codexLoreWrap" class="hidden">
+        <div class="tablet-grid" id="loreList"></div>
       </div>
     </div>
   </div>
@@ -390,6 +426,14 @@ import {
   useTrailElixir,
   setGearPerk,
   getSanctuaryProgress,
+  FOCUS_DURATIONS,
+  FOREST_SPECIES,
+  ensureForestState,
+  startFocusSession,
+  getFocusProgress,
+  completeFocusSession,
+  abandonFocusSession,
+  getLivingForestLayout,
   getClaimableQuestCount,
   getReadyTrialCount,
   getClaimableBountyCount,
@@ -402,16 +446,42 @@ import {
   computePlayerMaxHP,
   createDailyHuntExpedition,
   createBattleState,
+  createSkirmishBattleState,
   executePlayerAction,
   applyBattleVictory,
 } from './expedition-logic.js';
 import {
+  BLADE_RANKS,
+  CHARMS,
+  CHARM_KEYS,
+  EPILOGUE_OATHS,
+  LORE_TABLETS,
+  NPCS,
+  REALM_REGIONS,
+  addShards,
+  advanceNpcDialogue,
+  buyCharm,
+  canReforgeBlade,
+  chooseEpilogueOath,
+  claimOrinMilestone,
+  createRegionDelve,
+  ensureRpgState,
+  getMaxNotches,
+  getRegionById,
+  getUsedNotches,
+  hasCharm,
+  reforgeBlade,
+  resolveDelveChoice,
+  toggleCharm,
+} from './rpg-lore.js';
+import {
+  HERO_SPRITES,
   getPixelIconDataURL,
   getSpeciesPlateDataURL,
   renderKnightCanvas,
   renderChronicleCardCanvas,
 } from './pixel-art.js';
-import { createWorldRenderer } from './pixel-world.js';
+import { createWorldRenderer, createForestBackdropRenderer } from './pixel-world.js';
 
 /* ---------------- Service Worker Registration ---------------- */
 if ('serviceWorker' in navigator) {
@@ -523,12 +593,16 @@ const prefersReducedMotion = () =>
 let S = null;
 let draft = null;
 let activeTab = 'trail';
-let wildsSubTab = 'expeditions'; // 'expeditions' | 'quests'
-let codexSubTab = 'plates';      // 'plates' | 'photos'
+let wildsSubTab = 'expeditions'; // 'expeditions' | 'npcs' | 'quests'
+let codexSubTab = 'plates';      // 'plates' | 'photos' | 'lore'
 let codexFilter = 'all';
 let heroViewMode = 'portrait';   // 'portrait' | 'knight'
 let activeBattle = null;
+let activeDelve = null;
 let lastFocusedEl = null;
+let selectedFocusSpecies = 'oak_tree';
+let selectedFocusMin = 25;
+let focusTickerId = null;
 const activeTimers = new Set();
 
 function scheduleTimer(fn, ms) {
@@ -543,6 +617,10 @@ function scheduleTimer(fn, ms) {
 function clearAllTimers() {
   for (const id of activeTimers) clearTimeout(id);
   activeTimers.clear();
+  if (focusTickerId) {
+    clearInterval(focusTickerId);
+    focusTickerId = null;
+  }
 }
 
 function handleSaveNotice(notice) {
@@ -651,6 +729,7 @@ const totalLevel = () => calcTotalLevel(S);
 const heroTitle = () => calcHeroTitle(S);
 
 /* ---------------- Live World Renderers ---------------- */
+const forestBgRenderer = createForestBackdropRenderer($('forestBgCanvas'));
 const titleRenderer = createWorldRenderer($('titleCanvas'));
 const worldRenderer = createWorldRenderer($('worldCanvas'), {
   onKnightClick() {
@@ -733,21 +812,27 @@ function show(id) {
   $(id).classList.remove('hidden');
   if (id === 'scr-title') {
     worldRenderer.stop();
+    forestBgRenderer.stop();
     titleRenderer.setMode('title', null);
     titleRenderer.start();
   } else if (id === 'scr-game') {
     titleRenderer.stop();
+    forestBgRenderer.setState(S);
+    forestBgRenderer.start();
     syncWorldViewport();
     worldRenderer.start();
   } else {
     titleRenderer.stop();
     worldRenderer.stop();
+    forestBgRenderer.setState(S);
+    forestBgRenderer.start();
   }
   window.scrollTo(0, 0);
 }
 
 function syncWorldViewport() {
   if (!S) return;
+  forestBgRenderer.setState(S);
   const inBattleView = activeTab === 'wilds' && Boolean(activeBattle);
   if (inBattleView) {
     worldRenderer.setMode('battle', S, activeBattle);
@@ -842,9 +927,40 @@ function openConfirmModal({ title, message, confirmLabel = 'Confirm', cancelLabe
 }
 
 /* ---------------- Character Creation ---------------- */
-function drawKnightToCanvas(canvas, avatar, equipped) {
+const BANNER_COLORS = ['#2d7a36', '#cf4a1f', '#3c85cf', '#d99a1e', '#7d4d24', '#6d3f75'];
+const CREST_LABELS = ['Spear', 'Oak Leaf', 'Sun Star', 'Crown'];
+const AURA_COLORS = ['#ffe27a', '#96db5a', '#7dc7ff', '#f27c9d', '#f79229', '#e8ecf2'];
+const SIGIL_LABELS = ['None', 'Amber', 'Leaf Runic', 'Frost'];
+
+const artImageCache = new Map();
+function getCachedArtImage(src, onLoad) {
+  if (!src) return null;
+  let entry = artImageCache.get(src);
+  if (!entry) {
+    const img = new Image();
+    entry = { img, callbacks: [] };
+    img.onload = () => {
+      const cbs = entry.callbacks.splice(0);
+      cbs.forEach((fn) => fn());
+    };
+    img.src = src;
+    artImageCache.set(src, entry);
+  }
+  if (!entry.img.complete && typeof onLoad === 'function' && !entry.callbacks.includes(onLoad)) {
+    entry.callbacks.push(onLoad);
+  }
+  return entry.img;
+}
+
+Object.values(HERO_SPRITES).forEach((src) => getCachedArtImage(src));
+getCachedArtImage('art/px-glade-day.png');
+getCachedArtImage('art/px-glade-night.png');
+
+function drawKnightToCanvas(canvas, clsKey, avatar, equipped) {
   if (!canvas) return;
-  const c = renderKnightCanvas(avatar, equipped, 4, { state: 'idle', tick: 0 });
+  const heroSrc = HERO_SPRITES[clsKey] || HERO_SPRITES.oak;
+  const heroImg = getCachedArtImage(heroSrc, () => drawKnightToCanvas(canvas, clsKey, avatar, equipped));
+  const c = renderKnightCanvas(avatar, equipped, 4, { state: 'idle', tick: 0, heroImg, showBanner: true });
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -852,9 +968,24 @@ function drawKnightToCanvas(canvas, avatar, equipped) {
 }
 
 function initCreate() {
-  draft = { name: '', pronouns: 'They/Them', cls: 'oak', skin: SKINS[2], hair: 1, hairColor: HAIRCOL[1], paint: 0 };
+  draft = {
+    name: '',
+    pronouns: 'They/Them',
+    cls: 'oak',
+    skin: BANNER_COLORS[0],
+    hair: 1,
+    hairColor: AURA_COLORS[0],
+    paint: 1,
+  };
   const cg = $('classGrid');
   cg.innerHTML = '';
+
+  const refreshDraft = () => drawKnightToCanvas(
+    $('createKnightCanvas'),
+    draft.cls,
+    draft,
+    { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 }
+  );
 
   Object.values(CLASSES).forEach((c) => {
     const b = document.createElement('button');
@@ -876,6 +1007,7 @@ function initCreate() {
         x.classList.toggle('sel', isSel);
         x.setAttribute('aria-pressed', String(isSel));
       });
+      refreshDraft();
     });
     cg.appendChild(b);
   });
@@ -894,11 +1026,10 @@ function initCreate() {
     };
   });
 
-  const refreshDraft = () => drawKnightToCanvas($('createKnightCanvas'), draft, { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 });
-  buildSwatches($('skinRow'), SKINS, (c) => { draft.skin = c; refreshDraft(); }, SKINS.indexOf(draft.skin), (c) => `background:${c}`, false, (_, i) => `Skin tone ${i + 1}`);
-  buildSwatches($('hairRow'), HAIRS, (_, i) => { draft.hair = i; refreshDraft(); }, draft.hair, null, true, (it) => `Hair ${it}`);
-  buildSwatches($('hairColorRow'), HAIRCOL, (c) => { draft.hairColor = c; refreshDraft(); }, HAIRCOL.indexOf(draft.hairColor), (c) => `background:${c}`, false, (_, i) => `Hair color ${i + 1}`);
-  buildSwatches($('paintRow'), PAINTS, (_, i) => { draft.paint = i; refreshDraft(); }, draft.paint, null, true, (it) => `Markings ${it}`);
+  buildSwatches($('skinRow'), BANNER_COLORS, (c) => { draft.skin = c; refreshDraft(); }, BANNER_COLORS.indexOf(draft.skin), (c) => `background:${c}`, false, (_, i) => `Banner color ${i + 1}`);
+  buildSwatches($('hairRow'), CREST_LABELS, (_, i) => { draft.hair = i; refreshDraft(); }, draft.hair, null, true, (it) => `Banner crest ${it}`);
+  buildSwatches($('hairColorRow'), AURA_COLORS, (c) => { draft.hairColor = c; refreshDraft(); }, AURA_COLORS.indexOf(draft.hairColor), (c) => `background:${c}`, false, (_, i) => `Relic aura ${i + 1}`);
+  buildSwatches($('paintRow'), SIGIL_LABELS, (_, i) => { draft.paint = i; refreshDraft(); }, draft.paint, null, true, (it) => `Trail sigil ${it}`);
 
   $('inpName').value = draft.name;
   refreshDraft();
@@ -1024,7 +1155,9 @@ function enterGame() {
   codexFilter = 'all';
   heroViewMode = 'portrait';
   activeBattle = null;
+  activeDelve = null;
   ensureDailyState(S, getLocalDateKey());
+  ensureRpgState(S);
   initVisionAI();
   renderHeader();
   updateNavBadges();
@@ -1095,7 +1228,8 @@ function renderHeader() {
   const tod = getTimeOfDay();
   const cal = S.calendar || { currentStreak: 0, activeDays: [] };
   const days = Math.max(1, cal.activeDays?.length || 1);
-  $('headClock').innerHTML = `${pxImg(tod, 'sm')} <span>Day ${days}</span> ${pxImg('flame', 'sm')} <span>${cal.currentStreak}d</span>`;
+  ensureRpgState(S);
+  $('headClock').innerHTML = `${pxImg(tod, 'sm')} <span>Day ${days}</span> ${pxImg('flame', 'sm')} <span>${cal.currentStreak}d</span> ${pxImg('star', 'sm')} <span>${S.rpg.shards}</span>`;
 
   $('btnMute').innerHTML = pxImg(S.muted ? 'soundOff' : 'soundOn', 'sm');
   $('btnMute').setAttribute('aria-pressed', String(S.muted));
@@ -1122,6 +1256,7 @@ $('btnSettings').addEventListener('click', () => {
       localStorage.removeItem(SAVE_KEY);
       S = null;
       activeBattle = null;
+      activeDelve = null;
       syncTitleButtons();
       show('scr-title');
     },
@@ -1162,7 +1297,8 @@ function renderTrail() {
     satRow.appendChild(slot);
   });
 
-  // Daily Bounties
+  // Focus Grove & Daily Bounties
+  renderFocusGrove();
   $('bountyDateLabel').textContent = dateKey;
   const bList = $('bountyList');
   bList.innerHTML = '';
@@ -1231,13 +1367,200 @@ function renderTrail() {
   });
 }
 
-/* ---------------- TAB 2: WILDS (PLAYABLE EXPEDITIONS & QUESTS) ---------------- */
-function startExpeditionBattle(expeditionId) {
+const FOCUS_STAGE_LABELS = ['Seed Mound', 'Tiny Sprout', 'Young Sapling', 'Blooming Tree'];
+
+function formatCountdown(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function stopFocusTicker() {
+  if (focusTickerId) {
+    clearInterval(focusTickerId);
+    focusTickerId = null;
+  }
+}
+
+function startFocusTicker() {
+  if (focusTickerId) return;
+  focusTickerId = setInterval(() => {
+    if (!S || activeTab !== 'trail') {
+      stopFocusTicker();
+      return;
+    }
+    const prog = getFocusProgress(S);
+    if (!prog.active) {
+      stopFocusTicker();
+      return;
+    }
+    renderFocusGrove();
+    forestBgRenderer.setState(S);
+  }, 1000);
+}
+
+function renderFocusGrove() {
+  if (!S) return;
+  ensureForestState(S);
+  const layout = getLivingForestLayout(S);
+  const prog = getFocusProgress(S);
+  const summaryEl = $('focusSummaryLabel');
+  if (summaryEl) {
+    const snagTxt = layout.witheredCount > 0 ? ` · ${layout.witheredCount} Snag` : '';
+    summaryEl.textContent = `${layout.thrivingCount} Trees · ${layout.totalMinutes}m${snagTxt}`;
+  }
+
+  const body = $('focusGroveBody');
+  if (!body) return;
+  body.innerHTML = '';
+
+  if (prog.active) {
+    stopFocusTicker();
+    const sp = FOREST_SPECIES[prog.speciesId] || FOREST_SPECIES.oak_tree;
+    const elMeta = ELEMENTS[sp.el];
+    const readyTxt = prog.ready ? 'Ready to harvest!' : `Growing in Glade (${prog.pct}%)`;
+
+    body.innerHTML = `<div class="focus-stage-row">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;font-weight:700;">${pxImg(sp.icon, 'sm')} <span>${esc(sp.name)}</span></div>
+          <div class="hud-font" style="font-size:10px;color:${elMeta.color};margin-top:2px;">Stage ${prog.stage + 1}/4: ${FOCUS_STAGE_LABELS[prog.stage]}</div>
+        </div>
+        <div class="focus-timer-big">${prog.ready ? 'READY' : formatCountdown(prog.remainingMs)}</div>
+      </div>
+      <div class="px-bar" style="--bar-c:${sp.leafColor};"><i style="width:${prog.pct}%"></i></div>
+      <div class="muted-note" style="font-size:11.5px;">${readyTxt}. Harvesting grants +${20 + prog.durationMin * 2} ${elMeta.stat} XP &amp; +1 Pouch.</div>
+      <div class="focus-actions">
+        <button type="button" class="px-btn small ${prog.ready ? 'gold' : 'green'}" id="btnFocusComplete" style="flex:1;" ${prog.ready ? '' : 'disabled'}>Harvest Tree</button>
+        <button type="button" class="px-btn small ghost" id="btnFocusAbandon">Give Up</button>
+      </div>`;
+
+    $('btnFocusComplete').addEventListener('click', () => {
+      const res = completeFocusSession(S, Date.now(), getLocalDateKey());
+      if (!res.ok) return;
+      stopFocusTicker();
+      const shardsGained = addShards(S, 10 + prog.durationMin);
+      const orinUnlocks = claimOrinMilestone(S);
+      save();
+      sfx.win();
+      burstAtEl($('focusGroveCard'), ['#ffe27a', '#4cab42'], 34);
+      toast(
+        `${FOREST_SPECIES[res.tree.speciesId].name} Rooted`,
+        `+${res.xpAmount} ${ELEMENTS[res.elKey].stat} XP & +${shardsGained} Amber Shards!`
+      );
+      if (orinUnlocks.length) {
+        scheduleTimer(() => toast('Charm Unlocked (Orin)', orinUnlocks.map((c) => c.name).join(', ')), 450);
+      }
+      renderActiveView();
+    });
+
+    $('btnFocusAbandon').addEventListener('click', () => {
+      sfx.click();
+      openConfirmModal({
+        title: 'Abandon Focus Sapling?',
+        message: 'Leaving early withers your sapling into a barren forest snag with no XP.',
+        confirmLabel: 'Uproot & Leave',
+        danger: true,
+        onConfirm: () => {
+          stopFocusTicker();
+          abandonFocusSession(S, Date.now(), getLocalDateKey());
+          save();
+          toast('Sapling Withered', 'A dry snag was added to your forest edge.');
+          renderActiveView();
+        },
+      });
+    });
+
+    if (!prog.ready) startFocusTicker();
+    return;
+  }
+
+  stopFocusTicker();
+  const spList = Object.values(FOREST_SPECIES);
+  const chosenSp = FOREST_SPECIES[selectedFocusSpecies] || FOREST_SPECIES.oak_tree;
+  const spGrid = document.createElement('div');
+  spGrid.className = 'focus-species-grid';
+  spList.forEach((sp) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'focus-species-btn' + (selectedFocusSpecies === sp.id ? ' sel' : '');
+    btn.setAttribute('aria-pressed', String(selectedFocusSpecies === sp.id));
+    btn.title = `${sp.name} (+${ELEMENTS[sp.el].stat})`;
+    btn.innerHTML = `${pxImg(sp.icon, '')}<span>${esc(ELEMENTS[sp.el].stat)}</span>`;
+    btn.addEventListener('click', () => {
+      sfx.click();
+      selectedFocusSpecies = sp.id;
+      renderFocusGrove();
+    });
+    spGrid.appendChild(btn);
+  });
+
+  const durRow = document.createElement('div');
+  durRow.className = 'focus-dur-row';
+  FOCUS_DURATIONS.forEach((mins) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'seg-btn' + (selectedFocusMin === mins ? ' sel' : '');
+    btn.setAttribute('aria-pressed', String(selectedFocusMin === mins));
+    btn.textContent = `${mins}m`;
+    btn.addEventListener('click', () => {
+      sfx.click();
+      selectedFocusMin = mins;
+      renderFocusGrove();
+    });
+    durRow.appendChild(btn);
+  });
+
+  const note = document.createElement('div');
+  note.className = 'muted-note';
+  note.style.fontSize = '11.5px';
+  note.textContent = `${chosenSp.name}: +${20 + selectedFocusMin * 2} ${ELEMENTS[chosenSp.el].stat} XP + 1 Pouch when rooted.`;
+
+  const startBtn = document.createElement('button');
+  startBtn.type = 'button';
+  startBtn.className = 'px-btn green block';
+  startBtn.id = 'btnFocusStart';
+  startBtn.textContent = `Plant ${chosenSp.name} (${selectedFocusMin}m Focus)`;
+  startBtn.addEventListener('click', () => {
+    const res = startFocusSession(S, { speciesId: selectedFocusSpecies, durationMin: selectedFocusMin });
+    if (!res.ok) return;
+    save();
+    sfx.brew();
+    forestBgRenderer.setState(S);
+    worldRenderer.updateData(S, activeBattle);
+    toast('Sapling Planted', `${chosenSp.name} is growing in your Glade & Living Forest.`);
+    renderFocusGrove();
+  });
+
+  body.appendChild(spGrid);
+  body.appendChild(durRow);
+  body.appendChild(note);
+  body.appendChild(startBtn);
+}
+
+/* ---------------- TAB 2: WILDS (WORLD ATLAS, 4-NODE DELVES, NPCS & QUESTS) ---------------- */
+function startExpeditionBattle(expeditionId, delveOpts = {}) {
   const dateKey = getLocalDateKey();
-  activeBattle = createBattleState(S, expeditionId, dateKey);
+  activeBattle = createBattleState(S, expeditionId, dateKey, Math.random, delveOpts);
   if (!activeBattle) return;
   sfx.slash();
   syncWorldViewport();
+  renderWilds();
+}
+
+function startDelveSkirmish(delve) {
+  if (!delve) return;
+  activeBattle = createSkirmishBattleState(S, delve.regionId, { carryHp: delve.hp, startSoul: delve.soul });
+  if (!activeBattle) return;
+  sfx.slash();
+  syncWorldViewport();
+  renderWilds();
+}
+
+function beginRegionDelve(regionId) {
+  activeDelve = createRegionDelve(S, regionId);
+  if (!activeDelve) return;
+  sfx.click();
   renderWilds();
 }
 
@@ -1245,17 +1568,18 @@ function handleCombatAction(action) {
   if (!activeBattle || activeBattle.status !== 'fighting') return;
   const { events } = executePlayerAction(activeBattle, S, action);
 
-  if (action.type === 'strike' || (action.type === 'skill' && ['leaf', 'stone'].includes(action.el))) {
+  if (action.type === 'strike' || action.type === 'soul_blast' || (action.type === 'skill' && ['leaf', 'stone'].includes(action.el))) {
     sfx.slash();
   } else if (action.type === 'guard' || (action.type === 'skill' && action.el === 'bark')) {
     sfx.shield();
-  } else if (action.type === 'elixir' || (action.type === 'skill' && ['bloom', 'fungus'].includes(action.el))) {
+  } else if (action.type === 'elixir' || action.type === 'soul_focus' || (action.type === 'skill' && ['bloom', 'fungus'].includes(action.el))) {
     sfx.heal();
   }
 
   worldRenderer.triggerBattleEvents(events);
   if (activeBattle.status === 'victory') sfx.win();
-  else if (activeBattle.status === 'defeat') sfx.hurt();
+  else if (action.type === 'soul_focus' || events.some((e) => e.kind === 'heal')) sfx.heal();
+  if (activeBattle.status === 'defeat') sfx.hurt();
 
   save();
   renderHeader();
@@ -1267,21 +1591,167 @@ function handleCombatAction(action) {
 function renderWilds() {
   if (activeBattle) {
     $('wildsBattleView').classList.remove('hidden');
+    $('wildsDelveView').classList.add('hidden');
     $('wildsBoardView').classList.add('hidden');
     renderWildsBattleDeck();
     return;
   }
+  if (activeDelve) {
+    $('wildsBattleView').classList.add('hidden');
+    $('wildsDelveView').classList.remove('hidden');
+    $('wildsBoardView').classList.add('hidden');
+    renderDelveView();
+    return;
+  }
   $('wildsBattleView').classList.add('hidden');
+  $('wildsDelveView').classList.add('hidden');
   $('wildsBoardView').classList.remove('hidden');
 
   const isExp = wildsSubTab === 'expeditions';
+  const isNpc = wildsSubTab === 'npcs';
+  const isQuests = wildsSubTab === 'quests';
   $('subWildsExp').className = `px-btn small ${isExp ? 'wood' : 'ghost'}`;
-  $('subWildsQuests').className = `px-btn small ${!isExp ? 'wood' : 'ghost'}`;
+  $('subWildsNpc').className = `px-btn small ${isNpc ? 'wood' : 'ghost'}`;
+  $('subWildsQuests').className = `px-btn small ${isQuests ? 'wood' : 'ghost'}`;
   $('wildsExpPane').classList.toggle('hidden', !isExp);
-  $('wildsQuestPane').classList.toggle('hidden', isExp);
+  $('wildsNpcPane').classList.toggle('hidden', !isNpc);
+  $('wildsQuestPane').classList.toggle('hidden', !isQuests);
 
   if (isExp) renderWildsBoard();
+  else if (isNpc) renderNpcsPane();
   else renderQuestsPane();
+}
+
+function renderDelveView() {
+  const view = $('wildsDelveView');
+  const d = activeDelve;
+  const reg = getRegionById(d?.regionId);
+  if (!d || !reg) {
+    activeDelve = null;
+    renderWilds();
+    return;
+  }
+
+  const stepNames = ['1. Road', '2. Vanguard', '3. Bench', '4. Guardian'];
+  const pipsHtml = stepNames.map((nm, idx) => {
+    const cls = idx < d.step ? 'done' : idx === d.step ? 'active' : '';
+    return `<div class="delve-pip ${cls}">${nm}</div>`;
+  }).join('');
+
+  const soulPips = Array.from({ length: 6 }, (_, i) => `<span class="soul-pip${i < d.soul ? ' full' : ''}"></span>`).join('');
+  const hpBar = `<div class="stat-box" style="margin-bottom:8px;">
+    <div class="stat-box-head">
+      <span>${esc(reg.name)} Delve</span>
+      <span class="hud-font" style="font-size:11px;">HP ${d.hp}/${d.maxHp} | +${d.shardsEarned} Shards</span>
+    </div>
+    <div class="px-bar" style="--bar-c:var(--meadow-mid);"><i style="width:${clamp((d.hp / d.maxHp) * 100, 0, 100)}%"></i></div>
+    <div class="soul-row"><span class="hud-font" style="font-size:10px;">SPIRIT VESSEL</span><div class="soul-pips">${soulPips}</div></div>
+  </div>`;
+
+  if (d.step === 0) {
+    const ev = reg.roadEvent;
+    view.innerHTML = `<div class="delve-steps">${pipsHtml}</div>${hpBar}
+      <div class="parchment-inset">
+        <div class="hud-font" style="font-size:10px;color:var(--ink-muted);">${esc(reg.subtitle)}</div>
+        <h3 class="pixel-h" style="font-size:1.25rem;margin:4px 0;">${esc(ev.title)}</h3>
+        <p>${esc(ev.prompt)}</p>
+        <div class="delve-choices" id="delveChoices"></div>
+      </div>
+      <div style="margin-top:8px;text-align:right;">
+        <button type="button" class="px-btn small ghost" id="btnAbortDelve">Abandon Delve</button>
+      </div>`;
+
+    const cWrap = $('delveChoices');
+    ev.choices.forEach((ch) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'px-btn small wood';
+      btn.style.textAlign = 'left';
+      if (ch.stat) {
+        const curStat = statOf(ch.stat) + (hasCharm(S, 'grey_mark') ? 3 : 0);
+        btn.innerHTML = `<span>${esc(ch.label)} <span class="hud-font" style="font-size:9.5px;color:var(--gold);">(${ELEMENTS[ch.stat].stat} ${curStat}/${ch.dc})</span></span>`;
+      } else {
+        btn.textContent = ch.label;
+      }
+      btn.addEventListener('click', () => {
+        const res = resolveDelveChoice(d, S, ch.id);
+        if (!res.ok) return;
+        save();
+        sfx[res.passed ? 'find' : 'hurt']();
+        renderActiveView();
+      });
+      cWrap.appendChild(btn);
+    });
+    $('btnAbortDelve').addEventListener('click', () => {
+      sfx.click();
+      activeDelve = null;
+      renderWilds();
+    });
+    return;
+  }
+
+  if (d.step === 1) {
+    const sk = reg.skirmish;
+    view.innerHTML = `<div class="delve-steps">${pipsHtml}</div>${hpBar}
+      ${d.lastResult ? `<div class="parchment-inset" style="margin-bottom:8px;border-color:${d.lastResult.passed ? 'var(--meadow-dark)' : 'var(--crimson-dark)'};">
+        <div class="hud-font" style="font-size:10px;">${d.lastResult.rollDetail ? esc(d.lastResult.rollDetail) : 'PATH CLEARED'}</div>
+        <p style="margin-top:3px;">${esc(d.lastResult.note)}</p>
+      </div>` : ''}
+      <div class="exp-card">
+        <div class="boss-thumb"><img src="${sk.sprite}" alt="${esc(sk.name)}"></div>
+        <div>
+          <div class="pixel-h" style="font-size:15px;">Vanguard Ambush: ${esc(sk.name)}</div>
+          <div class="muted-note">${esc(sk.title)} | ${sk.hp} HP | Reward: +${sk.shards} Amber Shards</div>
+        </div>
+        <button type="button" class="px-btn small red" id="btnStartSkirmish">Engage Vanguard</button>
+      </div>`;
+    $('btnStartSkirmish').addEventListener('click', () => startDelveSkirmish(d));
+    return;
+  }
+
+  if (d.step === 2) {
+    const bv = reg.benchEvent;
+    view.innerHTML = `<div class="delve-steps">${pipsHtml}</div>${hpBar}
+      <div class="parchment-inset">
+        <div class="hud-font" style="font-size:10px;color:var(--meadow-dark);">WAYFARER SANCTUARY BENCH</div>
+        <h3 class="pixel-h" style="font-size:1.25rem;margin:4px 0;">${esc(bv.title)}</h3>
+        <p>${esc(bv.prompt)}</p>
+        <div class="delve-choices" id="benchChoices"></div>
+      </div>`;
+    const bWrap = $('benchChoices');
+    bv.choices.forEach((ch) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'px-btn small green';
+      btn.textContent = ch.label;
+      btn.addEventListener('click', () => {
+        resolveDelveChoice(d, S, ch.id);
+        save();
+        sfx.heal();
+        renderActiveView();
+      });
+      bWrap.appendChild(btn);
+    });
+    return;
+  }
+
+  // Step 3: Final Boss Threshold
+  const exp = EXPEDITIONS.find((e) => e.id === reg.id);
+  view.innerHTML = `<div class="delve-steps">${pipsHtml}</div>${hpBar}
+    ${d.lastResult ? `<div class="parchment-inset" style="margin-bottom:8px;">
+      <p>${esc(d.lastResult.note)}</p>
+    </div>` : ''}
+    <div class="exp-card">
+      <div class="boss-thumb"><img src="${exp.sprite}" alt="${esc(exp.bossName)}"></div>
+      <div>
+        <div class="pixel-h" style="font-size:15px;">Guardian Threshold: ${esc(exp.bossName)}</div>
+        <div class="muted-note">${esc(exp.bossTitle)} | ${exp.hp} HP | Seal: ${esc(exp.seal)}</div>
+      </div>
+      <button type="button" class="px-btn small gold" id="btnStartDelveBoss">Challenge Guardian</button>
+    </div>`;
+  $('btnStartDelveBoss').addEventListener('click', () => {
+    startExpeditionBattle(reg.id, { carryHp: d.hp, startSoul: d.soul });
+  });
 }
 
 function renderWildsBattleDeck() {
@@ -1292,11 +1762,37 @@ function renderWildsBattleDeck() {
   const boss = b.boss;
   const pPct = clamp((p.hp / p.maxHp) * 100, 0, 100);
   const bPct = clamp((boss.hp / boss.maxHp) * 100, 0, 100);
+  const soul = p.soul || 0;
+  const maxSoul = p.maxSoul || 6;
 
   if (b.status === 'victory') {
+    if (b.isSkirmish && activeDelve) {
+      view.innerHTML = `<div class="parchment-inset" style="text-align:center; padding:14px;">
+        <h2 class="pixel-h" style="font-size:1.45rem; color:var(--meadow-dark);">Vanguard Vanquished!</h2>
+        <p style="margin:6px 0 12px;">The path opens ahead to the mossy Wayfarer Bench.</p>
+        <button type="button" class="px-btn gold" id="btnClaimSkirmish">Continue to Wayfarer Bench</button>
+      </div>`;
+      $('btnClaimSkirmish').addEventListener('click', () => {
+        const vic = applyBattleVictory(b, S, getLocalDateKey());
+        if (activeDelve) {
+          activeDelve.hp = Math.max(1, b.player.hp);
+          activeDelve.soul = b.player.soul || 0;
+          activeDelve.shardsEarned += vic.shardsEarned || 0;
+          activeDelve.step = 2;
+          activeDelve.lastResult = null;
+        }
+        save();
+        sfx.win();
+        toast('Vanguard Cleared', `+${vic.shardsEarned || 0} Amber Shards`);
+        activeBattle = null;
+        renderActiveView();
+      });
+      return;
+    }
+
     view.innerHTML = `<div class="parchment-inset" style="text-align:center; padding:14px;">
       <h2 class="pixel-h" style="font-size:1.5rem; color:var(--meadow-dark);">Victory Over ${esc(b.bossName)}!</h2>
-      <p style="margin:6px 0 12px;">${b.seal ? `Claim your Realm Seal (${esc(b.seal)}) and rewards.` : 'Daily Wildwood Hunt cleared!'}</p>
+      <p style="margin:6px 0 12px;">${b.seal ? `Claim your Realm Seal (${esc(b.seal)}) and spoils.` : 'Daily Wildwood Hunt cleared!'}</p>
       <button type="button" class="px-btn gold" id="btnClaimVictory">Claim Spoils &amp; Return to Glade</button>
     </div>`;
     $('btnClaimVictory').addEventListener('click', () => {
@@ -1305,11 +1801,19 @@ function renderWildsBattleDeck() {
       sfx.win();
       burstAtEl($('btnClaimVictory'), ['#ffe27a', '#4cab42', '#ffffff'], 45);
       if (vic.ok) {
-        const extra = vic.seal ? `Seal: ${vic.seal} | +${vic.rewardPoints} pts` : `+${vic.xpAmount} ${ELEMENTS[vic.xpEl].stat} XP`;
-        toast('Expedition Complete', extra);
+        const parts = [];
+        if (vic.seal) parts.push(`Seal: ${vic.seal} (+${vic.rewardPoints} pts)`);
+        if (vic.shardsEarned) parts.push(`+${vic.shardsEarned} Shards`);
+        if (vic.unlockedCharm && CHARMS[vic.unlockedCharm]) parts.push(`Charm: ${CHARMS[vic.unlockedCharm].name}`);
+        if (vic.unlockedTablet) parts.push('New Lore Tablet!');
+        toast('Expedition Complete', parts.join(' | ') || `+${vic.xpAmount} XP`);
       }
       activeBattle = null;
+      activeDelve = null;
       renderActiveView();
+      if (vic.epilogueReady) {
+        scheduleTimer(openEpilogueOathModal, 350);
+      }
     });
     return;
   }
@@ -1317,12 +1821,13 @@ function renderWildsBattleDeck() {
   if (b.status === 'defeat') {
     view.innerHTML = `<div class="parchment-inset" style="text-align:center; padding:14px;">
       <h2 class="pixel-h" style="font-size:1.4rem; color:var(--crimson-dark);">Tactical Retreat</h2>
-      <p style="margin:6px 0 12px;">You slipped back safely to the campfire. Gather more specimens or brew Heartwood Tonics and strike again!</p>
+      <p style="margin:6px 0 12px;">You slipped back safely to the campfire. Gather more specimens, socket Charms, or reforge your blade!</p>
       <button type="button" class="px-btn wood" id="btnRetreatDone">Return to Sanctuary</button>
     </div>`;
     $('btnRetreatDone').addEventListener('click', () => {
       sfx.click();
       activeBattle = null;
+      activeDelve = null;
       renderActiveView();
     });
     return;
@@ -1337,12 +1842,15 @@ function renderWildsBattleDeck() {
   };
 
   const primaryEl = CLASSES[S.cls].el;
+  const focusCost = hasCharm(S, 'quick_focus') ? 2 : 3;
+  const soulPips = Array.from({ length: maxSoul }, (_, i) => `<span class="soul-pip${i < soul ? ' full' : ''}"></span>`).join('');
+  const charmNames = (S.rpg?.charmsEquipped || []).map((id) => CHARMS[id]?.name).filter(Boolean);
   const recentLog = b.log.slice(-4).map((l) => `<div>&gt; ${esc(l)}</div>`).join('');
 
   view.innerHTML = `
     <div class="intent-banner">
       <span>${pxImg('sword', 'sm')} <strong>Incoming:</strong> ${esc(b.intent.preview)}</span>
-      <span>Turn ${b.turn}</span>
+      <span>${esc(b.bladeName || 'Blade')} | Turn ${b.turn}</span>
     </div>
 
     <div class="combatant-bars">
@@ -1352,6 +1860,10 @@ function renderWildsBattleDeck() {
           <span class="hud-font" style="font-size:11px;">${p.hp}/${p.maxHp} HP</span>
         </div>
         <div class="px-bar" style="--bar-c:var(--meadow-mid);"><i style="width:${pPct}%"></i></div>
+        <div class="soul-row">
+          <span class="hud-font" style="font-size:9.5px;color:var(--ink-muted);">SOUL ${soul}/${maxSoul}</span>
+          <div class="soul-pips">${soulPips}</div>
+        </div>
         <div class="status-tags">
           ${p.guard > 0 ? `<span class="status-tag">Guard ${p.guard}</span>` : ''}
           ${p.thorns > 0 ? `<span class="status-tag">Thorns ${p.thorns}</span>` : ''}
@@ -1368,6 +1880,7 @@ function renderWildsBattleDeck() {
           <span class="hud-font" style="font-size:11px;">${boss.hp}/${boss.maxHp} HP</span>
         </div>
         <div class="px-bar" style="--bar-c:var(--crimson);"><i style="width:${bPct}%"></i></div>
+        ${charmNames.length ? `<div class="hud-font muted-note" style="font-size:9px;">Charms: ${esc(charmNames.join(', '))}</div>` : ''}
         <div class="status-tags">
           ${boss.guard > 0 ? `<span class="status-tag">Guard ${boss.guard}</span>` : ''}
           ${boss.thorns > 0 ? `<span class="status-tag">Thorns ${boss.thorns}</span>` : ''}
@@ -1378,8 +1891,10 @@ function renderWildsBattleDeck() {
     </div>
 
     <div class="action-grid">
-      <button type="button" class="px-btn red" id="actStrike">${pxImg('sword', 'sm')} Strike (+1 ${ELEMENTS[primaryEl].stat})</button>
+      <button type="button" class="px-btn red" id="actStrike">${pxImg('sword', 'sm')} Strike (+Soul &amp; +1 ${ELEMENTS[primaryEl].stat})</button>
       <button type="button" class="px-btn wood" id="actGuard">${pxImg('shield', 'sm')} Brace Guard</button>
+      <button type="button" class="px-btn green small" id="actSoulFocus" ${soul < focusCost ? 'disabled' : ''}>${pxImg('heart', 'sm')} Focus Soul (${focusCost} Soul)</button>
+      <button type="button" class="px-btn gold small" id="actSoulBlast" ${soul < 3 ? 'disabled' : ''}>${pxImg('spark', 'sm')} Weald-Blast (3 Soul)</button>
     </div>
 
     <div>
@@ -1397,9 +1912,12 @@ function renderWildsBattleDeck() {
 
   $('actStrike').addEventListener('click', () => handleCombatAction({ type: 'strike' }));
   $('actGuard').addEventListener('click', () => handleCombatAction({ type: 'guard' }));
+  $('actSoulFocus').addEventListener('click', () => handleCombatAction({ type: 'soul_focus' }));
+  $('actSoulBlast').addEventListener('click', () => handleCombatAction({ type: 'soul_blast' }));
   $('btnFleeBattle').addEventListener('click', () => {
     sfx.click();
     activeBattle = null;
+    activeDelve = null;
     renderActiveView();
   });
 
@@ -1436,7 +1954,7 @@ function renderWildsBoard() {
   const dateKey = getLocalDateKey();
   const dailyDone = Boolean(S.daily?.huntCleared);
   const sealedCount = Array.isArray(S.trialsCompleted) ? S.trialsCompleted.length : 0;
-  $('sealSummary').textContent = `${sealedCount}/${EXPEDITIONS.length} Seals`;
+  $('sealSummary').textContent = `${sealedCount}/${EXPEDITIONS.length} Seals | ${S.rpg?.shards || 0} Shards`;
 
   const list = $('expList');
   list.innerHTML = '';
@@ -1449,7 +1967,7 @@ function renderWildsBoard() {
     <div>
       <div class="pixel-h" style="font-size:15px;">${esc(dailyHunt.name)}</div>
       <div class="muted-note">${dailyHunt.hp} HP | Scales to Lv ${totalLevel()} (Your HP ${heroHP})</div>
-      <div class="hud-font" style="font-size:10px;color:var(--meadow-dark);margin-top:3px;">Reward: +1 pt + 35 ${ELEMENTS[dailyHunt.featuredEl].stat} XP</div>
+      <div class="hud-font" style="font-size:10px;color:var(--meadow-dark);margin-top:3px;">Reward: +1 pt + 35 ${ELEMENTS[dailyHunt.featuredEl].stat} XP + Amber Shards</div>
     </div>`;
   const huntBtn = document.createElement('button');
   huntBtn.type = 'button';
@@ -1459,40 +1977,231 @@ function renderWildsBoard() {
   huntCard.appendChild(huntBtn);
   list.appendChild(huntCard);
 
-  EXPEDITIONS.forEach((exp) => {
-    const sealed = Array.isArray(S.trialsCompleted) && S.trialsCompleted.includes(exp.id);
+  REALM_REGIONS.forEach((reg) => {
+    const exp = EXPEDITIONS.find((e) => e.id === reg.id);
+    const sealed = Array.isArray(S.trialsCompleted) && S.trialsCompleted.includes(reg.id);
     const card = document.createElement('div');
     card.className = 'exp-card' + (sealed ? ' sealed' : '');
-    const statLabels = exp.elements.length === EL_KEYS.length ? 'All 5 Elements' : exp.elements.map((k) => ELEMENTS[k].stat).join(' + ');
+    const charmReward = CHARMS[reg.bossReward.charmId];
     card.innerHTML = `<div class="boss-thumb"><img src="${exp.sprite}" alt="${esc(exp.bossName)}"></div>
       <div>
-        <div class="pixel-h" style="font-size:15px;">${esc(exp.name)}: ${esc(exp.bossName)}</div>
-        <div class="muted-note">${esc(exp.bossTitle)} (${statLabels}) | Boss ${exp.hp} HP</div>
-        <div class="hud-font" style="font-size:10px;color:var(--ink-muted);margin-top:3px;">Rec Power ${exp.recommendedPower} | Reward: ${exp.seal} (+${exp.rewardPoints} pts)</div>
+        <div class="pixel-h" style="font-size:15px;">${esc(reg.name)}</div>
+        <div class="hud-font" style="font-size:9.5px;color:var(--meadow-dark);margin:2px 0;">${esc(reg.subtitle)} | Guardian: ${esc(exp.bossName)}</div>
+        <div class="muted-note" style="font-size:12px;">${esc(reg.loreIntro)}</div>
+        <div class="hud-font" style="font-size:10px;color:var(--ink-muted);margin-top:4px;">Rec Power ${exp.recommendedPower} | Reward: ${exp.seal} (+${reg.bossReward.shards} Shards${charmReward ? ` + ${charmReward.name}` : ''})</div>
       </div>`;
+
+    const acts = document.createElement('div');
+    acts.style.display = 'grid';
+    acts.style.gap = '6px';
     if (sealed) {
-      const box = document.createElement('div');
-      box.style.display = 'flex';
-      box.style.gap = '6px';
-      box.style.alignItems = 'center';
-      box.innerHTML = `<span class="seal-stamp">${pxImg('check', 'sm')} Sealed</span>`;
-      const replay = document.createElement('button');
-      replay.type = 'button';
-      replay.className = 'px-btn small ghost';
-      replay.textContent = 'Rematch';
-      replay.addEventListener('click', () => startExpeditionBattle(exp.id));
-      box.appendChild(replay);
-      card.appendChild(box);
-    } else {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'px-btn small red';
-      btn.textContent = 'Enter Battle';
-      btn.addEventListener('click', () => startExpeditionBattle(exp.id));
-      card.appendChild(btn);
+      const stamp = document.createElement('span');
+      stamp.className = 'seal-stamp';
+      stamp.innerHTML = `${pxImg('check', 'sm')} Sealed`;
+      acts.appendChild(stamp);
     }
+    const delveBtn = document.createElement('button');
+    delveBtn.type = 'button';
+    delveBtn.className = `px-btn small ${sealed ? 'ghost' : 'green'}`;
+    delveBtn.textContent = 'Embark 4-Node Delve';
+    delveBtn.addEventListener('click', () => beginRegionDelve(reg.id));
+    acts.appendChild(delveBtn);
+
+    const directBtn = document.createElement('button');
+    directBtn.type = 'button';
+    directBtn.className = `px-btn small ${sealed ? 'wood' : 'red'}`;
+    directBtn.textContent = sealed ? 'Rematch Boss' : 'Direct Boss';
+    directBtn.addEventListener('click', () => startExpeditionBattle(reg.id));
+    acts.appendChild(directBtn);
+
+    card.appendChild(acts);
     list.appendChild(card);
   });
+}
+
+function renderNpcsPane() {
+  ensureRpgState(S);
+  $('npcShardLabel').textContent = `${S.rpg.shards} Amber Shards`;
+  const wrap = $('npcList');
+  wrap.innerHTML = '';
+
+  // 1. Alden the Grey Cartographer (Dialogue + Charm Shop)
+  const alden = NPCS.alden;
+  const aldenCard = document.createElement('div');
+  aldenCard.className = 'npc-card';
+  aldenCard.innerHTML = `<div class="npc-portrait"><img src="${alden.portrait}" alt="${esc(alden.name)}"></div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <div>
+          <div class="pixel-h" style="font-size:1.15rem;">${esc(alden.name)}</div>
+          <div class="hud-font muted-note" style="font-size:9.5px;">${esc(alden.title)}</div>
+        </div>
+        <button type="button" class="px-btn small gold" id="btnTalkAlden">Converse (${Math.min(3, S.rpg.npcProgress.alden || 0)}/3)</button>
+      </div>
+      <div class="npc-quote">“Old maps reveal where forgotten charms still slumber. Bring me Amber Shards from the trail.”</div>
+      <div class="charm-shop-grid" id="aldenShop"></div>
+    </div>`;
+  wrap.appendChild(aldenCard);
+  $('btnTalkAlden').addEventListener('click', () => openNpcDialogueModal('alden'));
+
+  const shopEl = $('aldenShop');
+  CHARM_KEYS.map((k) => CHARMS[k]).filter((c) => c.price !== null).forEach((ch) => {
+    const owned = S.rpg.charmsOwned.includes(ch.id);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'px-slot charm-slot' + (owned ? ' active' : '');
+    btn.disabled = owned || S.rpg.shards < ch.price;
+    btn.innerHTML = `${pxImg(ch.icon, '')}
+      <strong style="font-size:11.5px;">${esc(ch.name)}</strong>
+      <span style="font-size:10.5px;">${esc(ch.desc)}</span>
+      <span class="hud-font" style="font-size:9.5px;color:${owned ? 'var(--gold)' : 'var(--meadow-dark)'};">${owned ? 'Owned' : `${ch.price} Shards · ${ch.notches}N`}</span>`;
+    if (!owned) {
+      btn.addEventListener('click', () => {
+        const res = buyCharm(S, ch.id);
+        if (!res.ok) return;
+        save();
+        sfx.brew();
+        toast('Charm Acquired', `${ch.name}${res.autoEquipped ? ' (Equipped!)' : ''}`);
+        renderActiveView();
+      });
+    }
+    shopEl.appendChild(btn);
+  });
+
+  // 2. Veyra the Moss-Smith (Dialogue + Blade Reforging Anvil)
+  const veyra = NPCS.veyra;
+  const curBlade = BLADE_RANKS[S.rpg.bladeRank || 0];
+  const anvil = canReforgeBlade(S);
+  const nextBlade = anvil.next;
+  const costText = nextBlade
+    ? `${nextBlade.shardCost} Shards + ${Object.entries(nextBlade.satchelCost).map(([el, req]) => `${req} ${ELEMENTS[el].stat}`).join(' + ')}`
+    : 'Max Masterwork Reached';
+
+  const veyraCard = document.createElement('div');
+  veyraCard.className = 'npc-card';
+  veyraCard.innerHTML = `<div class="npc-portrait"><img src="${veyra.portrait}" alt="${esc(veyra.name)}"></div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <div>
+          <div class="pixel-h" style="font-size:1.15rem;">${esc(veyra.name)}</div>
+          <div class="hud-font muted-note" style="font-size:9.5px;">${esc(veyra.title)}</div>
+        </div>
+        <button type="button" class="px-btn small gold" id="btnTalkVeyra">Converse (${Math.min(3, S.rpg.npcProgress.veyra || 0)}/3)</button>
+      </div>
+      <div class="parchment-inset" style="margin:8px 0;display:grid;gap:4px;">
+        <div><strong>Current Blade:</strong> ${esc(curBlade.name)} <span class="hud-font" style="font-size:10px;color:var(--meadow-dark);">(+${curBlade.atkBonus} ATK)</span></div>
+        <div class="muted-note" style="font-size:12px;">${esc(curBlade.desc)}</div>
+        ${nextBlade ? `<div class="hud-font" style="font-size:10px;margin-top:4px;">Next: ${esc(nextBlade.name)} (+${nextBlade.atkBonus} ATK) | Cost: ${esc(costText)}</div>` : ''}
+      </div>
+      <button type="button" class="px-btn small green" id="btnReforgeBlade" ${anvil.can ? '' : 'disabled'}>${nextBlade ? `Reforge to ${nextBlade.name}` : 'Pure Dawnblade Forged'}</button>
+    </div>`;
+  wrap.appendChild(veyraCard);
+  $('btnTalkVeyra').addEventListener('click', () => openNpcDialogueModal('veyra'));
+  $('btnReforgeBlade').addEventListener('click', () => {
+    const res = reforgeBlade(S);
+    if (!res.ok) return;
+    save();
+    sfx.level();
+    burstAtEl($('btnReforgeBlade'), ['#ffe27a', '#fff9ea', '#cf4a1f'], 32);
+    toast('Blade Reforged!', `${res.blade.name} (+${res.blade.atkBonus} ATK)`);
+    renderActiveView();
+  });
+
+  // 3. Orin the Dream-Keeper (Dialogue + Focus/Herbarium Dream Milestones)
+  const orin = NPCS.orin;
+  const thrivingCount = (S.forest?.trees || []).filter((t) => !t.withered).length;
+  const herbCount = Object.keys(S.herbarium || {}).length;
+  const canClaimFocus = thrivingCount >= 3 && !S.rpg.charmsOwned.includes('quick_focus');
+  const canClaimSong = herbCount >= 15 && !S.rpg.charmsOwned.includes('grubsong_acorn');
+
+  const orinCard = document.createElement('div');
+  orinCard.className = 'npc-card';
+  orinCard.innerHTML = `<div class="npc-portrait"><img src="${orin.portrait}" alt="${esc(orin.name)}"></div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <div>
+          <div class="pixel-h" style="font-size:1.15rem;">${esc(orin.name)}</div>
+          <div class="hud-font muted-note" style="font-size:9.5px;">${esc(orin.title)}</div>
+        </div>
+        <button type="button" class="px-btn small gold" id="btnTalkOrin">Converse (${Math.min(3, S.rpg.npcProgress.orin || 0)}/3)</button>
+      </div>
+      <div class="npc-quote">“Tend quiet trees in the Focus Grove and learn 15 wild plates; the Moth-Singers keep lost charms for watchful spirits.”</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <span class="status-tag">Focus Trees ${thrivingCount}/3</span>
+        <span class="status-tag">Herbarium ${herbCount}/15</span>
+        <button type="button" class="px-btn small ${canClaimFocus || canClaimSong ? 'green' : 'ghost'}" id="btnOrinClaim" ${canClaimFocus || canClaimSong ? '' : 'disabled'}>Claim Dream Gift</button>
+      </div>
+    </div>`;
+  wrap.appendChild(orinCard);
+  $('btnTalkOrin').addEventListener('click', () => openNpcDialogueModal('orin'));
+  $('btnOrinClaim').addEventListener('click', () => {
+    const claimed = claimOrinMilestone(S);
+    if (!claimed.length) return;
+    save();
+    sfx.rare();
+    toast('Dream Gift Claimed', claimed.map((c) => c.name).join(', '));
+    renderActiveView();
+  });
+}
+
+function openNpcDialogueModal(npcId) {
+  const res = advanceNpcDialogue(S, npcId);
+  if (!res) return;
+  save();
+  sfx.click();
+  const box = $('modalBox');
+  box.innerHTML = `<div>
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
+      <div class="npc-portrait" style="flex-shrink:0;"><img src="${res.npc.portrait}" alt="${esc(res.npc.name)}"></div>
+      <div>
+        <div class="hud-font" style="font-size:10px;color:var(--meadow-dark);">CHAPTER ${res.chapter}/${res.totalChapters}</div>
+        <h2 id="modalTitle" class="pixel-h" style="font-size:1.3rem;">${esc(res.npc.name)}</h2>
+        <div class="muted-note" style="font-size:11.5px;">${esc(res.entry.title)}</div>
+      </div>
+    </div>
+    <p class="npc-quote">“${esc(res.entry.speech)}”</p>
+    ${res.unlockedTab ? `<div class="seal-stamp" style="background:var(--meadow-mid);margin-bottom:8px;">New Lore Tablet Unlocked!</div>` : ''}
+    ${res.unlockedCharmId && CHARMS[res.unlockedCharmId] ? `<div class="seal-stamp" style="background:var(--gold);color:var(--ink);margin-bottom:8px;">Gift: ${esc(CHARMS[res.unlockedCharmId].name)}!</div>` : ''}
+    <button type="button" class="px-btn wood block" id="btnNpcClose">Farewell</button>
+  </div>`;
+  openModal();
+  $('btnNpcClose').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+    renderActiveView();
+  });
+}
+
+function openEpilogueOathModal() {
+  const box = $('modalBox');
+  box.innerHTML = `<div>
+    <div class="hud-font" style="font-size:10.5px;color:var(--meadow-dark);text-align:center;">CROWN OF THE OLD GROVE UNLOCKED</div>
+    <h2 id="modalTitle" class="pixel-h" style="font-size:1.35rem;text-align:center;margin:4px 0 8px;">Choose Your Oath Upon the Canopy</h2>
+    <p style="font-size:13px;">The Elder Antler Guardian steps aside before the First Root-Seal. Swear your Oath for Aethelgard to claim the Sylvan Kingsoul and final Lore Tablet XV.</p>
+    <div class="oath-grid" id="oathChoices"></div>
+  </div>`;
+  const oWrap = $('oathChoices');
+  EPILOGUE_OATHS.forEach((o) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'parchment-inset';
+    btn.style.textAlign = 'left';
+    btn.style.cursor = 'pointer';
+    btn.innerHTML = `<div style="font-weight:700;color:var(--meadow-dark);">${esc(o.title)}</div>
+      <div class="hud-font" style="font-size:9.5px;margin:2px 0;">${esc(o.subtitle)}</div>
+      <div style="font-size:12px;">${esc(o.lore)}</div>`;
+    btn.addEventListener('click', () => {
+      const res = chooseEpilogueOath(S, o.id);
+      if (!res.ok) return;
+      save();
+      closeModal();
+      sfx.win();
+      toast(o.title, 'Sylvan Kingsoul & Tablet XV unlocked!');
+      renderActiveView();
+    });
+    oWrap.appendChild(btn);
+  });
+  openModal({ locked: true });
 }
 
 function renderQuestsPane() {
@@ -1541,15 +2250,67 @@ $('subWildsExp').addEventListener('click', () => {
   renderWilds();
 });
 
+$('subWildsNpc').addEventListener('click', () => {
+  sfx.click();
+  wildsSubTab = 'npcs';
+  renderWilds();
+});
+
 $('subWildsQuests').addEventListener('click', () => {
   sfx.click();
   wildsSubTab = 'quests';
   renderWilds();
 });
 
-/* ---------------- TAB 3: GEAR & CAMPFIRE ALCHEMY ---------------- */
+/* ---------------- TAB 3: GEAR, CHARM NOTCHES & CAMPFIRE ALCHEMY ---------------- */
 function renderGear() {
-  drawKnightToCanvas($('gearKnightCanvas'), S.avatar, S.equipped);
+  ensureRpgState(S);
+  drawKnightToCanvas($('gearKnightCanvas'), S.cls, S.avatar, S.equipped);
+  const curBlade = BLADE_RANKS[S.rpg.bladeRank || 0] || BLADE_RANKS[0];
+  const bladeEl = $('gearBladeLabel');
+  if (bladeEl) bladeEl.textContent = `${curBlade.name} (+${curBlade.atkBonus} ATK)`;
+
+  // Charm Notches Bench
+  const usedNotches = getUsedNotches(S);
+  const maxNotches = getMaxNotches(S);
+  $('charmNotchCount').textContent = `${usedNotches}/${maxNotches} Notches`;
+  const nRow = $('notchRow');
+  nRow.innerHTML = '';
+  for (let i = 0; i < maxNotches; i++) {
+    const pip = document.createElement('span');
+    pip.className = 'notch-pip' + (i < usedNotches ? ' used' : '');
+    nRow.appendChild(pip);
+  }
+  const cGrid = $('charmGrid');
+  cGrid.innerHTML = '';
+  CHARM_KEYS.forEach((cid) => {
+    const ch = CHARMS[cid];
+    const owned = S.rpg.charmsOwned.includes(cid);
+    const eqd = S.rpg.charmsEquipped.includes(cid);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'px-slot charm-slot' + (eqd ? ' active' : '');
+    btn.disabled = !owned;
+    btn.setAttribute('aria-pressed', String(eqd));
+    btn.innerHTML = `${pxImg(owned ? ch.icon : 'lock', '')}
+      <strong style="font-size:11.5px;">${owned ? esc(ch.name) : 'Locked Charm'}</strong>
+      <span style="font-size:10.5px;">${owned ? esc(ch.desc) : esc(ch.source)}</span>
+      <span class="hud-font" style="font-size:9.5px;color:${eqd ? 'var(--gold)' : 'var(--ink-muted)'};">${owned ? `${ch.notches} Notch${ch.notches > 1 ? 'es' : ''}${eqd ? ' · SET' : ''}` : `${ch.notches}N`}</span>`;
+    if (owned) {
+      btn.addEventListener('click', () => {
+        const res = toggleCharm(S, cid);
+        if (!res.ok) {
+          toast('Notches full', `Need ${res.needed} free notch(es). Unequip another charm first.`);
+          sfx.hurt();
+          return;
+        }
+        save();
+        sfx.click();
+        renderActiveView();
+      });
+    }
+    cGrid.appendChild(btn);
+  });
 
   const dateKey = getLocalDateKey();
   const alcWrap = $('alchemyGrid');
@@ -1675,16 +2436,42 @@ function renderGear() {
   });
 }
 
-/* ---------------- TAB 4: HERBARIUM & PHOTO CODEX ---------------- */
+/* ---------------- TAB 4: HERBARIUM, PHOTO CODEX & LORE TABLETS ---------------- */
 function renderCodex() {
+  ensureRpgState(S);
   const prog = getHerbariumProgress(S);
-  $('codexCount').textContent = `${prog.discovered}/${prog.total} Plates | ${S.finds.length} Photos`;
+  const loreCount = S.rpg.loreUnlocked.length;
+  $('codexCount').textContent = `${prog.discovered}/${prog.total} Plates | ${loreCount}/${LORE_TABLETS.length} Lore`;
 
   const isPlates = codexSubTab === 'plates';
+  const isPhotos = codexSubTab === 'photos';
+  const isLore = codexSubTab === 'lore';
   $('subCodexPlates').className = `px-btn small ${isPlates ? 'wood' : 'ghost'}`;
-  $('subCodexPhotos').className = `px-btn small ${!isPlates ? 'wood' : 'ghost'}`;
+  $('subCodexPhotos').className = `px-btn small ${isPhotos ? 'wood' : 'ghost'}`;
+  $('subCodexLore').className = `px-btn small ${isLore ? 'wood' : 'ghost'}`;
   $('codexPlatesWrap').classList.toggle('hidden', !isPlates);
-  $('codexPhotosWrap').classList.toggle('hidden', isPlates);
+  $('codexPhotosWrap').classList.toggle('hidden', !isPhotos);
+  $('codexLoreWrap').classList.toggle('hidden', !isLore);
+  $('codexFilters').classList.toggle('hidden', isLore);
+
+  if (isLore) {
+    const lWrap = $('loreList');
+    lWrap.innerHTML = '';
+    LORE_TABLETS.forEach((tab) => {
+      const unlocked = S.rpg.loreUnlocked.includes(tab.id);
+      const card = document.createElement('div');
+      card.className = 'tablet-card' + (unlocked ? ' unlocked' : '');
+      card.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-family:var(--font-display);font-size:15px;">Tablet ${esc(tab.roman)}: ${unlocked ? esc(tab.title) : 'Unmarked Moss-Stone'}</strong>
+          <span class="hud-font muted-note" style="font-size:9.5px;">${unlocked ? esc(tab.source) : 'Locked'}</span>
+        </div>
+        ${unlocked
+          ? `<div class="npc-quote">“${esc(tab.quote)}”</div><p style="font-size:12.5px;">${esc(tab.text)}</p>`
+          : `<p class="muted-note" style="font-size:12px;margin-top:4px;">Seek lore along ${esc(tab.source)}.</p>`}`;
+      lWrap.appendChild(card);
+    });
+    return;
+  }
 
   const filtersWrap = $('codexFilters');
   filtersWrap.innerHTML = '';
@@ -1760,6 +2547,12 @@ $('subCodexPhotos').addEventListener('click', () => {
   renderCodex();
 });
 
+$('subCodexLore').addEventListener('click', () => {
+  sfx.click();
+  codexSubTab = 'lore';
+  renderCodex();
+});
+
 function openHerbariumPlateModal(sp, entry) {
   const e = ELEMENTS[sp.el];
   const disc = Boolean(entry);
@@ -1820,8 +2613,8 @@ function renderHeroArtwork() {
   if (isPortrait) {
     stage.innerHTML = `<div class="portrait-box" style="width:128px;height:128px;"><img src="${c.portrait}" alt="${c.name}"></div>`;
   } else {
-    stage.innerHTML = '<div class="knight-stage" style="width:152px;"><canvas id="heroKnightCanvas" width="128" height="144"></canvas></div>';
-    drawKnightToCanvas($('heroKnightCanvas'), S.avatar, S.equipped);
+    stage.innerHTML = '<div class="knight-stage" style="width:184px;"><canvas id="heroKnightCanvas" width="160" height="144"></canvas></div>';
+    drawKnightToCanvas($('heroKnightCanvas'), S.cls, S.avatar, S.equipped);
   }
 }
 
@@ -1860,11 +2653,17 @@ function renderHero() {
 
   const luck = wisLuckShift(S);
   const maxSt = maxStreakFor(S);
+  ensureRpgState(S);
+  const blade = BLADE_RANKS[S.rpg.bladeRank || 0] || BLADE_RANKS[0];
+  const oath = EPILOGUE_OATHS.find((o) => o.id === S.rpg.epilogueOath);
   $('heroRelicCard').innerHTML = `<div class="panel-head"><h3 class="pixel-h" style="font-size:1.1rem;">Relic: ${esc(c.item)}</h3><span class="hud-font" style="font-size:10px;color:var(--meadow-dark);">${esc(c.passiveTitle)}</span></div>
     <p>${esc(c.passiveDesc)}</p>
     <div class="parchment-inset" style="margin-top:8px;font-size:12px;display:grid;gap:4px;">
+      <div style="display:flex;justify-content:space-between;"><span>Weapon</span><strong class="hud-font">${esc(blade.name)} (+${blade.atkBonus})</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>Amber Shards &amp; Notches</span><strong class="hud-font">${S.rpg.shards} Shards · ${getUsedNotches(S)}/${getMaxNotches(S)}N</strong></div>
       <div style="display:flex;justify-content:space-between;"><span>WIS Lens Luck</span><strong class="hud-font">+${luck.toFixed(1)}%</strong></div>
       <div style="display:flex;justify-content:space-between;"><span>Max Trail Variety</span><strong class="hud-font">${maxSt}x</strong></div>
+      ${oath ? `<div style="display:flex;justify-content:space-between;color:var(--meadow-dark);"><span>Canopy Oath</span><strong>${esc(oath.badgeTitle)}</strong></div>` : ''}
     </div>`;
 
   const sanc = getSanctuaryProgress(S);
@@ -1954,7 +2753,11 @@ function renderAllocModal() {
 }
 
 $('btnShareCard').addEventListener('click', () => {
-  const c = renderChronicleCardCanvas(S, { streakDays: S.calendar?.currentStreak || 0 });
+  const c = renderChronicleCardCanvas(S, {
+    streakDays: S.calendar?.currentStreak || 0,
+    heroImg: getCachedArtImage(HERO_SPRITES[S.cls] || HERO_SPRITES.oak),
+    bgImg: getCachedArtImage('art/px-glade-day.png'),
+  });
   if (!c) return;
   const a = document.createElement('a');
   a.download = `verdant-knight-${String(S.name || 'chronicle').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
@@ -2171,6 +2974,14 @@ function completeFind(elKey, thumb, byCamera, classification, photoHash) {
     pouchGain = addSatchelCharges(S, elKey, 1).gained;
   }
 
+  const baseShards = duplicate ? 4 : byCamera ? 14 : 8;
+  const rarityShards = rarity.key === 'legendary' ? 14 : rarity.key === 'rare' ? 8 : rarity.key === 'uncommon' ? 3 : 0;
+  const shardGain = addShards(
+    S,
+    Math.round((baseShards + rarityShards) * (hasCharm(S, 'wayward_compass') ? 1.3 : 1))
+  );
+  claimOrinMilestone(S);
+
   if (rarity.key === 'legendary' || rarity.key === 'rare') sfx.rare();
   else sfx.find();
 
@@ -2178,15 +2989,15 @@ function completeFind(elKey, thumb, byCamera, classification, photoHash) {
   save();
 
   worldRenderer.spawnBurst(144, 108, [ELEMENTS[elKey].color, '#ffe27a'], 16, -1.0);
-  showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb, byCamera, classification, streakRes, duplicate, pouchGain });
+  showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb, byCamera, classification, streakRes, duplicate, pouchGain, shardGain });
   renderActiveView();
 }
 
-function showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb, byCamera, classification, streakRes, duplicate, pouchGain }) {
+function showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb, byCamera, classification, streakRes, duplicate, pouchGain, shardGain = 0 }) {
   const e = ELEMENTS[elKey];
   const box = $('modalBox');
   const sourceNote = duplicate
-    ? 'Duplicate frame detected today — 35% Field Study XP granted.'
+    ? 'Duplicate frame detected today: 35% Field Study XP granted.'
     : describeFindSource(byCamera, classification);
   const bonusChips = xpResult.bonuses.map((b) => `<span class="status-tag">${esc(b.label)}</span>`).join('');
   const newPlateTag = herbDiscovery.isNew
@@ -2202,7 +3013,7 @@ function showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb,
       ${thumb ? `<img style="width:64px;height:64px;object-fit:cover;border:3px solid var(--ink);" src="${esc(thumb)}" alt="Captured photo">` : ''}
     </div>
     <p style="font-size:13px;margin-bottom:8px;">${esc(species.note)}</p>
-    <div class="hud-font" style="font-size:12px;color:${e.color};">+${xpResult.finalXp} ${e.stat} XP ${pouchGain ? `| +${pouchGain} ${e.stat} Pouch` : ''}</div>
+    <div class="hud-font" style="font-size:12px;color:${e.color};">+${xpResult.finalXp} ${e.stat} XP ${pouchGain ? `| +${pouchGain} ${e.stat} Pouch` : ''} ${shardGain ? `| +${shardGain} Shards` : ''}</div>
     <div class="status-tags" style="justify-content:center;margin:8px 0;">${bonusChips}</div>
     ${streakRes?.heldByGrace ? '<div class="hud-font" style="font-size:10px;color:var(--meadow-dark);">Leaf Cloak preserved your streak!</div>' : ''}
     <div class="muted-note" style="margin:6px 0 14px;font-size:11.5px;">${sourceNote}</div>

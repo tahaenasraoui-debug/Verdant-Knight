@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import * as gameLogic from '../game-logic.js';
+import * as rpgLore from '../rpg-lore.js';
 import * as expeditionLogic from '../expedition-logic.js';
 import * as pixelArt from '../pixel-art.js';
 import * as pixelWorld from '../pixel-world.js';
@@ -63,6 +64,15 @@ const {
   useTrailElixir,
   setGearPerk,
   getSanctuaryProgress,
+  FOCUS_DURATIONS,
+  FOREST_SPECIES,
+  MAX_FOREST_TREES,
+  ensureForestState,
+  startFocusSession,
+  getFocusProgress,
+  completeFocusSession,
+  abandonFocusSession,
+  getLivingForestLayout,
   evaluateTrial,
   attemptTrial,
   getClaimableQuestCount,
@@ -373,6 +383,7 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'styles.css')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'expedition-logic.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-art.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'rpg-lore.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-world.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
@@ -383,16 +394,27 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   }
   for (const artFile of [
     'px-title-valley.png',
+    'px-forest-canopy.png',
+    'px-glade-day.png',
+    'px-glade-night.png',
     'px-portrait-oak.png',
     'px-portrait-wind.png',
     'px-portrait-earth.png',
     'px-portrait-wild.png',
     'px-portrait-marrow.png',
+    'px-hero-oak.png',
+    'px-hero-wind.png',
+    'px-hero-earth.png',
+    'px-hero-wild.png',
+    'px-hero-marrow.png',
     'px-boss-briar.png',
     'px-boss-golem.png',
     'px-boss-moth.png',
     'px-boss-spore.png',
     'px-boss-stag.png',
+    'px-npc-alden.png',
+    'px-npc-veyra.png',
+    'px-npc-orin.png',
   ]) {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'art', artFile)), true, `Missing art ${artFile}`);
   }
@@ -400,6 +422,7 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   // Verify every symbol imported from local ES modules exists as an export
   const moduleChecks = [
     ['./game-logic.js', gameLogic],
+    ['./rpg-lore.js', rpgLore],
     ['./expedition-logic.js', expeditionLogic],
     ['./pixel-art.js', pixelArt],
     ['./pixel-world.js', pixelWorld],
@@ -437,15 +460,16 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
   }
 
-  // Verify sw.js syntax and required v4 shell assets
+  // Verify sw.js syntax and required v7 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v4/);
+  assert.match(swCode, /verdant-knight-shell-v7/);
   for (const asset of [
     './index.html',
     './styles.css',
     './game-logic.js',
+    './rpg-lore.js',
     './expedition-logic.js',
     './pixel-art.js',
     './pixel-world.js',
@@ -458,12 +482,26 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     './fonts/silkscreen-bold.woff2',
     './fonts/jakarta.woff2',
     './art/px-title-valley.png',
+    './art/px-forest-canopy.png',
+    './art/px-glade-day.png',
+    './art/px-glade-night.png',
     './art/px-portrait-oak.png',
+    './art/px-hero-oak.png',
+    './art/px-hero-wind.png',
+    './art/px-hero-earth.png',
+    './art/px-hero-wild.png',
+    './art/px-hero-marrow.png',
     './art/px-boss-briar.png',
     './art/px-boss-stag.png',
+    './art/px-npc-alden.png',
+    './art/px-npc-veyra.png',
+    './art/px-npc-orin.png',
   ]) {
     assert.ok(swCode.includes(asset), `Missing SW asset ${asset}`);
   }
+
+  const pagesYml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', 'pages.yml'), 'utf8');
+  assert.ok(pagesYml.includes('rpg-lore.js'), 'Expected pages.yml to publish rpg-lore.js');
 });
 
 test('applyElementXP guards invalid amounts and records multi-tier unlocks', () => {
@@ -836,6 +874,11 @@ test('pixel-art.js sprites, 45 Herbarium plates, and animated drawPixelKnight re
     );
   }
 
+  assert.deepEqual(Object.keys(pixelArt.HERO_SPRITES), ['oak', 'wind', 'earth', 'wild', 'marrow']);
+  for (const [clsKey, relPath] of Object.entries(pixelArt.HERO_SPRITES)) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, relPath)), true, `Missing hero sprite for ${clsKey}: ${relPath}`);
+  }
+
   for (let tier = 0; tier <= 3; tier++) {
     for (const animState of ['idle', 'walk', 'attack', 'guard', 'hurt', 'victory']) {
       const rects = [];
@@ -853,9 +896,274 @@ test('pixel-art.js sprites, 45 Herbarium plates, and animated drawPixelKnight re
         2,
         { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
         { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier },
-        { state: animState, tick: 15 }
+        { state: animState, tick: 15, showBanner: true }
       );
-      assert.ok(rects.length > 40, `Expected full layered pixel knight draw for tier ${tier} (${animState})`);
+      assert.ok(rects.length >= 12, `Expected fallback layered pixel knight + banner draw for tier ${tier} (${animState})`);
     }
   }
+
+  // Verify full-body 64x64 raster sprite + banner path via drawImage spy
+  const drawnImages = [];
+  const bannerRects = [];
+  const rasterCtx = {
+    fillStyle: '',
+    imageSmoothingEnabled: true,
+    fillRect(x, y, w, h) {
+      assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h));
+      bannerRects.push([x, y, w, h]);
+    },
+    drawImage(img, dx, dy, dw, dh) {
+      drawnImages.push({ img, dx, dy, dw, dh });
+    },
+  };
+  const mockHeroImg = { complete: true, naturalWidth: 64, naturalHeight: 64 };
+  pixelArt.drawPixelKnight(
+    rasterCtx,
+    20,
+    80,
+    2,
+    { skin: '#2d7a36', hair: 2, hairColor: '#ffe27a', paint: 1 },
+    { bark: 1, leaf: 2, stone: 1, bloom: 3, fungus: 1 },
+    { state: 'idle', tick: 14, heroImg: mockHeroImg, showBanner: true }
+  );
+  assert.equal(drawnImages.length, 1);
+  assert.equal(drawnImages[0].dw, 64);
+  assert.equal(drawnImages[0].dh, 64);
+  assert.ok(bannerRects.length >= 10, 'Expected ground shadow, heraldry banner, sigil, and aura glints');
+});
+
+test('Focus Grove concentration lifecycle, Living Forest layout, legacy normalization, and tree renderer work accurately', () => {
+  assert.deepEqual(FOCUS_DURATIONS, [5, 15, 25, 45, 60]);
+  assert.deepEqual(Object.keys(FOREST_SPECIES), ['oak_tree', 'pine_tree', 'cedar_cairn', 'cherry_bloom', 'lantern_cap']);
+  assert.equal(typeof pixelWorld.createForestBackdropRenderer, 'function');
+  assert.equal(typeof pixelWorld.drawPixelForestTree, 'function');
+
+  // Legacy save without forest field normalizes cleanly
+  const s = freshState(makeDraft({ cls: 'wind' }), '2026-12-07');
+  const legacy = { ...s };
+  delete legacy.forest;
+  const norm = validateSaveData(legacy);
+  assert.ok(norm);
+  assert.deepEqual(norm.forest, { activeSession: null, trees: [], totalFocusMinutes: 0 });
+
+  // Start a 25m Sakura Blossom session
+  const t0 = 1_700_000_000_000;
+  const started = startFocusSession(s, { speciesId: 'cherry_bloom', durationMin: 25 }, t0);
+  assert.equal(started.ok, true);
+  assert.equal(startFocusSession(s, { speciesId: 'oak_tree', durationMin: 15 }, t0 + 1000).ok, false);
+
+  // Stage progression across elapsed time
+  assert.equal(getFocusProgress(s, t0 + 2 * 60000).stage, 0);
+  assert.equal(getFocusProgress(s, t0 + 8 * 60000).stage, 1);
+  assert.equal(getFocusProgress(s, t0 + 16 * 60000).stage, 2);
+  const doneProg = getFocusProgress(s, t0 + 25 * 60000);
+  assert.equal(doneProg.stage, 3);
+  assert.equal(doneProg.ready, true);
+
+  // Early completion blocked
+  assert.equal(completeFocusSession(s, t0 + 10 * 60000, '2026-12-07').ok, false);
+
+  // Harvest completed tree -> Bloom XP (20 + 25*2 = 70), +1 Bloom Satchel charge, +1 thriving tree
+  const bloomXpBefore = s.elements.bloom.xp;
+  const bloomSatchelBefore = s.satchel.bloom;
+  const res = completeFocusSession(s, t0 + 25 * 60000, '2026-12-07');
+  assert.equal(res.ok, true);
+  assert.equal(res.xpAmount, 70);
+  assert.equal(s.elements.bloom.xp, bloomXpBefore + 70);
+  assert.equal(s.satchel.bloom, bloomSatchelBefore + 1);
+  assert.equal(s.forest.trees.length, 1);
+  assert.equal(s.forest.trees[0].withered, false);
+  assert.equal(s.forest.totalFocusMinutes, 25);
+
+  // Start & abandon a session -> adds withered snag, no XP gain
+  startFocusSession(s, { speciesId: 'lantern_cap', durationMin: 15 }, t0 + 30 * 60000);
+  const ab = abandonFocusSession(s, t0 + 32 * 60000, '2026-12-07');
+  assert.equal(ab.ok, true);
+  assert.equal(ab.tree.withered, true);
+  assert.equal(s.forest.trees.length, 2);
+  assert.equal(s.forest.activeSession, null);
+
+  // Living forest layout & tree drawer handle thriving, seedling, and withered species cleanly
+  startFocusSession(s, { speciesId: 'pine_tree', durationMin: 45 }, t0 + 40 * 60000);
+  const layout = getLivingForestLayout(s, t0 + 55 * 60000);
+  assert.equal(layout.thrivingCount, 1);
+  assert.equal(layout.witheredCount, 1);
+  assert.equal(layout.totalMinutes, 25);
+  assert.ok(layout.activeTree);
+  assert.ok(layout.leftProps.length >= 4 && layout.rightProps.length >= 3);
+
+  for (const spId of Object.keys(FOREST_SPECIES)) {
+    const drawn = [];
+    const mockCtx = { fillStyle: '', fillRect: (...r) => drawn.push(r) };
+    pixelWorld.drawPixelForestTree(mockCtx, 40, 140, spId, 3, false, 1.5, 10);
+    assert.ok(drawn.length >= 6, `Expected pixel tree rects for ${spId}`);
+  }
+  const snagRects = [];
+  pixelWorld.drawPixelForestTree({ fillStyle: '', fillRect: (...r) => snagRects.push(r) }, 40, 140, 'oak_tree', 1, true, 1.5, 10);
+  assert.ok(snagRects.length >= 5);
+
+  // Save validation preserves forest payload cleanly and caps at MAX_FOREST_TREES
+  assert.ok(validateSaveData(s));
+  assert.equal(MAX_FOREST_TREES, 60);
+});
+
+test('RPG core modules: Charms, Notches, Blade Reforging, NPCs, Lore Tablets, and legacy v1 rpg normalization work cleanly', () => {
+  assert.equal(rpgLore.BLADE_RANKS.length, 5);
+  assert.equal(rpgLore.CHARM_KEYS.length, 12);
+  assert.equal(rpgLore.LORE_TABLETS.length, 15);
+  assert.equal(rpgLore.REALM_REGIONS.length, 5);
+  assert.equal(rpgLore.EPILOGUE_OATHS.length, 3);
+
+  const s = freshState(makeDraft({ cls: 'earth' }), '2026-12-07');
+  assert.equal(s.rpg.shards, 25);
+  assert.equal(s.rpg.bladeRank, 0);
+  assert.deepEqual(s.rpg.charmsOwned, ['wayward_compass']);
+  assert.deepEqual(s.rpg.charmsEquipped, ['wayward_compass']);
+  assert.deepEqual(s.rpg.loreUnlocked, ['tab_01']);
+
+  // Legacy v1 save without rpg field normalizes cleanly
+  const legacy = { ...s };
+  delete legacy.rpg;
+  const normalized = validateSaveData(legacy);
+  assert.ok(normalized);
+  assert.equal(normalized.rpg.shards, 25);
+  assert.equal(normalized.rpg.bladeRank, 0);
+  assert.deepEqual(normalized.rpg.charmsOwned, ['wayward_compass']);
+  assert.ok(normalized.rpg.loreUnlocked.includes('tab_01'));
+
+  // Charm icons match PIXEL_ICONS keys
+  for (const key of rpgLore.CHARM_KEYS) {
+    const ch = rpgLore.CHARMS[key];
+    assert.ok(Object.hasOwn(pixelArt.PIXEL_ICONS, ch.icon), `Charm ${key} icon ${ch.icon} must exist in PIXEL_ICONS`);
+  }
+
+  // Buy a charm from Alden & test Notch limits
+  assert.equal(rpgLore.buyCharm(s, 'soul_catcher').ok, false); // costs 85, have 25
+  rpgLore.addShards(s, 80); // now 105
+  const bought = rpgLore.buyCharm(s, 'soul_catcher');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.autoEquipped, true);
+  assert.equal(s.rpg.shards, 20);
+
+  // Fill notches (base max 4: compass=1, soul_catcher=2 -> 3 used; kingsoul_sprout=3 should fail notch cap)
+  rpgLore.unlockCharm(s, 'kingsoul_sprout');
+  const overflow = rpgLore.toggleCharm(s, 'kingsoul_sprout');
+  assert.equal(overflow.ok, false);
+  assert.equal(overflow.reason, 'not-enough-notches');
+
+  // Unequip soul_catcher (frees 2 -> used 1), now kingsoul_sprout (3) fits -> total 4
+  assert.equal(rpgLore.toggleCharm(s, 'soul_catcher').equipped, false);
+  const fit = rpgLore.toggleCharm(s, 'kingsoul_sprout');
+  assert.equal(fit.ok, true);
+  assert.equal(fit.usedNotches, 4);
+  assert.equal(fit.maxNotches, 4);
+
+  // Max notches grows with Realm seals + Focus trees (up to 10)
+  s.trialsCompleted.push('t_briar', 't_granite');
+  s.forest.trees.push({ withered: false }, { withered: false }, { withered: false });
+  assert.equal(rpgLore.getMaxNotches(s), 7);
+
+  // NPC dialogue progression unlocks tablets and Grey Mark
+  assert.equal(rpgLore.advanceNpcDialogue(s, 'alden').entry.tabletId, 'tab_02');
+  assert.equal(rpgLore.advanceNpcDialogue(s, 'alden').entry.tabletId, 'tab_03');
+  const alden3 = rpgLore.advanceNpcDialogue(s, 'alden');
+  assert.equal(alden3.unlockedCharmId, 'grey_mark');
+  assert.ok(s.rpg.loreUnlocked.includes('tab_13'));
+  assert.ok(s.rpg.charmsOwned.includes('grey_mark'));
+
+  // Orin milestones reward quick_focus (3 thriving trees already above) and grubsong_acorn (15 herbarium species)
+  for (let i = 0; i < 15; i += 1) s.herbarium[`sp_${i}`] = { count: 1 };
+  const orinRewards = rpgLore.claimOrinMilestone(s);
+  assert.equal(orinRewards.length, 2);
+  assert.ok(s.rpg.charmsOwned.includes('quick_focus'));
+  assert.ok(s.rpg.charmsOwned.includes('grubsong_acorn'));
+  assert.ok(s.rpg.loreUnlocked.includes('tab_14'));
+
+  // Blade reforging requires both shards and satchel charges across ranks 0 -> 4
+  s.rpg.shards = 0;
+  assert.equal(rpgLore.canReforgeBlade(s).can, false);
+  s.rpg.shards = 500;
+  for (const el of EL_KEYS) s.satchel[el] = 10;
+  for (let expectedRank = 1; expectedRank <= 4; expectedRank += 1) {
+    const res = rpgLore.reforgeBlade(s);
+    assert.equal(res.ok, true);
+    assert.equal(res.rank, expectedRank);
+    assert.equal(s.rpg.bladeRank, expectedRank);
+  }
+  assert.equal(rpgLore.canReforgeBlade(s).reason, 'max-rank');
+});
+
+test('RPG 4-Node Region Delve, Skirmish, Soul Vessel actions, Boss Victory, and Epilogue Oaths work end-to-end', () => {
+  const s = freshState(makeDraft({ cls: 'oak' }), '2026-12-07');
+  rpgLore.addShards(s, 100);
+  rpgLore.toggleCharm(s, 'wayward_compass'); // free 1st notch so stalwart_shell + soul_catcher fit base 4 notches
+  rpgLore.unlockCharm(s, 'stalwart_shell');
+  rpgLore.toggleCharm(s, 'stalwart_shell'); // +18 HP & +4 turn-1 Guard
+  rpgLore.unlockCharm(s, 'soul_catcher');
+  rpgLore.toggleCharm(s, 'soul_catcher'); // +1 Soul turn-1, +2 Soul on Strike
+  assert.equal(computePlayerMaxHP(s), 60 + 25 * 2 + 10 * 2 + 18); // Oak starts bark=25, fungus=10
+
+  // Start Delve into Briar Gate
+  const delve = rpgLore.createRegionDelve(s, 't_briar');
+  assert.equal(delve.step, 0);
+  assert.equal(delve.soul, 1); // soul_catcher start Soul
+
+  // Node 1: Road Event (Safe choice gives +12 Shards)
+  const r1 = rpgLore.resolveDelveChoice(delve, s, 'briar_safe');
+  assert.equal(r1.ok, true);
+  assert.equal(delve.step, 1);
+  assert.equal(delve.shardsEarned, 12);
+
+  // Node 2: Skirmish vanguard battle with carried HP + Soul
+  const skBattle = expeditionLogic.createSkirmishBattleState(s, 't_briar', { carryHp: delve.hp, startSoul: delve.soul }, () => 0.99);
+  assert.equal(skBattle.isSkirmish, true);
+  assert.equal(skBattle.player.soul, 2); // opts.startSoul (1) + soul_catcher (1)
+  // Execute Strike -> gains +2 Soul (soul_catcher) -> 4 Soul
+  expeditionLogic.executePlayerAction(skBattle, s, { type: 'strike' }, () => 0.99);
+  assert.ok(skBattle.player.soul >= 3);
+  // Execute Weald-Blast -> spends 3 Soul and pierces Guard
+  const bossHpBeforeBlast = skBattle.boss.hp;
+  expeditionLogic.executePlayerAction(skBattle, s, { type: 'soul_blast' }, () => 0.99);
+  assert.ok(skBattle.boss.hp < bossHpBeforeBlast);
+  // Finish skirmish cleanly and claim rewards
+  skBattle.boss.hp = 1;
+  expeditionLogic.executePlayerAction(skBattle, s, { type: 'strike' }, () => 0.99);
+  assert.equal(skBattle.status, 'victory');
+  const skClaim = expeditionLogic.applyBattleVictory(skBattle, s, '2026-12-07');
+  assert.equal(skClaim.ok, true);
+  assert.equal(skClaim.isSkirmish, true);
+  assert.ok(skClaim.shardsEarned >= 15);
+
+  // Node 3: Wayfarer Bench -> Focus choice grants +3 Soul & unlocks tab_08
+  delve.step = 2;
+  const r3 = rpgLore.resolveDelveChoice(delve, s, 'bench_focus');
+  assert.equal(r3.ok, true);
+  assert.equal(delve.step, 3);
+  assert.ok(s.rpg.loreUnlocked.includes('tab_08'));
+
+  // Test Soul Focus healing + Spore Bell charm
+  s.trialsCompleted.push('t_briar', 't_granite'); // ensure enough notches
+  rpgLore.unlockCharm(s, 'spore_shroom');
+  rpgLore.toggleCharm(s, 'spore_shroom');
+  const bossBattle = createBattleState(s, 't_briar', '2026-12-07', () => 0.99, { carryHp: 40, startSoul: 4 });
+  assert.equal(bossBattle.player.hp, 40);
+  const foeHpBefore = bossBattle.boss.hp;
+  const focusRes = expeditionLogic.executePlayerAction(bossBattle, s, { type: 'soul_focus' }, () => 0.99);
+  assert.ok(bossBattle.player.hp > 40);
+  assert.ok(bossBattle.boss.hp <= foeHpBefore - 10); // Spore Bell 8 dmg + 2 poison tick
+  assert.ok(focusRes.events.some((e) => e.kind === 'poison' && e.stacks === 2));
+  assert.equal(bossBattle.boss.poison, 1); // 2 applied, 1 ticked down on enemy turn
+
+  // Victory on Region V boss unlocks Epilogue trigger & seals
+  const crownBattle = createBattleState(s, 't_crown', '2026-12-07', () => 0.99);
+  crownBattle.status = 'victory';
+  const crownClaim = applyBattleVictory(crownBattle, s, '2026-12-07');
+  assert.equal(crownClaim.epilogueReady, true);
+  assert.ok(s.rpg.delvesCleared >= 1);
+
+  const oathRes = rpgLore.chooseEpilogueOath(s, 'fourth_age');
+  assert.equal(oathRes.ok, true);
+  assert.equal(s.rpg.epilogueOath, 'fourth_age');
+  assert.ok(s.rpg.charmsOwned.includes('kingsoul_sprout'));
+  assert.ok(s.rpg.loreUnlocked.includes('tab_15'));
 });
