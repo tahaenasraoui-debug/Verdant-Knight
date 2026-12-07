@@ -6,7 +6,134 @@
  * - Battle mode: biome-tinted encounter stage, Knight vs transparent 64x64 pixel boss
  */
 import { drawPixelKnight, HERO_SPRITES } from './pixel-art.js';
-import { getSanctuaryProgress, getTimeOfDay } from './game-logic.js';
+import {
+  FOREST_SPECIES,
+  getFocusProgress,
+  getLivingForestLayout,
+  getSanctuaryProgress,
+  getTimeOfDay,
+} from './game-logic.js';
+
+/* ---------------- Crisp 16-Bit Pixel Tree & Woodland Prop Drawer ---------------- */
+export function drawPixelForestTree(ctx, x, groundY, speciesId = 'oak_tree', stage = 3, withered = false, scale = 1, tick = 0) {
+  if (!ctx || typeof ctx.fillRect !== 'function') return;
+  const sp = FOREST_SPECIES[speciesId] || FOREST_SPECIES.oak_tree;
+  const s = Math.max(1, scale);
+  const sway = withered || stage === 0 ? 0 : Math.round(Math.sin(tick * 0.03 + x * 0.05) * (stage >= 3 ? 1 : 0.4));
+  const P = (vx, vy, w, h, col) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(
+      Math.round(x + (vx + sway * (vy < -6 ? 1 : 0)) * s),
+      Math.round(groundY + vy * s),
+      Math.max(1, Math.round(w * s)),
+      Math.max(1, Math.round(h * s))
+    );
+  };
+  // Draw organic rounded cluster with 1px dark outline, shadow body, and stepped top highlights
+  const Tuft = (cx, cy, r, baseCol, hiCol, dkCol) => {
+    P(cx - r, cy - r + 1, r * 2, r * 2 - 2, '#1a110b');
+    P(cx - r + 1, cy - r, r * 2 - 2, r * 2, '#1a110b');
+    P(cx - r + 1, cy - r + 1, r * 2 - 2, r * 2 - 2, dkCol);
+    P(cx - r + 1, cy - r + 1, r * 2 - 3, r * 2 - 3, baseCol);
+    P(cx - r + 2, cy - r + 1, Math.max(2, r), Math.max(2, Math.floor(r * 0.85)), hiCol);
+  };
+  const O = '#1a110b';
+  const pulse = (Math.floor(tick / 16) + Math.abs(Math.round(x))) % 2 === 0;
+
+  // Ground shadow
+  ctx.fillStyle = 'rgba(10, 18, 12, 0.36)';
+  ctx.fillRect(Math.round(x - 6 * s), Math.round(groundY - 1 * s), Math.round(12 * s), Math.max(1, Math.round(2 * s)));
+
+  if (withered) {
+    P(-2, -17, 4, 17, O);
+    P(-1, -16, 2, 16, '#423632');
+    P(-1, -14, 1, 12, '#5e4f49');
+    P(-6, -13, 5, 2, O);
+    P(-5, -12, 4, 1, '#5e4f49');
+    P(1, -10, 5, 2, O);
+    P(1, -9, 4, 1, '#423632');
+    return;
+  }
+
+  if (stage <= 0) {
+    P(-4, -2, 8, 2, O);
+    P(-3, -2, 6, 1, '#6b3e1e');
+    P(-3, -5, 3, 3, O);
+    P(0, -5, 3, 3, O);
+    P(-2, -4, 2, 2, '#96db5a');
+    P(0, -4, 2, 2, sp.leafColor);
+    return;
+  }
+
+  if (stage === 1) {
+    P(-1, -8, 2, 8, O);
+    P(0, -7, 1, 7, sp.trunkColor);
+    Tuft(0, -10, 4, sp.leafColor, sp.accentColor, '#143b22');
+    return;
+  }
+
+  if (speciesId === 'lantern_cap') {
+    const h = stage >= 3 ? 13 : 9;
+    P(-2, -h, 5, h, O);
+    P(-1, -h + 1, 3, h - 1, '#b8a07a');
+    P(-1, -h + 1, 2, h - 2, '#efe0be');
+    const cr = stage >= 3 ? 8 : 6;
+    P(-cr, -h - 4, cr * 2, 6, O);
+    P(-cr + 2, -h - 6, cr * 2 - 4, 5, O);
+    P(-cr + 1, -h - 3, cr * 2 - 2, 4, '#24522e');
+    P(-cr + 3, -h - 5, cr * 2 - 6, 5, sp.leafColor);
+    P(-cr + 3, -h - 3, 2, 2, pulse ? '#ffe27a' : sp.accentColor);
+    P(1, -h - 4, 2, 2, pulse ? '#fff9ea' : '#ffe27a');
+    P(cr - 5, -h - 2, 2, 2, sp.accentColor);
+    return;
+  }
+
+  if (speciesId === 'pine_tree') {
+    const th = stage >= 3 ? 10 : 7;
+    P(-2, -th, 4, th, O);
+    P(-1, -th + 1, 2, th - 1, sp.trunkColor);
+    const tiers = stage >= 3 ? 4 : 3;
+    for (let t = 0; t < tiers; t++) {
+      const halfW = (stage >= 3 ? 8 : 6) - t * 1.6;
+      const by = -7 - t * 6;
+      for (let row = 0; row < 6; row++) {
+        const rw = Math.max(2, Math.round((halfW * (6 - row)) / 3));
+        const rx = -Math.floor(rw / 2);
+        P(rx - 1, by - row, rw + 2, 1, O);
+        P(rx, by - row, rw, 1, row > 3 ? sp.accentColor : t === 0 ? '#164526' : sp.leafColor);
+      }
+    }
+    return;
+  }
+
+  if (speciesId === 'cedar_cairn') {
+    const th = stage >= 3 ? 16 : 11;
+    P(-3, -6, 6, 6, O);
+    P(-2, -5, 4, 5, '#4c6d82');
+    P(-2, -5, 3, 2, '#7da0b5');
+    P(-2, -th, 4, th - 5, O);
+    P(-1, -th + 1, 2, th - 6, '#5e3518');
+    Tuft(-4, -th - 2, 5, sp.leafColor, sp.accentColor, '#173832');
+    Tuft(4, -th - 3, 5, sp.leafColor, sp.accentColor, '#173832');
+    Tuft(0, -th - 6, 6, sp.leafColor, '#96db5a', '#173832');
+    return;
+  }
+
+  // Oak & Cherry Blossom multi-cluster canopy
+  const th = stage >= 3 ? 12 : 9;
+  P(-2, -th, 5, th, O);
+  P(-1, -th + 1, 3, th - 1, sp.trunkColor);
+  P(-1, -th + 2, 1, th - 3, '#8c4b1e');
+  const dk = speciesId === 'cherry_bloom' ? '#8c284a' : '#16421d';
+  const r = stage >= 3 ? 6 : 4;
+  Tuft(-4, -th - 2, r, sp.leafColor, sp.accentColor, dk);
+  Tuft(4, -th - 2, r, sp.leafColor, sp.accentColor, dk);
+  Tuft(0, -th - 6, r + 1, sp.leafColor, sp.accentColor, dk);
+  if (stage >= 3) {
+    P(-3, -th - 4, 1, 1, speciesId === 'cherry_bloom' ? '#fff3d1' : '#ffe27a');
+    P(3, -th - 7, 1, 1, speciesId === 'cherry_bloom' ? '#fff3d1' : '#ffe27a');
+  }
+}
 
 export const WORLD_W = 360;
 export const WORLD_H = 168;
@@ -577,6 +704,24 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     drawHearthAndLandmarks(sanctuary, tod, mapX, mapY, hasGladeBg);
 
     if (currentState) {
+      const focusProg = getFocusProgress(currentState);
+      if (focusProg.active) {
+        const sx = mapX(226);
+        const sy = mapY(144);
+        drawPixelForestTree(ctx, sx, sy, focusProg.speciesId, focusProg.stage, false, 1.35, tick);
+        if (tick % 16 === 0 && particles.length < 32 && !reducedMotion()) {
+          particles.push({
+            x: sx + (Math.random() - 0.5) * 14,
+            y: sy - 16 - focusProg.stage * 4,
+            vx: (Math.random() - 0.5) * 0.2,
+            vy: -0.35,
+            life: 26,
+            color: (FOREST_SPECIES[focusProg.speciesId] || FOREST_SPECIES.oak_tree).accentColor,
+            size: 1,
+          });
+        }
+      }
+
       const kx = getSanctuaryKnightX();
       const kState = knightReactTimer > 0 ? 'victory' : 'idle';
       drawPixelKnight(ctx, kx, 82, 2, currentState.avatar, currentState.equipped, {
@@ -791,4 +936,222 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     spawnBurst,
     triggerBattleEvents,
   };
+}
+
+/* ---------------- Full-Viewport Living Concentration Forest Backdrop ---------------- */
+export function createForestBackdropRenderer(canvas) {
+  const ctx = canvas?.getContext?.('2d');
+  if (!ctx) {
+    return { setState() {}, start() {}, stop() {}, renderFrame() {} };
+  }
+
+  let vw = 360;
+  let vh = 202;
+  let cssW = 960;
+  let cssH = 600;
+  let pixelScale = 3;
+  let currentState = null;
+  let tick = 0;
+  let rafId = null;
+  const imgCache = new Map();
+  const motes = [];
+
+  function loadImg(src) {
+    if (!src || typeof Image === 'undefined') return null;
+    if (imgCache.has(src)) return imgCache.get(src);
+    const img = new Image();
+    img.src = src;
+    imgCache.set(src, img);
+    return img;
+  }
+
+  function reducedMotion() {
+    return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  }
+
+  function syncSize() {
+    if (typeof window === 'undefined') return;
+    cssW = Math.max(320, window.innerWidth || 960);
+    cssH = Math.max(320, window.innerHeight || 600);
+    pixelScale = 2;
+    const nw = Math.max(240, Math.round(cssW / pixelScale));
+    const nh = Math.max(240, Math.round(cssH / pixelScale));
+    if (nw !== vw || nh !== vh) {
+      vw = nw;
+      vh = nh;
+      canvas.width = vw;
+      canvas.height = vh;
+    }
+  }
+
+  function setState(state) {
+    currentState = state;
+    loadImg('art/px-forest-canopy.png');
+  }
+
+  function drawFernProp(x, groundY, s) {
+    ctx.fillStyle = '#1b4724';
+    ctx.fillRect(Math.round(x - 5 * s), Math.round(groundY - 4 * s), Math.round(10 * s), Math.round(4 * s));
+    ctx.fillStyle = '#4cab42';
+    ctx.fillRect(Math.round(x - 4 * s), Math.round(groundY - 6 * s), Math.round(3 * s), Math.round(3 * s));
+    ctx.fillRect(Math.round(x + 1 * s), Math.round(groundY - 5 * s), Math.round(3 * s), Math.round(2 * s));
+  }
+
+  function drawLanternProp(x, groundY, s) {
+    const lx = Math.round(x);
+    const ly = Math.round(groundY - 12 * s);
+    ctx.fillStyle = '#24140e';
+    ctx.fillRect(lx, ly, Math.round(2 * s), Math.round(12 * s));
+    ctx.fillRect(lx - Math.round(2 * s), ly + Math.round(2 * s), Math.round(4 * s), Math.round(4 * s));
+    ctx.fillStyle = (Math.floor(tick / 14) % 2) ? '#ffe27a' : '#f79229';
+    ctx.fillRect(lx - Math.round(1 * s), ly + Math.round(3 * s), Math.round(2 * s), Math.round(2 * s));
+  }
+
+  function renderFrame() {
+    syncSize();
+    tick += 1;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    const tod = getTimeOfDay();
+    const bg = loadImg('art/px-forest-canopy.png');
+    if (bg && bg.complete && bg.naturalWidth > 0) {
+      const targetAspect = vw / vh;
+      const srcW = 480;
+      const srcH = 270;
+      const srcAspect = srcW / srcH;
+      if (targetAspect > srcAspect) {
+        const cropH = Math.round(srcW / targetAspect);
+        const sy = Math.max(0, Math.round((srcH - cropH) / 2));
+        ctx.drawImage(bg, 0, sy, srcW, cropH, 0, 0, vw, vh);
+      } else {
+        const cropW = Math.round(srcH * targetAspect);
+        const sx = Math.max(0, Math.round((srcW - cropW) / 2));
+        ctx.drawImage(bg, sx, 0, cropW, srcH, 0, 0, vw, vh);
+      }
+    } else {
+      ctx.fillStyle = '#12261b';
+      ctx.fillRect(0, 0, vw, vh);
+    }
+
+    // Real time-of-day woodland wash + center scrim so central timber/parchment cards stay readable
+    if (tod === 'night') {
+      ctx.fillStyle = 'rgba(10, 18, 36, 0.42)';
+      ctx.fillRect(0, 0, vw, vh);
+    } else if (tod === 'dusk') {
+      ctx.fillStyle = 'rgba(64, 24, 42, 0.24)';
+      ctx.fillRect(0, 0, vw, vh);
+    } else if (tod === 'dawn') {
+      ctx.fillStyle = 'rgba(240, 165, 92, 0.10)';
+      ctx.fillRect(0, 0, vw, vh);
+    }
+
+    // Compute visible outer wing width outside the centered 980px UI shell
+    const layout = getLivingForestLayout(currentState || {}, Date.now());
+    const contentW = Math.min(cssW, 980);
+    const wingCss = Math.max(0, (cssW - contentW) / 2);
+    const wingV = wingCss / pixelScale;
+
+    if (wingV >= 28) {
+      const groundBase = Math.round(vh * 0.96);
+      const drawWing = (props, originX, width) => {
+        for (const pr of props) {
+          const px = Math.round(originX + pr.slotFrac * Math.max(16, width - 20));
+          const py = Math.round(groundBase - (1 - pr.depth) * Math.min(48, vh * 0.14));
+          const ps = pr.scale * 1.15;
+          if (pr.kind === 'fern' || pr.kind === 'mushroom') {
+            drawFernProp(px, py, ps);
+          } else if (pr.kind === 'lantern') {
+            drawLanternProp(px, py, ps);
+          } else {
+            drawPixelForestTree(ctx, px, py, pr.speciesId, pr.stage, pr.withered, ps, tick);
+          }
+        }
+      };
+      drawWing(layout.leftProps, 10, wingV - 14);
+      drawWing(layout.rightProps, vw - wingV + 4, wingV - 14);
+    }
+
+    // Subtle dark vertical glow behind main column so UI panels command full contrast
+    if (wingV >= 16) {
+      const centerHalf = (contentW / 2 + 24) / pixelScale;
+      const midX = vw / 2;
+      const g = ctx.createLinearGradient(midX - centerHalf - 20, 0, midX + centerHalf + 20, 0);
+      g.addColorStop(0, 'rgba(10, 22, 16, 0)');
+      g.addColorStop(0.18, 'rgba(10, 22, 16, 0.34)');
+      g.addColorStop(0.82, 'rgba(10, 22, 16, 0.34)');
+      g.addColorStop(1, 'rgba(10, 22, 16, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(Math.max(0, midX - centerHalf - 20), 0, Math.min(vw, (centerHalf + 20) * 2), vh);
+    }
+
+    // Ambient woodland fireflies & floating golden pollen in outer wings
+    if (!reducedMotion() && tick % 10 === 0 && motes.length < layout.fireflyCount) {
+      const inLeft = wingV >= 24 && Math.random() < 0.5;
+      const mx = wingV >= 24
+        ? (inLeft ? Math.random() * wingV : vw - Math.random() * wingV)
+        : Math.random() * vw;
+      motes.push({
+        x: mx,
+        y: vh * (0.28 + Math.random() * 0.65),
+        vx: (Math.random() - 0.5) * 0.18,
+        vy: -0.06 - Math.random() * 0.14,
+        life: 60 + Math.floor(Math.random() * 60),
+        color: Math.random() > 0.45 ? '#ffe27a' : '#96db5a',
+      });
+    }
+
+    for (let i = motes.length - 1; i >= 0; i--) {
+      const m = motes[i];
+      m.x += m.vx + Math.sin(tick * 0.05 + i) * 0.08;
+      m.y += m.vy;
+      m.life -= 1;
+      if (m.life <= 0) {
+        motes.splice(i, 1);
+        continue;
+      }
+      ctx.fillStyle = m.color;
+      ctx.fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
+    }
+
+    ctx.restore();
+  }
+
+  function loop() {
+    if (typeof document !== 'undefined' && document.hidden) {
+      rafId = null;
+      return;
+    }
+    renderFrame();
+    if (!reducedMotion() && typeof requestAnimationFrame !== 'undefined') {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function start() {
+    loadImg('art/px-forest-canopy.png');
+    renderFrame();
+    if (!rafId && !reducedMotion() && typeof requestAnimationFrame !== 'undefined') {
+      rafId = requestAnimationFrame(loop);
+    }
+  }
+
+  function stop() {
+    if (rafId && typeof cancelAnimationFrame !== 'undefined') {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', renderFrame);
+  }
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+      else start();
+    });
+  }
+
+  return { setState, start, stop, renderFrame };
 }

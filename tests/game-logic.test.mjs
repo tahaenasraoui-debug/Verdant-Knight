@@ -63,6 +63,15 @@ const {
   useTrailElixir,
   setGearPerk,
   getSanctuaryProgress,
+  FOCUS_DURATIONS,
+  FOREST_SPECIES,
+  MAX_FOREST_TREES,
+  ensureForestState,
+  startFocusSession,
+  getFocusProgress,
+  completeFocusSession,
+  abandonFocusSession,
+  getLivingForestLayout,
   evaluateTrial,
   attemptTrial,
   getClaimableQuestCount,
@@ -383,6 +392,7 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   }
   for (const artFile of [
     'px-title-valley.png',
+    'px-forest-canopy.png',
     'px-glade-day.png',
     'px-glade-night.png',
     'px-portrait-oak.png',
@@ -444,11 +454,11 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
   }
 
-  // Verify sw.js syntax and required v5 shell assets
+  // Verify sw.js syntax and required v6 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v5/);
+  assert.match(swCode, /verdant-knight-shell-v6/);
   for (const asset of [
     './index.html',
     './styles.css',
@@ -465,6 +475,7 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     './fonts/silkscreen-bold.woff2',
     './fonts/jakarta.woff2',
     './art/px-title-valley.png',
+    './art/px-forest-canopy.png',
     './art/px-glade-day.png',
     './art/px-glade-night.png',
     './art/px-portrait-oak.png',
@@ -906,4 +917,79 @@ test('pixel-art.js sprites, 45 Herbarium plates, and animated drawPixelKnight re
   assert.equal(drawnImages[0].dw, 64);
   assert.equal(drawnImages[0].dh, 64);
   assert.ok(bannerRects.length >= 10, 'Expected ground shadow, heraldry banner, sigil, and aura glints');
+});
+
+test('Focus Grove concentration lifecycle, Living Forest layout, legacy normalization, and tree renderer work accurately', () => {
+  assert.deepEqual(FOCUS_DURATIONS, [5, 15, 25, 45, 60]);
+  assert.deepEqual(Object.keys(FOREST_SPECIES), ['oak_tree', 'pine_tree', 'cedar_cairn', 'cherry_bloom', 'lantern_cap']);
+  assert.equal(typeof pixelWorld.createForestBackdropRenderer, 'function');
+  assert.equal(typeof pixelWorld.drawPixelForestTree, 'function');
+
+  // Legacy save without forest field normalizes cleanly
+  const s = freshState(makeDraft({ cls: 'wind' }), '2026-12-07');
+  const legacy = { ...s };
+  delete legacy.forest;
+  const norm = validateSaveData(legacy);
+  assert.ok(norm);
+  assert.deepEqual(norm.forest, { activeSession: null, trees: [], totalFocusMinutes: 0 });
+
+  // Start a 25m Sakura Blossom session
+  const t0 = 1_700_000_000_000;
+  const started = startFocusSession(s, { speciesId: 'cherry_bloom', durationMin: 25 }, t0);
+  assert.equal(started.ok, true);
+  assert.equal(startFocusSession(s, { speciesId: 'oak_tree', durationMin: 15 }, t0 + 1000).ok, false);
+
+  // Stage progression across elapsed time
+  assert.equal(getFocusProgress(s, t0 + 2 * 60000).stage, 0);
+  assert.equal(getFocusProgress(s, t0 + 8 * 60000).stage, 1);
+  assert.equal(getFocusProgress(s, t0 + 16 * 60000).stage, 2);
+  const doneProg = getFocusProgress(s, t0 + 25 * 60000);
+  assert.equal(doneProg.stage, 3);
+  assert.equal(doneProg.ready, true);
+
+  // Early completion blocked
+  assert.equal(completeFocusSession(s, t0 + 10 * 60000, '2026-12-07').ok, false);
+
+  // Harvest completed tree -> Bloom XP (20 + 25*2 = 70), +1 Bloom Satchel charge, +1 thriving tree
+  const bloomXpBefore = s.elements.bloom.xp;
+  const bloomSatchelBefore = s.satchel.bloom;
+  const res = completeFocusSession(s, t0 + 25 * 60000, '2026-12-07');
+  assert.equal(res.ok, true);
+  assert.equal(res.xpAmount, 70);
+  assert.equal(s.elements.bloom.xp, bloomXpBefore + 70);
+  assert.equal(s.satchel.bloom, bloomSatchelBefore + 1);
+  assert.equal(s.forest.trees.length, 1);
+  assert.equal(s.forest.trees[0].withered, false);
+  assert.equal(s.forest.totalFocusMinutes, 25);
+
+  // Start & abandon a session -> adds withered snag, no XP gain
+  startFocusSession(s, { speciesId: 'lantern_cap', durationMin: 15 }, t0 + 30 * 60000);
+  const ab = abandonFocusSession(s, t0 + 32 * 60000, '2026-12-07');
+  assert.equal(ab.ok, true);
+  assert.equal(ab.tree.withered, true);
+  assert.equal(s.forest.trees.length, 2);
+  assert.equal(s.forest.activeSession, null);
+
+  // Living forest layout & tree drawer handle thriving, seedling, and withered species cleanly
+  startFocusSession(s, { speciesId: 'pine_tree', durationMin: 45 }, t0 + 40 * 60000);
+  const layout = getLivingForestLayout(s, t0 + 55 * 60000);
+  assert.equal(layout.thrivingCount, 1);
+  assert.equal(layout.witheredCount, 1);
+  assert.equal(layout.totalMinutes, 25);
+  assert.ok(layout.activeTree);
+  assert.ok(layout.leftProps.length >= 4 && layout.rightProps.length >= 3);
+
+  for (const spId of Object.keys(FOREST_SPECIES)) {
+    const drawn = [];
+    const mockCtx = { fillStyle: '', fillRect: (...r) => drawn.push(r) };
+    pixelWorld.drawPixelForestTree(mockCtx, 40, 140, spId, 3, false, 1.5, 10);
+    assert.ok(drawn.length >= 6, `Expected pixel tree rects for ${spId}`);
+  }
+  const snagRects = [];
+  pixelWorld.drawPixelForestTree({ fillStyle: '', fillRect: (...r) => snagRects.push(r) }, 40, 140, 'oak_tree', 1, true, 1.5, 10);
+  assert.ok(snagRects.length >= 5);
+
+  // Save validation preserves forest payload cleanly and caps at MAX_FOREST_TREES
+  assert.ok(validateSaveData(s));
+  assert.equal(MAX_FOREST_TREES, 60);
 });

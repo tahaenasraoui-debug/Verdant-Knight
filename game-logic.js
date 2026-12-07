@@ -74,6 +74,61 @@ export const TIER_REQ = [2, 4, 7];
 export const TIER_BONUS = [4, 8, 12];
 export const DAILY_FORAGE_CAP = 3;
 export const SATCHEL_MAX = 5;
+export const MAX_FOREST_TREES = 60;
+export const FOCUS_DURATIONS = [5, 15, 25, 45, 60];
+
+export const FOREST_SPECIES = {
+  oak_tree: {
+    id: 'oak_tree',
+    el: 'bark',
+    name: 'Elder Oak',
+    icon: 'bark',
+    leafColor: '#2d7a36',
+    accentColor: '#9e6234',
+    trunkColor: '#5e3518',
+    desc: 'Broad emerald canopy. Grants Bark (DEF) XP + 1 Bark Satchel charge.',
+  },
+  pine_tree: {
+    id: 'pine_tree',
+    el: 'leaf',
+    name: 'Whisper Pine',
+    icon: 'leaf',
+    leafColor: '#1f6336',
+    accentColor: '#4cab42',
+    trunkColor: '#4d2b16',
+    desc: 'Tall conifer spire. Grants Foliage (DEX) XP + 1 Leaf Satchel charge.',
+  },
+  cedar_cairn: {
+    id: 'cedar_cairn',
+    el: 'stone',
+    name: 'Rune Cedar',
+    icon: 'stone',
+    leafColor: '#2a5f56',
+    accentColor: '#7da0b5',
+    trunkColor: '#698599',
+    desc: 'Mossy cairn cedar. Grants Stone (STR) XP + 1 Stone Satchel charge.',
+  },
+  cherry_bloom: {
+    id: 'cherry_bloom',
+    el: 'bloom',
+    name: 'Sakura Blossom',
+    icon: 'bloom',
+    leafColor: '#d95780',
+    accentColor: '#f7b2c6',
+    trunkColor: '#5c3424',
+    desc: 'Pink petal grove tree. Grants Bloom (WIS) XP + 1 Bloom Satchel charge.',
+  },
+  lantern_cap: {
+    id: 'lantern_cap',
+    el: 'fungus',
+    name: 'Lantern Morel',
+    icon: 'fungus',
+    leafColor: '#5a9c2e',
+    accentColor: '#ffe27a',
+    trunkColor: '#8c6945',
+    desc: 'Luminous giant toadstool. Grants Fungus (END) XP + 1 Fungus Satchel charge.',
+  },
+};
 
 export const CLASSES = {
   oak: {
@@ -541,6 +596,14 @@ export function defaultDaily(dateKey = getLocalDateKey()) {
   };
 }
 
+export function defaultForest() {
+  return {
+    activeSession: null,
+    trees: [],
+    totalFocusMinutes: 0,
+  };
+}
+
 function ensureDailyView(state, dateKey) {
   if (!state?.daily || state.daily.date !== dateKey) {
     return defaultDaily(dateKey);
@@ -592,6 +655,7 @@ export function freshState(draft, dateKey = getLocalDateKey()) {
     trailBuffs: { sunpetalCharges: 0 },
     calendar: defaultCalendar(),
     daily: defaultDaily(dateKey),
+    forest: defaultForest(),
     questsClaimed: [],
     trialsCompleted: [],
     streak: defaultStreak(),
@@ -783,6 +847,33 @@ export function validateSaveData(data) {
     if (!Number.isInteger(d.bestStreak) || d.bestStreak < 0) return null;
     if (!Number.isInteger(d.brews) || d.brews < 0) return null;
     if (!Number.isInteger(d.battlesWon) || d.battlesWon < 0) return null;
+  }
+
+  if (data.forest === undefined) {
+    data.forest = defaultForest();
+  } else {
+    if (!isPlainObject(data.forest)) return null;
+    const f = data.forest;
+    if (f.activeSession !== null) {
+      if (!isPlainObject(f.activeSession)) return null;
+      const a = f.activeSession;
+      if (typeof a.speciesId !== 'string' || !Object.hasOwn(FOREST_SPECIES, a.speciesId)) return null;
+      if (!Number.isFinite(a.startedAt) || a.startedAt < 0) return null;
+      if (!Number.isInteger(a.durationMin) || a.durationMin < 1 || a.durationMin > 180) return null;
+      if (!Number.isFinite(a.durationMs) || a.durationMs < 60000) return null;
+    }
+    if (!Array.isArray(f.trees) || f.trees.length > MAX_FOREST_TREES) return null;
+    for (const tr of f.trees) {
+      if (!isPlainObject(tr)) return null;
+      if (typeof tr.id !== 'string' || !tr.id) return null;
+      if (typeof tr.speciesId !== 'string' || !Object.hasOwn(FOREST_SPECIES, tr.speciesId)) return null;
+      if (!Number.isInteger(tr.durationMin) || tr.durationMin < 1 || tr.durationMin > 180) return null;
+      if (typeof tr.date !== 'string' || !DATE_KEY_RE.test(tr.date)) return null;
+      if (typeof tr.withered !== 'boolean') return null;
+      if (tr.side !== 'left' && tr.side !== 'right') return null;
+      if (!Number.isInteger(tr.slot) || tr.slot < 0) return null;
+    }
+    if (!Number.isInteger(f.totalFocusMinutes) || f.totalFocusMinutes < 0) return null;
   }
 
   if (!isPlainObject(data.stats)) return null;
@@ -1452,6 +1543,217 @@ export function getSanctuaryProgress(state) {
     stage,
     stageName: SANCTUARY_STAGE_NAMES[stage],
     companions,
+  };
+}
+
+/* ---------------- Focus Grove: Concentration Timer & Living Forest ---------------- */
+export function ensureForestState(state) {
+  if (!state) return defaultForest();
+  if (!isPlainObject(state.forest)) {
+    state.forest = defaultForest();
+  }
+  if (!Array.isArray(state.forest.trees)) state.forest.trees = [];
+  if (!Number.isInteger(state.forest.totalFocusMinutes) || state.forest.totalFocusMinutes < 0) {
+    state.forest.totalFocusMinutes = 0;
+  }
+  if (!isPlainObject(state.forest.activeSession)) state.forest.activeSession = null;
+  return state.forest;
+}
+
+export function startFocusSession(state, { speciesId = 'oak_tree', durationMin = 25 } = {}, nowMs = Date.now()) {
+  if (!state) return { ok: false, reason: 'invalid-state' };
+  const f = ensureForestState(state);
+  if (f.activeSession) return { ok: false, reason: 'session-active' };
+  const sp = FOREST_SPECIES[speciesId];
+  if (!sp) return { ok: false, reason: 'unknown-species' };
+  const mins = Number.isInteger(durationMin) && durationMin >= 1 && durationMin <= 180 ? durationMin : 25;
+  const session = {
+    speciesId,
+    startedAt: Number.isFinite(nowMs) ? nowMs : Date.now(),
+    durationMin: mins,
+    durationMs: mins * 60000,
+  };
+  f.activeSession = session;
+  return { ok: true, session, species: sp };
+}
+
+export function getFocusProgress(state, nowMs = Date.now()) {
+  const f = state?.forest;
+  const s = f?.activeSession;
+  if (!s) {
+    return {
+      active: false,
+      speciesId: null,
+      durationMin: 0,
+      elapsedMs: 0,
+      remainingMs: 0,
+      pct: 0,
+      stage: 0,
+      ready: false,
+    };
+  }
+  const now = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const elapsedMs = Math.max(0, now - s.startedAt);
+  const durationMs = Math.max(60000, s.durationMs || s.durationMin * 60000);
+  const remainingMs = Math.max(0, durationMs - elapsedMs);
+  const pct = clamp(Math.floor((elapsedMs / durationMs) * 100), 0, 100);
+  let stage = 0;
+  if (pct >= 100) stage = 3;
+  else if (pct >= 60) stage = 2;
+  else if (pct >= 25) stage = 1;
+
+  return {
+    active: true,
+    speciesId: s.speciesId,
+    durationMin: s.durationMin,
+    elapsedMs,
+    remainingMs,
+    pct,
+    stage,
+    ready: remainingMs === 0,
+  };
+}
+
+export function completeFocusSession(state, nowMs = Date.now(), dateKey = getLocalDateKey()) {
+  if (!state) return { ok: false, reason: 'invalid-state' };
+  const f = ensureForestState(state);
+  const s = f.activeSession;
+  if (!s) return { ok: false, reason: 'no-active-session' };
+  const prog = getFocusProgress(state, nowMs);
+  if (!prog.ready) {
+    return { ok: false, reason: 'not-ready', remainingMs: prog.remainingMs };
+  }
+
+  const sp = FOREST_SPECIES[s.speciesId] || FOREST_SPECIES.oak_tree;
+  const idx = f.trees.length;
+  const tree = {
+    id: `tree_${Math.floor(nowMs)}_${idx}`,
+    speciesId: sp.id,
+    durationMin: s.durationMin,
+    date: dateKey,
+    withered: false,
+    side: idx % 2 === 0 ? 'left' : 'right',
+    slot: Math.floor(idx / 2),
+  };
+  f.trees.push(tree);
+  while (f.trees.length > MAX_FOREST_TREES) f.trees.shift();
+  f.totalFocusMinutes += s.durationMin;
+  f.activeSession = null;
+
+  const xpAmount = 20 + s.durationMin * 2;
+  const xpResult = applyElementXP(state, sp.el, xpAmount);
+  addSatchelCharges(state, sp.el, 1);
+
+  return {
+    ok: true,
+    tree,
+    xpAmount,
+    xpResult,
+    elKey: sp.el,
+  };
+}
+
+export function abandonFocusSession(state, nowMs = Date.now(), dateKey = getLocalDateKey()) {
+  if (!state) return { ok: false, reason: 'invalid-state' };
+  const f = ensureForestState(state);
+  const s = f.activeSession;
+  if (!s) return { ok: false, reason: 'no-active-session' };
+
+  const sp = FOREST_SPECIES[s.speciesId] || FOREST_SPECIES.oak_tree;
+  const idx = f.trees.length;
+  const tree = {
+    id: `snag_${Math.floor(nowMs)}_${idx}`,
+    speciesId: sp.id,
+    durationMin: s.durationMin,
+    date: dateKey,
+    withered: true,
+    side: idx % 2 === 0 ? 'left' : 'right',
+    slot: Math.floor(idx / 2),
+  };
+  f.trees.push(tree);
+  while (f.trees.length > MAX_FOREST_TREES) f.trees.shift();
+  f.activeSession = null;
+
+  return { ok: true, tree };
+}
+
+export function getLivingForestLayout(state, nowMs = Date.now()) {
+  const leftProps = [
+    { kind: 'tree', speciesId: 'pine_tree', stage: 3, withered: false, slotFrac: 0.14, depth: 0.35, scale: 1.4 },
+    { kind: 'tree', speciesId: 'oak_tree', stage: 2, withered: false, slotFrac: 0.42, depth: 0.72, scale: 1.75 },
+    { kind: 'fern', speciesId: 'pine_tree', stage: 2, withered: false, slotFrac: 0.72, depth: 0.92, scale: 1.0 },
+  ];
+  const rightProps = [
+    { kind: 'tree', speciesId: 'oak_tree', stage: 3, withered: false, slotFrac: 0.84, depth: 0.4, scale: 1.45 },
+    { kind: 'tree', speciesId: 'pine_tree', stage: 2, withered: false, slotFrac: 0.56, depth: 0.76, scale: 1.7 },
+    { kind: 'mushroom', speciesId: 'lantern_cap', stage: 2, withered: false, slotFrac: 0.28, depth: 0.9, scale: 1.05 },
+  ];
+
+  const finds = state?.stats?.finds || 0;
+  const streak = state?.calendar?.currentStreak || 0;
+  const trials = Array.isArray(state?.trialsCompleted) ? state.trialsCompleted.length : 0;
+
+  // Organic growth from outdoor finds, walk streaks, and sealed trials
+  if (finds >= 2) {
+    leftProps.push({ kind: 'tree', speciesId: 'cherry_bloom', stage: finds >= 6 ? 3 : 2, withered: false, slotFrac: 0.85, depth: 0.52, scale: 1.3 });
+    rightProps.push({ kind: 'tree', speciesId: 'cedar_cairn', stage: finds >= 8 ? 3 : 2, withered: false, slotFrac: 0.18, depth: 0.54, scale: 1.3 });
+  }
+  if (streak >= 2 || finds >= 5) {
+    leftProps.push({ kind: 'lantern', speciesId: 'lantern_cap', stage: 2, withered: false, slotFrac: 0.58, depth: 0.88, scale: 1.0 });
+    rightProps.push({ kind: 'lantern', speciesId: 'lantern_cap', stage: 2, withered: false, slotFrac: 0.44, depth: 0.88, scale: 1.0 });
+  }
+  if (trials >= 1) {
+    leftProps.push({ kind: 'tree', speciesId: 'lantern_cap', stage: 3, withered: false, slotFrac: 0.26, depth: 0.82, scale: 1.25 });
+    rightProps.push({ kind: 'tree', speciesId: 'cherry_bloom', stage: 3, withered: false, slotFrac: 0.72, depth: 0.84, scale: 1.25 });
+  }
+
+  const trees = Array.isArray(state?.forest?.trees) ? state.forest.trees : [];
+  let thrivingCount = 0;
+  let witheredCount = 0;
+  trees.forEach((t, i) => {
+    if (t.withered) witheredCount += 1;
+    else thrivingCount += 1;
+    const list = t.side === 'right' ? rightProps : leftProps;
+    const frac = 0.12 + (((t.slot * 29 + i * 17) % 76) / 100);
+    const depth = 0.36 + (((i * 23 + t.slot * 11) % 58) / 100);
+    list.push({
+      kind: 'tree',
+      speciesId: t.speciesId,
+      stage: t.withered ? 1 : 3,
+      withered: Boolean(t.withered),
+      slotFrac: frac,
+      depth,
+      scale: t.withered ? 1.3 : depth > 0.72 ? 1.85 : 1.35,
+    });
+  });
+
+  const prog = getFocusProgress(state, nowMs);
+  let activeTree = null;
+  if (prog.active) {
+    activeTree = {
+      kind: 'tree',
+      speciesId: prog.speciesId,
+      stage: prog.stage,
+      withered: false,
+      slotFrac: 0.64,
+      depth: 0.96,
+      scale: 2.0,
+      isActiveFocus: true,
+    };
+    leftProps.push(activeTree);
+  }
+
+  leftProps.sort((a, b) => a.depth - b.depth);
+  rightProps.sort((a, b) => a.depth - b.depth);
+
+  return {
+    leftProps,
+    rightProps,
+    activeTree,
+    fireflyCount: Math.min(28, 6 + finds + streak * 2 + thrivingCount * 2),
+    thrivingCount,
+    witheredCount,
+    totalMinutes: state?.forest?.totalFocusMinutes || 0,
   };
 }
 

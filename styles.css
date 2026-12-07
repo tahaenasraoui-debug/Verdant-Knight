@@ -80,22 +80,23 @@
 html,
 body {
   min-height: 100%;
-  background-color: var(--meadow-dark);
-  background-image:
-    repeating-linear-gradient(
-      to bottom,
-      #1a362a 0px,
-      #1a362a 120px,
-      #183123 120px,
-      #183123 240px,
-      #14291b 240px,
-      #14291b 360px
-    );
+  background-color: #12261b;
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 14px;
   line-height: 1.45;
   overflow-x: hidden;
+}
+
+#forestBgCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 img,
@@ -385,6 +386,8 @@ select:focus-visible {
 
 /* ---------------- Screen Shell ---------------- */
 .screen {
+  position: relative;
+  z-index: 1;
   width: 100%;
   min-height: 100vh;
 }
@@ -758,7 +761,7 @@ select:focus-visible {
 
 #worldCanvas {
   width: 100%;
-  height: 236px;
+  height: 210px;
   display: block;
   border: 3px solid var(--ink);
   background: #3c85cf;
@@ -767,7 +770,7 @@ select:focus-visible {
 
 @media (max-height: 680px) and (min-width: 761px) {
   #worldCanvas {
-    height: 188px;
+    height: 176px;
   }
 }
 
@@ -805,7 +808,7 @@ select:focus-visible {
 
 .trail-actions-card {
   display: grid;
-  gap: 10px;
+  gap: 8px;
   text-align: center;
 }
 
@@ -846,9 +849,9 @@ select:focus-visible {
 }
 
 .shutter-btn {
-  min-height: 76px;
-  padding: 10px 14px;
-  font-size: 18px;
+  min-height: 60px;
+  padding: 8px 14px;
+  font-size: 17px;
 }
 
 .scan-box {
@@ -881,6 +884,66 @@ select:focus-visible {
   font-size: 11px;
   font-weight: 700;
   color: var(--ink);
+}
+
+/* ---------------- Focus Grove Concentration Panel ---------------- */
+.focus-grove-box {
+  display: grid;
+  gap: 8px;
+}
+
+.focus-species-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.focus-species-btn {
+  background: var(--parchment-inset);
+  border: 3px solid var(--wood-dark);
+  padding: 6px 4px;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  font-family: var(--font-hud);
+  font-size: 9px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.focus-species-btn.sel {
+  background: var(--meadow-dark);
+  color: var(--parchment-light);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 2px #9e6234, 0 0 0 2px var(--ink);
+}
+
+.focus-dur-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.focus-stage-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--parchment-inset);
+  border: 3px solid var(--wood-dark);
+}
+
+.focus-timer-big {
+  font-family: var(--font-hud);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--meadow-dark);
+}
+
+.focus-actions {
+  display: flex;
+  gap: 8px;
 }
 
 .el-row {

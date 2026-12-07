@@ -1,4 +1,4 @@
-const CACHE_NAME = 'verdant-knight-shell-v5';
+const CACHE_NAME = 'verdant-knight-shell-v6';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const SHELL_ASSETS = [
   './fonts/silkscreen-bold.woff2',
   './fonts/jakarta.woff2',
   './art/px-title-valley.png',
+  './art/px-forest-canopy.png',
   './art/px-glade-day.png',
   './art/px-glade-night.png',
   './art/px-portrait-oak.png',

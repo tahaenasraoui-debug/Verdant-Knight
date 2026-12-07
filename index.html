@@ -12,6 +12,7 @@
 <title>The Verdant Knight: Chronicles of the Realm</title>
 </head>
 <body>
+<canvas id="forestBgCanvas" aria-hidden="true"></canvas>
 <canvas id="fx" aria-hidden="true"></canvas>
 <div id="toastWrap" aria-live="polite" aria-atomic="true"></div>
 
@@ -123,35 +124,45 @@
   <!-- TAB 1: TRAIL & DAILY BOUNTIES -->
   <div class="tab-page" id="tab-trail" role="tabpanel" aria-labelledby="tabBtn-trail">
     <div class="trail-split">
-      <div class="wood-panel trail-actions-card">
-        <div class="status-row">
-          <div class="hud-chip" id="aiStatusChip">Checking Vision AI</div>
-          <div class="hud-chip hud-font" id="streakChip">Streak 0x</div>
-        </div>
-
-        <button type="button" class="px-btn green block shutter-btn" id="harvestBtn" aria-label="Harvest specimen with camera">
-          <img class="px-ico lg" id="icoCamMain" alt="">
-          <span>Harvest Specimen (+25% XP)</span>
-        </button>
-        <input type="file" id="fileInput" accept="image/*" capture="environment" class="sr-file">
-
-        <div id="scanZone" class="scan-box hidden" aria-live="polite">
-          <span id="scanText">Analyzing specimen</span><span id="scanDots">...</span>
-        </div>
-
-        <button type="button" class="px-btn wood block" id="btnForage">
-          <img class="px-ico" id="icoForageMain" alt="">
-          <span id="forageLabel">Camp Forage (3/3 Left)</span>
-        </button>
-
-        <div class="muted-note" id="trailBuffNote">Photograph real nature specimens to stack your Variety Streak and fill your Botanical Satchel.</div>
-
-        <div>
-          <div class="panel-head" style="margin-top:4px; margin-bottom:6px; padding-bottom:4px;">
-            <span class="pixel-h" style="font-size:14px;">Botanical Satchel</span>
-            <span class="muted-note hud-font" style="font-size:10px;" id="satchelCapNote">Max 5 per pouch</span>
+      <div style="display:grid; gap:10px; align-content:start;">
+        <div class="wood-panel trail-actions-card">
+          <div class="status-row">
+            <div class="hud-chip" id="aiStatusChip">Checking Vision AI</div>
+            <div class="hud-chip hud-font" id="streakChip">Streak 0x</div>
           </div>
-          <div class="satchel-row" id="satchelRow"></div>
+
+          <button type="button" class="px-btn green block shutter-btn" id="harvestBtn" aria-label="Harvest specimen with camera">
+            <img class="px-ico lg" id="icoCamMain" alt="">
+            <span>Harvest Specimen (+25% XP)</span>
+          </button>
+          <input type="file" id="fileInput" accept="image/*" capture="environment" class="sr-file">
+
+          <div id="scanZone" class="scan-box hidden" aria-live="polite">
+            <span id="scanText">Analyzing specimen</span><span id="scanDots">...</span>
+          </div>
+
+          <button type="button" class="px-btn wood block" id="btnForage">
+            <img class="px-ico" id="icoForageMain" alt="">
+            <span id="forageLabel">Camp Forage (3/3 Left)</span>
+          </button>
+
+          <div class="muted-note" id="trailBuffNote">Photograph real nature specimens to stack your Variety Streak and fill your Botanical Satchel.</div>
+
+          <div>
+            <div class="panel-head" style="margin-top:4px; margin-bottom:6px; padding-bottom:4px;">
+              <span class="pixel-h" style="font-size:14px;">Botanical Satchel</span>
+              <span class="muted-note hud-font" style="font-size:10px;" id="satchelCapNote">Max 5 per pouch</span>
+            </div>
+            <div class="satchel-row" id="satchelRow"></div>
+          </div>
+        </div>
+
+        <div class="wood-panel" id="focusGroveCard">
+          <div class="panel-head">
+            <h3 class="pixel-h" style="font-size:1.1rem;">Focus Grove</h3>
+            <span class="hud-font muted-note" id="focusSummaryLabel">0 Trees · 0m</span>
+          </div>
+          <div id="focusGroveBody" class="focus-grove-box"></div>
         </div>
       </div>
 
@@ -390,6 +401,14 @@ import {
   useTrailElixir,
   setGearPerk,
   getSanctuaryProgress,
+  FOCUS_DURATIONS,
+  FOREST_SPECIES,
+  ensureForestState,
+  startFocusSession,
+  getFocusProgress,
+  completeFocusSession,
+  abandonFocusSession,
+  getLivingForestLayout,
   getClaimableQuestCount,
   getReadyTrialCount,
   getClaimableBountyCount,
@@ -412,7 +431,7 @@ import {
   renderKnightCanvas,
   renderChronicleCardCanvas,
 } from './pixel-art.js';
-import { createWorldRenderer } from './pixel-world.js';
+import { createWorldRenderer, createForestBackdropRenderer } from './pixel-world.js';
 
 /* ---------------- Service Worker Registration ---------------- */
 if ('serviceWorker' in navigator) {
@@ -530,6 +549,9 @@ let codexFilter = 'all';
 let heroViewMode = 'portrait';   // 'portrait' | 'knight'
 let activeBattle = null;
 let lastFocusedEl = null;
+let selectedFocusSpecies = 'oak_tree';
+let selectedFocusMin = 25;
+let focusTickerId = null;
 const activeTimers = new Set();
 
 function scheduleTimer(fn, ms) {
@@ -544,6 +566,10 @@ function scheduleTimer(fn, ms) {
 function clearAllTimers() {
   for (const id of activeTimers) clearTimeout(id);
   activeTimers.clear();
+  if (focusTickerId) {
+    clearInterval(focusTickerId);
+    focusTickerId = null;
+  }
 }
 
 function handleSaveNotice(notice) {
@@ -652,6 +678,7 @@ const totalLevel = () => calcTotalLevel(S);
 const heroTitle = () => calcHeroTitle(S);
 
 /* ---------------- Live World Renderers ---------------- */
+const forestBgRenderer = createForestBackdropRenderer($('forestBgCanvas'));
 const titleRenderer = createWorldRenderer($('titleCanvas'));
 const worldRenderer = createWorldRenderer($('worldCanvas'), {
   onKnightClick() {
@@ -734,21 +761,27 @@ function show(id) {
   $(id).classList.remove('hidden');
   if (id === 'scr-title') {
     worldRenderer.stop();
+    forestBgRenderer.stop();
     titleRenderer.setMode('title', null);
     titleRenderer.start();
   } else if (id === 'scr-game') {
     titleRenderer.stop();
+    forestBgRenderer.setState(S);
+    forestBgRenderer.start();
     syncWorldViewport();
     worldRenderer.start();
   } else {
     titleRenderer.stop();
     worldRenderer.stop();
+    forestBgRenderer.setState(S);
+    forestBgRenderer.start();
   }
   window.scrollTo(0, 0);
 }
 
 function syncWorldViewport() {
   if (!S) return;
+  forestBgRenderer.setState(S);
   const inBattleView = activeTab === 'wilds' && Boolean(activeBattle);
   if (inBattleView) {
     worldRenderer.setMode('battle', S, activeBattle);
@@ -1209,7 +1242,8 @@ function renderTrail() {
     satRow.appendChild(slot);
   });
 
-  // Daily Bounties
+  // Focus Grove & Daily Bounties
+  renderFocusGrove();
   $('bountyDateLabel').textContent = dateKey;
   const bList = $('bountyList');
   bList.innerHTML = '';
@@ -1276,6 +1310,169 @@ function renderTrail() {
       <div class="hud-font" style="font-size:9.5px;text-align:right;color:var(--ink-muted);">${st.xp}/${next}<br>${nextReq ? `T at Lv ${nextReq}` : 'Max Tier'}</div>`;
     wrap.appendChild(row);
   });
+}
+
+const FOCUS_STAGE_LABELS = ['Seed Mound', 'Tiny Sprout', 'Young Sapling', 'Blooming Tree'];
+
+function formatCountdown(ms) {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function stopFocusTicker() {
+  if (focusTickerId) {
+    clearInterval(focusTickerId);
+    focusTickerId = null;
+  }
+}
+
+function startFocusTicker() {
+  if (focusTickerId) return;
+  focusTickerId = setInterval(() => {
+    if (!S || activeTab !== 'trail') {
+      stopFocusTicker();
+      return;
+    }
+    const prog = getFocusProgress(S);
+    if (!prog.active) {
+      stopFocusTicker();
+      return;
+    }
+    renderFocusGrove();
+    forestBgRenderer.setState(S);
+  }, 1000);
+}
+
+function renderFocusGrove() {
+  if (!S) return;
+  ensureForestState(S);
+  const layout = getLivingForestLayout(S);
+  const prog = getFocusProgress(S);
+  const summaryEl = $('focusSummaryLabel');
+  if (summaryEl) {
+    const snagTxt = layout.witheredCount > 0 ? ` · ${layout.witheredCount} Snag` : '';
+    summaryEl.textContent = `${layout.thrivingCount} Trees · ${layout.totalMinutes}m${snagTxt}`;
+  }
+
+  const body = $('focusGroveBody');
+  if (!body) return;
+  body.innerHTML = '';
+
+  if (prog.active) {
+    stopFocusTicker();
+    const sp = FOREST_SPECIES[prog.speciesId] || FOREST_SPECIES.oak_tree;
+    const elMeta = ELEMENTS[sp.el];
+    const readyTxt = prog.ready ? 'Ready to harvest!' : `Growing in Glade (${prog.pct}%)`;
+
+    body.innerHTML = `<div class="focus-stage-row">
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;font-weight:700;">${pxImg(sp.icon, 'sm')} <span>${esc(sp.name)}</span></div>
+          <div class="hud-font" style="font-size:10px;color:${elMeta.color};margin-top:2px;">Stage ${prog.stage + 1}/4: ${FOCUS_STAGE_LABELS[prog.stage]}</div>
+        </div>
+        <div class="focus-timer-big">${prog.ready ? 'READY' : formatCountdown(prog.remainingMs)}</div>
+      </div>
+      <div class="px-bar" style="--bar-c:${sp.leafColor};"><i style="width:${prog.pct}%"></i></div>
+      <div class="muted-note" style="font-size:11.5px;">${readyTxt}. Harvesting grants +${20 + prog.durationMin * 2} ${elMeta.stat} XP &amp; +1 Pouch.</div>
+      <div class="focus-actions">
+        <button type="button" class="px-btn small ${prog.ready ? 'gold' : 'green'}" id="btnFocusComplete" style="flex:1;" ${prog.ready ? '' : 'disabled'}>Harvest Tree</button>
+        <button type="button" class="px-btn small ghost" id="btnFocusAbandon">Give Up</button>
+      </div>`;
+
+    $('btnFocusComplete').addEventListener('click', () => {
+      const res = completeFocusSession(S, Date.now(), getLocalDateKey());
+      if (!res.ok) return;
+      stopFocusTicker();
+      save();
+      sfx.win();
+      burstAtEl($('focusGroveCard'), ['#ffe27a', '#4cab42'], 34);
+      toast(`${FOREST_SPECIES[res.tree.speciesId].name} Rooted`, `+${res.xpAmount} ${ELEMENTS[res.elKey].stat} XP & planted in your Living Forest!`);
+      renderActiveView();
+    });
+
+    $('btnFocusAbandon').addEventListener('click', () => {
+      sfx.click();
+      openConfirmModal({
+        title: 'Abandon Focus Sapling?',
+        message: 'Leaving early withers your sapling into a barren forest snag with no XP.',
+        confirmLabel: 'Uproot & Leave',
+        danger: true,
+        onConfirm: () => {
+          stopFocusTicker();
+          abandonFocusSession(S, Date.now(), getLocalDateKey());
+          save();
+          toast('Sapling Withered', 'A dry snag was added to your forest edge.');
+          renderActiveView();
+        },
+      });
+    });
+
+    if (!prog.ready) startFocusTicker();
+    return;
+  }
+
+  stopFocusTicker();
+  const spList = Object.values(FOREST_SPECIES);
+  const chosenSp = FOREST_SPECIES[selectedFocusSpecies] || FOREST_SPECIES.oak_tree;
+  const spGrid = document.createElement('div');
+  spGrid.className = 'focus-species-grid';
+  spList.forEach((sp) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'focus-species-btn' + (selectedFocusSpecies === sp.id ? ' sel' : '');
+    btn.setAttribute('aria-pressed', String(selectedFocusSpecies === sp.id));
+    btn.title = `${sp.name} (+${ELEMENTS[sp.el].stat})`;
+    btn.innerHTML = `${pxImg(sp.icon, '')}<span>${esc(ELEMENTS[sp.el].stat)}</span>`;
+    btn.addEventListener('click', () => {
+      sfx.click();
+      selectedFocusSpecies = sp.id;
+      renderFocusGrove();
+    });
+    spGrid.appendChild(btn);
+  });
+
+  const durRow = document.createElement('div');
+  durRow.className = 'focus-dur-row';
+  FOCUS_DURATIONS.forEach((mins) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'seg-btn' + (selectedFocusMin === mins ? ' sel' : '');
+    btn.setAttribute('aria-pressed', String(selectedFocusMin === mins));
+    btn.textContent = `${mins}m`;
+    btn.addEventListener('click', () => {
+      sfx.click();
+      selectedFocusMin = mins;
+      renderFocusGrove();
+    });
+    durRow.appendChild(btn);
+  });
+
+  const note = document.createElement('div');
+  note.className = 'muted-note';
+  note.style.fontSize = '11.5px';
+  note.textContent = `${chosenSp.name}: +${20 + selectedFocusMin * 2} ${ELEMENTS[chosenSp.el].stat} XP + 1 Pouch when rooted.`;
+
+  const startBtn = document.createElement('button');
+  startBtn.type = 'button';
+  startBtn.className = 'px-btn green block';
+  startBtn.id = 'btnFocusStart';
+  startBtn.textContent = `Plant ${chosenSp.name} (${selectedFocusMin}m Focus)`;
+  startBtn.addEventListener('click', () => {
+    const res = startFocusSession(S, { speciesId: selectedFocusSpecies, durationMin: selectedFocusMin });
+    if (!res.ok) return;
+    save();
+    sfx.brew();
+    forestBgRenderer.setState(S);
+    worldRenderer.updateData(S, activeBattle);
+    toast('Sapling Planted', `${chosenSp.name} is growing in your Glade & Living Forest.`);
+    renderFocusGrove();
+  });
+
+  body.appendChild(spGrid);
+  body.appendChild(durRow);
+  body.appendChild(note);
+  body.appendChild(startBtn);
 }
 
 /* ---------------- TAB 2: WILDS (PLAYABLE EXPEDITIONS & QUESTS) ---------------- */
