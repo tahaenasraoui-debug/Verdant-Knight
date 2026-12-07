@@ -604,6 +604,19 @@ export function defaultForest() {
   };
 }
 
+export function defaultRpgState() {
+  return {
+    shards: 25,
+    bladeRank: 0,
+    charmsOwned: ['wayward_compass'],
+    charmsEquipped: ['wayward_compass'],
+    loreUnlocked: ['tab_01'],
+    npcProgress: { alden: 0, veyra: 0, orin: 0 },
+    epilogueOath: null,
+    delvesCleared: 0,
+  };
+}
+
 function ensureDailyView(state, dateKey) {
   if (!state?.daily || state.daily.date !== dateKey) {
     return defaultDaily(dateKey);
@@ -656,6 +669,7 @@ export function freshState(draft, dateKey = getLocalDateKey()) {
     calendar: defaultCalendar(),
     daily: defaultDaily(dateKey),
     forest: defaultForest(),
+    rpg: defaultRpgState(),
     questsClaimed: [],
     trialsCompleted: [],
     streak: defaultStreak(),
@@ -874,6 +888,25 @@ export function validateSaveData(data) {
       if (!Number.isInteger(tr.slot) || tr.slot < 0) return null;
     }
     if (!Number.isInteger(f.totalFocusMinutes) || f.totalFocusMinutes < 0) return null;
+  }
+
+  if (data.rpg === undefined) {
+    data.rpg = defaultRpgState();
+  } else {
+    if (!isPlainObject(data.rpg)) return null;
+    const r = data.rpg;
+    if (!Number.isInteger(r.shards) || r.shards < 0) return null;
+    if (!Number.isInteger(r.bladeRank) || r.bladeRank < 0 || r.bladeRank > 4) return null;
+    if (!Array.isArray(r.charmsOwned) || !r.charmsOwned.every((id) => typeof id === 'string' && id)) return null;
+    if (!Array.isArray(r.charmsEquipped) || !r.charmsEquipped.every((id) => typeof id === 'string' && id)) return null;
+    if (!Array.isArray(r.loreUnlocked) || !r.loreUnlocked.every((id) => typeof id === 'string' && id)) return null;
+    if (!isPlainObject(r.npcProgress)) return null;
+    for (const k of ['alden', 'veyra', 'orin']) {
+      const v = r.npcProgress[k];
+      if (v !== undefined && (!Number.isInteger(v) || v < 0)) return null;
+    }
+    if (r.epilogueOath !== null && (typeof r.epilogueOath !== 'string' || !r.epilogueOath)) return null;
+    if (!Number.isInteger(r.delvesCleared) || r.delvesCleared < 0) return null;
   }
 
   if (!isPlainObject(data.stats)) return null;

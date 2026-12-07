@@ -1,9 +1,10 @@
-const CACHE_NAME = 'verdant-knight-shell-v6';
+const CACHE_NAME = 'verdant-knight-shell-v7';
 const SHELL_ASSETS = [
   './',
   './index.html',
   './styles.css',
   './game-logic.js',
+  './rpg-lore.js',
   './expedition-logic.js',
   './pixel-art.js',
   './pixel-world.js',
@@ -34,6 +35,9 @@ const SHELL_ASSETS = [
   './art/px-boss-moth.png',
   './art/px-boss-spore.png',
   './art/px-boss-stag.png',
+  './art/px-npc-alden.png',
+  './art/px-npc-veyra.png',
+  './art/px-npc-orin.png',
 ];
 
 self.addEventListener('install', (event) => {
