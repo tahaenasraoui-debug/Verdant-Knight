@@ -21,8 +21,9 @@ import {
   BLADE_RANKS,
   addShards,
   ensureRpgState,
+  getActiveSynergies,
+  getEffectiveEquippedCharms,
   getRegionById,
-  hasCharm,
   unlockCharm,
   unlockLoreTablet,
 } from './rpg-lore.js';
@@ -35,6 +36,7 @@ export const EXPEDITIONS = [
     bossTitle: 'Bramble-Back Predator',
     sprite: 'art/px-boss-briar.png',
     biome: 'briar',
+    arenaBg: 'art/px-arena-briar.png',
     elements: ['leaf', 'bark'],
     recommendedPower: 42,
     hp: 90,
@@ -46,6 +48,12 @@ export const EXPEDITIONS = [
       { key: 'coil', label: 'Bramble Coils', kind: 'guard', guard: 8, thorns: 1 },
       { key: 'pounce', label: 'Savage Pounce', kind: 'heavy', mult: 1.4 },
     ],
+    phase2: {
+      bark: 'The Briar Thornhound bares silver-green fangs in the mist!',
+      auraColor: '#4cab42',
+      atkBoost: 3,
+      intent: { key: 'frenzy', label: 'Briar Frenzy', kind: 'heavy', mult: 1.55 },
+    },
   },
   {
     id: 't_granite',
@@ -54,6 +62,7 @@ export const EXPEDITIONS = [
     bossTitle: 'Ruin Threshold Keeper',
     sprite: 'art/px-boss-golem.png',
     biome: 'granite',
+    arenaBg: 'art/px-arena-granite.png',
     elements: ['stone', 'fungus'],
     recommendedPower: 54,
     hp: 130,
@@ -65,6 +74,12 @@ export const EXPEDITIONS = [
       { key: 'fortify', label: 'Stone Fortify', kind: 'guard', guard: 12, thorns: 1 },
       { key: 'tremor', label: 'Tremor Crush', kind: 'heavy', mult: 1.45, weaken: 1 },
     ],
+    phase2: {
+      bark: 'Runes flare hot along the Golem’s granite chest!',
+      auraColor: '#f79229',
+      atkBoost: 4,
+      intent: { key: 'avalanche', label: 'Quarry Shatter', kind: 'heavy', mult: 1.6, weaken: 2 },
+    },
   },
   {
     id: 't_glade',
@@ -73,6 +88,7 @@ export const EXPEDITIONS = [
     bossTitle: 'Dusk-Wing Illusionist',
     sprite: 'art/px-boss-moth.png',
     biome: 'glade',
+    arenaBg: 'art/px-arena-glade.png',
     elements: ['bloom', 'leaf'],
     recommendedPower: 66,
     hp: 165,
@@ -84,6 +100,12 @@ export const EXPEDITIONS = [
       { key: 'dust', label: 'Moon Dust', kind: 'afflict', mult: 0.7, weaken: 2 },
       { key: 'scythe', label: 'Crescent Scythe', kind: 'heavy', mult: 1.4 },
     ],
+    phase2: {
+      bark: 'The Moonlit Moth Wraith scatters blinding lunar dust!',
+      auraColor: '#c7a4ff',
+      atkBoost: 4,
+      intent: { key: 'eclipse', label: 'Lunar Radiance', kind: 'afflict', mult: 1.15, weaken: 2 },
+    },
   },
   {
     id: 't_hollow',
@@ -92,6 +114,7 @@ export const EXPEDITIONS = [
     bossTitle: 'Mycelial Depth-Serpent',
     sprite: 'art/px-boss-spore.png',
     biome: 'hollow',
+    arenaBg: 'art/px-arena-hollow.png',
     elements: ['fungus', 'bark'],
     recommendedPower: 78,
     hp: 210,
@@ -103,6 +126,12 @@ export const EXPEDITIONS = [
       { key: 'miasma', label: 'Toxic Bloom', kind: 'afflict', mult: 0.65, poison: 3 },
       { key: 'coil', label: 'Mycelial Coil', kind: 'guard', guard: 15, thorns: 2 },
     ],
+    phase2: {
+      bark: 'Bioluminescent spores erupt around the Sporecap Wyrm!',
+      auraColor: '#50e3c2',
+      atkBoost: 5,
+      intent: { key: 'blightstorm', label: 'Abyssal Blight', kind: 'afflict', mult: 1.1, poison: 4 },
+    },
   },
   {
     id: 't_crown',
@@ -111,6 +140,7 @@ export const EXPEDITIONS = [
     bossTitle: 'Sovereign of the Canopy',
     sprite: 'art/px-boss-stag.png',
     biome: 'crown',
+    arenaBg: 'art/px-arena-crown.png',
     elements: [...EL_KEYS],
     recommendedPower: 210,
     hp: 270,
@@ -122,6 +152,12 @@ export const EXPEDITIONS = [
       { key: 'ward', label: 'Grove Ward', kind: 'guard', guard: 18, thorns: 2 },
       { key: 'verdict', label: 'Elder Verdict', kind: 'heavy', mult: 1.45, poison: 2 },
     ],
+    phase2: {
+      bark: 'The Sovereign’s antlers ignite with dawn-gold majesty!',
+      auraColor: '#ffe27a',
+      atkBoost: 6,
+      intent: { key: 'crownfall', label: 'Sovereign Judgment', kind: 'heavy', mult: 1.65, poison: 3 },
+    },
   },
 ];
 
@@ -149,6 +185,7 @@ export function createDailyHuntExpedition(state, dateKey = getLocalDateKey()) {
     bossTitle: `Wildwood Roving Foe (${featuredEl.toUpperCase()} Bounties)`,
     sprite: base.sprite,
     biome: 'daily',
+    arenaBg: base.arenaBg,
     featuredEl,
     elements: [featuredEl],
     recommendedPower: Math.round(tl * 10),
@@ -168,12 +205,18 @@ export function getExpeditionDef(state, expeditionId, dateKey = getLocalDateKey(
   return EXPEDITIONS.find((e) => e.id === expeditionId) || null;
 }
 
-export function computePlayerMaxHP(state) {
-  return 60 + statOf(state, 'bark') * 2 + statOf(state, 'fungus') * 2 + (hasCharm(state, 'stalwart_shell') ? 18 : 0);
+export function computePlayerMaxHP(state, activeCharms = null) {
+  const charms = Array.isArray(activeCharms) ? activeCharms : getEffectiveEquippedCharms(state, null);
+  return 60 + statOf(state, 'bark') * 2 + statOf(state, 'fungus') * 2 + (charms.includes('stalwart_shell') ? 18 : 0);
 }
 
 function hasPerk(state, elKey, perkKey) {
   return unlockedTier(state.elements[elKey].level) >= 1 && state?.gearPerks?.[elKey] === perkKey;
+}
+
+function battleHasCharm(battle, state, charmId) {
+  if (Array.isArray(battle?.activeCharms)) return battle.activeCharms.includes(charmId);
+  return getEffectiveEquippedCharms(state, null).includes(charmId);
 }
 
 function pickNextIntent(expedition, turn, rng) {
@@ -192,48 +235,76 @@ function pickNextIntent(expedition, turn, rng) {
   return { ...template, preview };
 }
 
+function resolveBattleSetup(state, opts = {}) {
+  const r = ensureRpgState(state);
+  const bindings = Array.isArray(opts.bindings) ? [...opts.bindings] : [];
+  const notchCap = bindings.includes('three_notches') ? 3 : null;
+  const activeCharms = getEffectiveEquippedCharms(state, notchCap);
+  const hasC = (charmId) => activeCharms.includes(charmId);
+  const synergies = getActiveSynergies(state, activeCharms).map((sy) => sy.id);
+  const blade = BLADE_RANKS[r?.bladeRank || 0] || BLADE_RANKS[0];
+  const maxHp = computePlayerMaxHP(state, activeCharms);
+  const startHp = Number.isFinite(opts.carryHp) ? clamp(Math.round(opts.carryHp), 1, maxHp) : maxHp;
+  const startThorns =
+    (hasPerk(state, 'bark', 'bramble') ? 3 : 0) +
+    (hasC('thorns_bough') ? 3 : 0) +
+    (synergies.includes('iron_bramble') ? 2 : 0);
+  const startGuard =
+    (hasPerk(state, 'bark', 'bramble') ? 4 : 0) +
+    (hasC('stalwart_shell') ? 4 : 0) +
+    (synergies.includes('iron_bramble') ? 4 : 0);
+  const baseSoul =
+    (Number.isFinite(opts.startSoul) ? opts.startSoul : 0) +
+    (hasC('soul_catcher') ? 1 : 0) +
+    (hasC('kingsoul_sprout') ? 1 : 0);
+  return { bindings, activeCharms, synergies, blade, maxHp, startHp, startThorns, startGuard, baseSoul };
+}
+
 export function createBattleState(state, expeditionId, dateKey = getLocalDateKey(), rng = Math.random, opts = {}) {
   const exp = getExpeditionDef(state, expeditionId, dateKey);
   if (!exp) return null;
 
-  const r = ensureRpgState(state);
-  const blade = BLADE_RANKS[r?.bladeRank || 0] || BLADE_RANKS[0];
-  const maxHp = computePlayerMaxHP(state);
-  const startHp = Number.isFinite(opts.carryHp) ? clamp(Math.round(opts.carryHp), 1, maxHp) : maxHp;
+  const setup = resolveBattleSetup(state, opts);
   const trialDef = TRIALS.find((t) => t.id === expeditionId);
   const powerInfo = trialDef ? evaluateTrial(state, trialDef) : null;
-  const startThorns = (hasPerk(state, 'bark', 'bramble') ? 3 : 0) + (hasCharm(state, 'thorns_bough') ? 3 : 0);
-  const startGuard = (hasPerk(state, 'bark', 'bramble') ? 4 : 0) + (hasCharm(state, 'stalwart_shell') ? 4 : 0);
-  const baseSoul =
-    (Number.isFinite(opts.startSoul) ? opts.startSoul : 0) +
-    (hasCharm(state, 'soul_catcher') ? 1 : 0) +
-    (hasCharm(state, 'kingsoul_sprout') ? 1 : 0);
+  const ascended = setup.bindings.includes('ascended');
+  const bossHp = ascended ? Math.round(exp.hp * 1.35) : exp.hp;
+  const bossAtk = ascended ? Math.round(exp.atk * 1.2) : exp.atk;
+  const intents = exp.intents.map((it) => ({ ...it }));
 
   return {
     expeditionId: exp.id,
     isDaily: Boolean(exp.isDaily),
     isSkirmish: false,
-    name: exp.name,
+    isPantheon: Boolean(opts.isPantheon),
+    pantheonStage: opts.pantheonStage || null,
+    bindings: setup.bindings,
+    activeCharms: setup.activeCharms,
+    activeSynergies: setup.synergies,
+    name: opts.isPantheon ? `Pantheon IV: ${exp.bossName}` : exp.name,
     bossName: exp.bossName,
-    bossTitle: exp.bossTitle,
+    bossTitle: ascended ? `${exp.bossTitle} (Ascended)` : exp.bossTitle,
     sprite: exp.sprite,
     biome: exp.biome,
+    arenaBg: exp.arenaBg || null,
+    phase2: exp.phase2 || null,
+    phase2Triggered: false,
     featuredEl: exp.featuredEl || exp.elements[0],
     rewardPoints: exp.rewardPoints,
     rewardXp: exp.rewardXp || 0,
     seal: exp.seal,
     recommendedPower: exp.recommendedPower,
     playerPower: powerInfo ? powerInfo.power : Math.round(totalLevel(state) * 10),
-    bladeRank: blade.rank,
-    bladeName: blade.name,
+    bladeRank: setup.blade.rank,
+    bladeName: setup.blade.name,
     turn: 1,
     status: 'fighting',
     player: {
-      hp: startHp,
-      maxHp,
-      guard: startGuard,
-      thorns: startThorns,
-      soul: clamp(baseSoul, 0, 6),
+      hp: setup.startHp,
+      maxHp: setup.maxHp,
+      guard: setup.startGuard,
+      thorns: setup.startThorns,
+      soul: clamp(setup.baseSoul, 0, 6),
       maxSoul: 6,
       evade: false,
       focus: false,
@@ -241,19 +312,23 @@ export function createBattleState(state, expeditionId, dateKey = getLocalDateKey
       weaken: 0,
     },
     boss: {
-      hp: exp.hp,
-      maxHp: exp.hp,
-      atk: exp.atk,
+      hp: bossHp,
+      maxHp: bossHp,
+      atk: bossAtk,
       guard: 0,
       thorns: 0,
       poison: 0,
       weaken: 0,
     },
-    intents: exp.intents,
-    intent: pickNextIntent(exp, 1, rng),
+    intents,
+    intent: pickNextIntent({ atk: bossAtk, intents }, 1, rng),
     log: [
-      `Encountered ${exp.bossName}!`,
-      startThorns ? `Your thorns crest (+${startThorns} Thorns).` : 'Read the boss intent and choose your stance.',
+      `Encountered ${exp.bossName}${ascended ? ' (Ascended)' : ''}!`,
+      setup.synergies.length
+        ? `Charm Synergy active: ${setup.synergies.join(', ')}!`
+        : setup.startThorns
+        ? `Your thorns crest (+${setup.startThorns} Thorns).`
+        : 'Read the boss intent and choose your stance.',
     ],
     rewardsClaimed: false,
   };
@@ -264,26 +339,25 @@ export function createSkirmishBattleState(state, regionId, opts = {}, rng = Math
   if (!reg?.skirmish) return null;
 
   const sk = reg.skirmish;
-  const r = ensureRpgState(state);
-  const blade = BLADE_RANKS[r?.bladeRank || 0] || BLADE_RANKS[0];
-  const maxHp = computePlayerMaxHP(state);
-  const startHp = Number.isFinite(opts.carryHp) ? clamp(Math.round(opts.carryHp), 1, maxHp) : maxHp;
-  const startThorns = (hasPerk(state, 'bark', 'bramble') ? 3 : 0) + (hasCharm(state, 'thorns_bough') ? 3 : 0);
-  const startGuard = (hasPerk(state, 'bark', 'bramble') ? 4 : 0) + (hasCharm(state, 'stalwart_shell') ? 4 : 0);
-  const baseSoul =
-    (Number.isFinite(opts.startSoul) ? opts.startSoul : 0) +
-    (hasCharm(state, 'soul_catcher') ? 1 : 0) +
-    (hasCharm(state, 'kingsoul_sprout') ? 1 : 0);
+  const setup = resolveBattleSetup(state, opts);
+  const intents = sk.intents.map((it) => ({ ...it }));
 
   return {
     expeditionId: reg.id,
     isDaily: false,
     isSkirmish: true,
+    isPantheon: false,
+    bindings: setup.bindings,
+    activeCharms: setup.activeCharms,
+    activeSynergies: setup.synergies,
     name: `${reg.name} (Vanguard)`,
     bossName: sk.name,
     bossTitle: sk.title,
     sprite: sk.sprite,
     biome: sk.biome,
+    arenaBg: sk.arenaBg || reg.arenaBg || null,
+    phase2: null,
+    phase2Triggered: false,
     featuredEl: sk.featuredEl || 'bark',
     rewardPoints: 0,
     rewardXp: 15,
@@ -291,16 +365,16 @@ export function createSkirmishBattleState(state, regionId, opts = {}, rng = Math
     seal: null,
     recommendedPower: reg.recommendedPower,
     playerPower: Math.round(totalLevel(state) * 10),
-    bladeRank: blade.rank,
-    bladeName: blade.name,
+    bladeRank: setup.blade.rank,
+    bladeName: setup.blade.name,
     turn: 1,
     status: 'fighting',
     player: {
-      hp: startHp,
-      maxHp,
-      guard: startGuard,
-      thorns: startThorns,
-      soul: clamp(baseSoul, 0, 6),
+      hp: setup.startHp,
+      maxHp: setup.maxHp,
+      guard: setup.startGuard,
+      thorns: setup.startThorns,
+      soul: clamp(setup.baseSoul, 0, 6),
       maxSoul: 6,
       evade: false,
       focus: false,
@@ -316,8 +390,8 @@ export function createSkirmishBattleState(state, regionId, opts = {}, rng = Math
       poison: 0,
       weaken: 0,
     },
-    intents: sk.intents,
-    intent: pickNextIntent({ atk: sk.atk, intents: sk.intents }, 1, rng),
+    intents,
+    intent: pickNextIntent({ atk: sk.atk, intents }, 1, rng),
     log: [
       `Ambushed along the road by ${sk.name}!`,
       'Clear this vanguard to reach the Wayfarer Bench.',
@@ -334,6 +408,33 @@ function dealDamageToTarget(target, rawDmg) {
   return { absorbed, hpDmg, total: rawDmg };
 }
 
+function formatIntentPreview(template, atk) {
+  if (template.kind === 'guard') {
+    return `${template.label} (+${template.guard} Guard)`;
+  }
+  if (template.kind === 'afflict') {
+    return `${template.label} (${Math.round(atk * (template.mult || 0.7))} dmg + status)`;
+  }
+  return `${template.label} (${Math.round(atk * (template.mult || 1))} dmg)`;
+}
+
+function maybeTriggerPhase2(battle, events) {
+  const b = battle?.boss;
+  if (!battle || !b || battle.isSkirmish || battle.isDaily || !battle.phase2 || battle.phase2Triggered) {
+    return false;
+  }
+  if (b.hp <= 0 || b.hp > Math.floor(b.maxHp * 0.5)) return false;
+  battle.phase2Triggered = true;
+  b.atk += battle.phase2.atkBoost || 3;
+  if (battle.phase2.intent) {
+    battle.intents.push({ ...battle.phase2.intent });
+    battle._queuedPhase2Intent = { ...battle.phase2.intent };
+  }
+  events.push({ kind: 'phase2', text: battle.phase2.bark, auraColor: battle.phase2.auraColor });
+  battle.log.push(`PHASE II: ${battle.phase2.bark}`);
+  return true;
+}
+
 export function executePlayerAction(battle, state, action, rng = Math.random) {
   if (!battle || battle.status !== 'fighting') {
     return { battle, events: [] };
@@ -344,15 +445,21 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   const b = battle.boss;
   let swiftAction = false;
 
+  const hasC = (charmId) => battleHasCharm(battle, state, charmId);
+  const synergies = Array.isArray(battle.activeSynergies) ? battle.activeSynergies : [];
   const powerMult = (p.focus ? 1.65 : 1) * (p.weaken > 0 ? 0.78 : 1);
   const bladeBonus = BLADE_RANKS[state?.rpg?.bladeRank || 0]?.atkBonus || 0;
-  const bossMult = !battle.isSkirmish && !battle.isDaily && hasCharm(state, 'pale_ring') ? 1.25 : 1;
+  const bossMult = !battle.isSkirmish && !battle.isDaily && hasC('pale_ring') ? 1.25 : 1;
   const maxSoul = p.maxSoul || 6;
   const gainSoul = (amt) => {
     p.soul = clamp((p.soul || 0) + amt, 0, maxSoul);
   };
 
   if (action.type === 'elixir') {
+    if (Array.isArray(battle.bindings) && battle.bindings.includes('no_elixirs')) {
+      events.push({ kind: 'notice', text: 'Binding of Fasts seals all Alchemy Elixirs!' });
+      return { battle, events };
+    }
     const rid = action.recipeId;
     if (!state?.elixirs || (state.elixirs[rid] || 0) <= 0) {
       events.push({ kind: 'notice', text: 'No charges left for that elixir.' });
@@ -387,23 +494,28 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
     const res = dealDamageToTarget(b, raw);
     const primaryEl = CLASSES[state.cls].el;
     addSatchelCharges(state, primaryEl, 1);
-    gainSoul(hasCharm(state, 'soul_catcher') ? 2 : 1);
+    gainSoul(hasC('soul_catcher') ? 2 : 1);
     events.push({ kind: 'player-attack', amount: raw, hpDmg: res.hpDmg, crit: powerMult > 1.3 });
     battle.log.push(`Knight strikes with ${battle.bladeName || 'Blade'} for ${raw} dmg (${res.hpDmg} HP).`);
   } else if (action.type === 'soul_focus') {
-    const cost = hasCharm(state, 'quick_focus') ? 2 : 3;
+    const cost = hasC('quick_focus') ? 2 : 3;
     if ((p.soul || 0) < cost) {
       events.push({ kind: 'notice', text: `Need ${cost} Soul to Focus.` });
       return { battle, events };
     }
     p.soul -= cost;
-    const healBase = hasCharm(state, 'quick_focus') ? 42 : 28;
+    const healBase = hasC('quick_focus') ? 42 : 28;
     const healed = Math.min(p.maxHp - p.hp, healBase);
     p.hp += healed;
     p.poison = 0;
     p.weaken = 0;
     events.push({ kind: 'heal', target: 'player', amount: healed });
-    if (hasCharm(state, 'spore_shroom')) {
+    if (synergies.includes('toxic_bloom')) {
+      dealDamageToTarget(b, 14);
+      b.poison += 4;
+      events.push({ kind: 'poison', target: 'boss', amount: 14, stacks: 4 });
+      battle.log.push(`Sporeburst Focus heals ${healed} HP & erupts 14 dmg (+4 Poison)!`);
+    } else if (hasC('spore_shroom')) {
       dealDamageToTarget(b, 8);
       b.poison += 2;
       events.push({ kind: 'poison', target: 'boss', amount: 8, stacks: 2 });
@@ -417,11 +529,17 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
       return { battle, events };
     }
     p.soul -= 3;
-    const raw = Math.round((24 + statOf(state, 'bloom') * 1.1 + bladeBonus * 1.5) * bossMult * powerMult);
+    const kingsSyn = synergies.includes('kings_reckoning');
+    const raw = Math.round((24 + statOf(state, 'bloom') * 1.1 + bladeBonus * 1.5) * bossMult * powerMult * (kingsSyn ? 1.3 : 1));
     p.focus = false;
     b.hp = Math.max(0, b.hp - raw);
+    if (kingsSyn) b.weaken += 1;
     events.push({ kind: 'player-attack', amount: raw, hpDmg: raw, crit: true, skill: 'bloom' });
-    battle.log.push(`Weald-Blast pierces all Guard for ${raw} pure Soul dmg!`);
+    battle.log.push(
+      kingsSyn
+        ? `Monarch’s Edge Weald-Blast pierces Guard for ${raw} Soul dmg (+1 Weaken)!`
+        : `Weald-Blast pierces all Guard for ${raw} pure Soul dmg!`
+    );
   } else if (action.type === 'guard') {
     const def = statOf(state, 'bark');
     const guardGain = 10 + Math.round(def * 0.55);
@@ -449,7 +567,7 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
       battle.log.push(`Oak Bastion grants +${guardGain} Guard and +${thornGain} Thorns.`);
     } else if (el === 'leaf') {
       const dex = statOf(state, 'leaf');
-      const cloakMult = hasCharm(state, 'mothwing_cloak') ? 1.15 : 1;
+      const cloakMult = hasC('mothwing_cloak') ? 1.15 : 1;
       const baseDmg = 14 + bladeBonus + Math.round(dex * 0.85);
       p.focus = false;
       if (hasPerk(state, 'leaf', 'razorvine')) {
@@ -475,7 +593,7 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
       } else {
         b.weaken += 1;
       }
-      if (!battle.isSkirmish && !battle.isDaily && hasCharm(state, 'pale_ring')) b.weaken += 1;
+      if (!battle.isSkirmish && !battle.isDaily && hasC('pale_ring')) b.weaken += 1;
       const dmg = Math.round((18 + bladeBonus + str * 0.95) * perkMult * bossMult * powerMult);
       p.focus = false;
       dealDamageToTarget(b, dmg);
@@ -525,6 +643,8 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
     return { battle, events };
   }
 
+  maybeTriggerPhase2(battle, events);
+
   // Swift elixir doesn't advance boss turn
   if (swiftAction) {
     return { battle, events };
@@ -543,6 +663,7 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
       battle.log.push(`${battle.bossName} collapses from wildwood spores!`);
       return { battle, events };
     }
+    maybeTriggerPhase2(battle, events);
   }
 
   // Boss executes telegraphed intent
@@ -555,18 +676,25 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   } else {
     const weakMult = b.weaken > 0 ? 0.7 : 1;
     const rawBossDmg = Math.max(2, Math.round(b.atk * (intent.mult || 1) * weakMult));
-    if (!p.evade && hasCharm(state, 'mothwing_cloak') && rng() < 0.2) {
+    if (!p.evade && hasC('mothwing_cloak') && rng() < 0.2) {
       p.evade = true;
     }
     if (p.evade) {
       p.evade = false;
       events.push({ kind: 'evade', target: 'player', label: intent.label });
       battle.log.push(`Knight nimbly dodges ${intent.label}!`);
+      if (synergies.includes('shadow_siphon')) {
+        gainSoul(1);
+        const synHeal = Math.min(p.maxHp - p.hp, 4);
+        p.hp += synHeal;
+        if (synHeal > 0) events.push({ kind: 'heal', target: 'player', amount: synHeal });
+        battle.log.push('Moth-Soul Dance siphons +1 Soul & +4 HP on dodge!');
+      }
     } else {
       const hit = dealDamageToTarget(p, rawBossDmg);
       events.push({ kind: 'boss-attack', amount: rawBossDmg, hpDmg: hit.hpDmg, absorbed: hit.absorbed, label: intent.label });
       battle.log.push(`${battle.bossName} uses ${intent.label} for ${rawBossDmg} dmg (${hit.absorbed} blocked, ${hit.hpDmg} HP).`);
-      if (hit.hpDmg > 0 && hasCharm(state, 'grubsong_acorn')) {
+      if (hit.hpDmg > 0 && hasC('grubsong_acorn')) {
         gainSoul(1);
       }
       if (p.thorns > 0) {
@@ -592,6 +720,7 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
     battle.log.push(`${battle.bossName} falls to your thorny defense!`);
     return { battle, events };
   }
+  maybeTriggerPhase2(battle, events);
 
   // End-of-round player poison tick & decay
   if (p.poison > 0) {
@@ -615,16 +744,22 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   }
 
   battle.turn += 1;
-  if (hasCharm(state, 'dreamshield_petal') && battle.turn % 3 === 0) {
+  if (hasC('dreamshield_petal') && battle.turn % 3 === 0) {
     p.guard += 10;
     events.push({ kind: 'guard', target: 'player', amount: 10 });
     battle.log.push('Dreamshield Petal weaves +10 Guard around you.');
   }
-  if (hasCharm(state, 'kingsoul_sprout')) {
+  if (hasC('kingsoul_sprout')) {
     gainSoul(1);
     p.hp = Math.min(p.maxHp, p.hp + 4);
   }
-  battle.intent = pickNextIntent({ atk: b.atk, intents: battle.intents }, battle.turn, rng);
+  if (battle._queuedPhase2Intent) {
+    const qi = battle._queuedPhase2Intent;
+    battle._queuedPhase2Intent = null;
+    battle.intent = { ...qi, preview: formatIntentPreview(qi, b.atk) };
+  } else {
+    battle.intent = pickNextIntent({ atk: b.atk, intents: battle.intents }, battle.turn, rng);
+  }
   return { battle, events };
 }
 
@@ -634,6 +769,23 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
   }
   battle.rewardsClaimed = true;
   ensureRpgState(state);
+
+  if (battle.isPantheon) {
+    const daily = ensureDailyState(state, dateKey);
+    daily.battlesWon += 1;
+    recordDailyWalkActivity(state, dateKey);
+    const shardsEarned = addShards(state, 32);
+    const xpRes = applyElementXP(state, battle.featuredEl || 'bark', 28);
+    return {
+      ok: true,
+      isPantheon: true,
+      pantheonStage: battle.pantheonStage || 1,
+      shardsEarned,
+      xpEl: battle.featuredEl || 'bark',
+      xpAmount: 28,
+      xpRes,
+    };
+  }
 
   if (battle.isSkirmish) {
     const shardsEarned = addShards(state, battle.shardsReward || 20);

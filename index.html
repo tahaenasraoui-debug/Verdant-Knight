@@ -195,6 +195,7 @@
       <div class="subtab-row">
         <button type="button" class="px-btn small wood" id="subWildsExp">World Atlas</button>
         <button type="button" class="px-btn small ghost" id="subWildsNpc">Campfire NPCs <span id="subNpcBadge"></span></button>
+        <button type="button" class="px-btn small ghost" id="subWildsPantheon">Pantheon</button>
         <button type="button" class="px-btn small ghost" id="subWildsQuests">Realm Quests <span id="subQuestBadge"></span></button>
       </div>
 
@@ -212,6 +213,10 @@
           <span class="hud-font muted-note" id="npcShardLabel">0 Amber Shards</span>
         </div>
         <div class="npc-list" id="npcList"></div>
+      </div>
+
+      <div id="wildsPantheonPane" class="wood-panel hidden">
+        <div id="pantheonBody"></div>
       </div>
 
       <div id="wildsQuestPane" class="wood-panel hidden">
@@ -428,12 +433,15 @@ import {
   getSanctuaryProgress,
   FOCUS_DURATIONS,
   FOREST_SPECIES,
+  SEASONS,
+  SEASON_KEYS,
   ensureForestState,
   startFocusSession,
   getFocusProgress,
   completeFocusSession,
   abandonFocusSession,
   getLivingForestLayout,
+  getEffectiveSeason,
   getClaimableQuestCount,
   getReadyTrialCount,
   getClaimableBountyCount,
@@ -444,7 +452,6 @@ import {
 import {
   EXPEDITIONS,
   computePlayerMaxHP,
-  createDailyHuntExpedition,
   createBattleState,
   createSkirmishBattleState,
   executePlayerAction,
@@ -460,12 +467,15 @@ import {
   REALM_REGIONS,
   addShards,
   advanceNpcDialogue,
+  advancePantheonAfterVictory,
   buyCharm,
   canReforgeBlade,
   chooseEpilogueOath,
   claimOrinMilestone,
+  createPantheonRun,
   createRegionDelve,
   ensureRpgState,
+  getActiveSynergies,
   getMaxNotches,
   getRegionById,
   getUsedNotches,
@@ -482,6 +492,9 @@ import {
   renderChronicleCardCanvas,
 } from './pixel-art.js';
 import { createWorldRenderer, createForestBackdropRenderer } from './pixel-world.js';
+import { createAudioEngine } from './audio-engine.js';
+import { renderAethelgardMap, renderPantheonPanel } from './ui-map.js';
+import { openLiveLensModal, stopActiveLensStream } from './ui-lens.js';
 
 /* ---------------- Service Worker Registration ---------------- */
 if ('serviceWorker' in navigator) {
@@ -599,10 +612,14 @@ let codexFilter = 'all';
 let heroViewMode = 'portrait';   // 'portrait' | 'knight'
 let activeBattle = null;
 let activeDelve = null;
+let activePantheonRun = null;
+let pantheonBindings = [];
+let selectedAtlasRegionId = null;
 let lastFocusedEl = null;
 let selectedFocusSpecies = 'oak_tree';
 let selectedFocusMin = 25;
 let focusTickerId = null;
+let focusLeftDuringSession = false;
 const activeTimers = new Set();
 
 function scheduleTimer(fn, ms) {
@@ -657,71 +674,32 @@ function toast(title, detail = '') {
   scheduleTimer(() => el.remove(), 3800);
 }
 
-/* ---------------- Retro Chiptune Audio Engine ---------------- */
-let AC = null;
-function ac() {
-  if (!AC) {
-    try {
-      const Ctor = window.AudioContext || window.webkitAudioContext;
-      if (Ctor) AC = new Ctor();
-    } catch (e) {}
-  }
-  if (AC && AC.state === 'suspended') {
-    AC.resume().catch(() => {});
-  }
-  return AC;
+/* ---------------- Procedural Web Audio Engine ---------------- */
+const audio = createAudioEngine();
+const sfx = audio.sfx;
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('pointerdown', () => audio.unlock(), { once: true });
 }
 
-function beep(freq = 440, dur = 0.08, type = 'square', vol = 0.09, when = 0) {
-  if (S && S.muted) return;
-  const a = ac();
-  if (!a) return;
-  try {
-    const o = a.createOscillator();
-    const g = a.createGain();
-    o.type = type;
-    o.frequency.value = freq;
-    g.gain.setValueAtTime(vol, a.currentTime + when);
-    g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + when + dur);
-    o.connect(g);
-    g.connect(a.destination);
-    o.onended = () => {
-      o.disconnect();
-      g.disconnect();
-    };
-    o.start(a.currentTime + when);
-    o.stop(a.currentTime + when + dur + 0.02);
-  } catch (e) {}
+function syncAudioState() {
+  if (!S) {
+    audio.setScene('title');
+    return;
+  }
+  ensureRpgState(S);
+  audio.setPrefs({ muted: Boolean(S.muted), ...(S.rpg.audioPrefs || {}) });
+  if (activeTab === 'wilds' && activeBattle) {
+    audio.setScene('battle');
+    audio.setPhase2(Boolean(activeBattle.phase2Triggered));
+  } else if (activeTab === 'wilds' && (activeDelve || activePantheonRun)) {
+    audio.setScene('delve');
+  } else if (getFocusProgress(S).active && !getFocusProgress(S).ready) {
+    audio.setScene('focus');
+  } else {
+    audio.setScene('sanctuary');
+  }
 }
-
-const sfx = {
-  click: () => beep(540, 0.05, 'square', 0.06),
-  slash: () => {
-    beep(320, 0.06, 'sawtooth', 0.08);
-    beep(180, 0.08, 'square', 0.07, 0.05);
-  },
-  shield: () => beep(240, 0.1, 'triangle', 0.1),
-  hurt: () => beep(140, 0.11, 'sawtooth', 0.09),
-  heal: () => {
-    beep(523, 0.08, 'triangle', 0.09);
-    beep(659, 0.1, 'triangle', 0.09, 0.07);
-  },
-  brew: () => {
-    [440, 587, 740].forEach((f, i) => beep(f, 0.09, 'triangle', 0.09, i * 0.07));
-  },
-  find: () => {
-    [392, 523, 659].forEach((f, i) => beep(f, 0.09, 'triangle', 0.1, i * 0.08));
-  },
-  rare: () => {
-    [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.12, 'triangle', 0.11, i * 0.08));
-  },
-  level: () => {
-    [440, 554, 659, 880, 1108].forEach((f, i) => beep(f, 0.11, 'square', 0.08, i * 0.07));
-  },
-  win: () => {
-    [523, 659, 784, 1046, 1318].forEach((f, i) => beep(f, 0.13, 'triangle', 0.1, i * 0.09));
-  },
-};
 
 /* ---------------- Stat Helpers ---------------- */
 const statOf = (elKey) => calcStatOf(S, elKey);
@@ -735,6 +713,13 @@ const worldRenderer = createWorldRenderer($('worldCanvas'), {
   onKnightClick() {
     sfx.heal();
     toast(`${S.name} cheers`, 'Ready for the trail and Wilds.');
+  },
+  onNpcClick(npcId) {
+    if (!S || activeBattle) return;
+    sfx.click();
+    wildsSubTab = 'npcs';
+    showTab('wilds');
+    openNpcDialogueModal(npcId);
   },
 });
 
@@ -815,6 +800,7 @@ function show(id) {
     forestBgRenderer.stop();
     titleRenderer.setMode('title', null);
     titleRenderer.start();
+    audio.setScene('title');
   } else if (id === 'scr-game') {
     titleRenderer.stop();
     forestBgRenderer.setState(S);
@@ -826,6 +812,7 @@ function show(id) {
     worldRenderer.stop();
     forestBgRenderer.setState(S);
     forestBgRenderer.start();
+    audio.setScene('sanctuary');
   }
   window.scrollTo(0, 0);
 }
@@ -837,13 +824,15 @@ function syncWorldViewport() {
   if (inBattleView) {
     worldRenderer.setMode('battle', S, activeBattle);
     $('worldLeftBadge').textContent = activeBattle.bossName;
-    $('worldRightBadge').textContent = `Turn ${activeBattle.turn}`;
+    $('worldRightBadge').textContent = activeBattle.phase2Triggered ? `Turn ${activeBattle.turn} (P2)` : `Turn ${activeBattle.turn}`;
   } else {
     worldRenderer.setMode('sanctuary', S, null);
     const sanc = getSanctuaryProgress(S);
-    $('worldLeftBadge').textContent = sanc.stageName;
+    const season = SEASONS[getEffectiveSeason(S)];
+    $('worldLeftBadge').textContent = `${sanc.stageName} · ${season.shortName}`;
     $('worldRightBadge').textContent = `${sanc.companions.length}/4 Companions`;
   }
+  syncAudioState();
 }
 
 function showTab(t) {
@@ -894,6 +883,7 @@ function openModal({ locked = false } = {}) {
 }
 
 function closeModal() {
+  stopActiveLensStream();
   const wrap = $('modalWrap');
   if (wrap.classList.contains('hidden')) return;
   wrap.classList.add('hidden');
@@ -901,6 +891,25 @@ function closeModal() {
   $('modalBox').innerHTML = '';
   if (lastFocusedEl && document.contains(lastFocusedEl)) lastFocusedEl.focus();
   lastFocusedEl = null;
+}
+
+if (typeof document !== 'undefined') {
+  const markDeepFocusLeft = () => {
+    if (!S?.rpg?.deepFocus) return;
+    const prog = getFocusProgress(S);
+    if (prog.active && !prog.ready) {
+      focusLeftDuringSession = true;
+    }
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      markDeepFocusLeft();
+    } else if (focusLeftDuringSession) {
+      focusLeftDuringSession = false;
+      toast('Deep Focus Interrupted', 'Stay inside the Glade while your Focus sapling grows.');
+    }
+  });
+  window.addEventListener('vk-app-backgrounded', markDeepFocusLeft);
 }
 
 $('modalWrap').addEventListener('click', (e) => {
@@ -1156,11 +1165,14 @@ function enterGame() {
   heroViewMode = 'portrait';
   activeBattle = null;
   activeDelve = null;
+  activePantheonRun = null;
+  selectedAtlasRegionId = null;
   ensureDailyState(S, getLocalDateKey());
   ensureRpgState(S);
   initVisionAI();
   renderHeader();
   updateNavBadges();
+  syncAudioState();
   showTab('trail');
 }
 
@@ -1239,28 +1251,142 @@ function renderHeader() {
 $('btnMute').addEventListener('click', () => {
   S.muted = !S.muted;
   save();
+  syncAudioState();
   renderHeader();
   if (!S.muted) sfx.click();
 });
 
+function openSettingsModal() {
+  if (!S) return;
+  ensureRpgState(S);
+  const prefs = S.rpg.audioPrefs;
+  const curOverride = S.rpg.seasonOverride;
+  const aiLabel =
+    aiStatus === 'webgpu'
+      ? 'Ready (WebGPU)'
+      : aiStatus === 'wasm'
+      ? 'Ready (WASM)'
+      : aiStatus === 'loading'
+      ? 'Caching Model (~15 MB)...'
+      : 'Offline / Not Cached';
+
+  const seasonBtns = [
+    { id: '', label: 'Auto' },
+    ...SEASON_KEYS.map((k) => ({ id: k, label: SEASONS[k].shortName })),
+  ]
+    .map(
+      (o) =>
+        `<button type="button" class="seg-btn${(curOverride || '') === o.id ? ' sel' : ''}" data-season="${o.id}">${esc(o.label)}</button>`
+    )
+    .join('');
+
+  const box = $('modalBox');
+  box.innerHTML = `<div>
+    <h2 id="modalTitle" class="pixel-h" style="font-size:1.3rem;">Sanctuary Settings</h2>
+    <div class="settings-grid">
+      <div class="settings-row">
+        <span><strong>Music</strong> <span class="muted-note">(Shire &amp; Hollow Loops)</span></span>
+        <button type="button" class="px-btn small ${prefs.music ? 'green' : 'ghost'}" id="setBtnMusic">${prefs.music ? 'ON' : 'OFF'}</button>
+      </div>
+      <div class="settings-row">
+        <span><strong>SFX</strong> <span class="muted-note">(Combat &amp; UI)</span></span>
+        <button type="button" class="px-btn small ${prefs.sfx ? 'green' : 'ghost'}" id="setBtnSfx">${prefs.sfx ? 'ON' : 'OFF'}</button>
+      </div>
+      <div class="settings-row">
+        <span><strong>Ambience</strong> <span class="muted-note">(Hearth Fire &amp; Focus Rain)</span></span>
+        <button type="button" class="px-btn small ${prefs.ambience ? 'green' : 'ghost'}" id="setBtnAmbience">${prefs.ambience ? 'ON' : 'OFF'}</button>
+      </div>
+      <div class="settings-row" style="display:grid;justify-content:stretch;gap:6px;">
+        <div><strong>Forest Season</strong> <span class="muted-note">(${esc(SEASONS[getEffectiveSeason(S)].badge)})</span></div>
+        <div class="pill-row">${seasonBtns}</div>
+      </div>
+      <div class="settings-row">
+        <span><strong>Deep Focus Alert</strong> <span class="muted-note">(Warn if leaving app)</span></span>
+        <button type="button" class="px-btn small ${S.rpg.deepFocus ? 'green' : 'ghost'}" id="setBtnDeepFocus">${S.rpg.deepFocus ? 'ON' : 'OFF'}</button>
+      </div>
+      <div class="settings-row">
+        <div><strong>Vision AI Cache</strong><div class="hud-font muted-note" style="font-size:9.5px;">${esc(aiLabel)}</div></div>
+        <button type="button" class="px-btn small gold" id="setBtnCacheAi" ${aiClassifier || aiStatus === 'loading' ? 'disabled' : ''}>${aiClassifier ? 'Cached' : 'Pre-Cache'}</button>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px;">
+      <button type="button" class="px-btn red small" id="setBtnReset" style="flex:1;">Reset Save</button>
+      <button type="button" class="px-btn wood" id="setBtnClose" style="flex:2;">Done</button>
+    </div>
+  </div>`;
+
+  openModal();
+  const bindAudioToggle = (id, key) => {
+    $(id).addEventListener('click', () => {
+      prefs[key] = !prefs[key];
+      save();
+      syncAudioState();
+      sfx.click();
+      openSettingsModal();
+    });
+  };
+  bindAudioToggle('setBtnMusic', 'music');
+  bindAudioToggle('setBtnSfx', 'sfx');
+  bindAudioToggle('setBtnAmbience', 'ambience');
+
+  box.querySelectorAll('[data-season]').forEach((b) => {
+    b.addEventListener('click', () => {
+      S.rpg.seasonOverride = b.dataset.season || null;
+      save();
+      sfx.click();
+      syncWorldViewport();
+      renderActiveView();
+      openSettingsModal();
+    });
+  });
+
+  $('setBtnDeepFocus').addEventListener('click', () => {
+    S.rpg.deepFocus = !S.rpg.deepFocus;
+    save();
+    sfx.click();
+    openSettingsModal();
+  });
+
+  $('setBtnCacheAi').addEventListener('click', async () => {
+    sfx.click();
+    await initVisionAI(true);
+    if ($('setBtnCacheAi')) openSettingsModal();
+  });
+
+  $('setBtnReset').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+    openConfirmModal({
+      title: 'Reset Chronicle?',
+      message: 'Delete local progress and return to title? Tip: Export JSON Save in Hero first to keep a backup.',
+      confirmLabel: 'Reset All',
+      danger: true,
+      onConfirm: () => {
+        clearAllTimers();
+        window.VerdantAndroid?.cancelFocusNotification?.();
+        window.VerdantAndroid?.setKeepScreenOn?.(false);
+        $('toastWrap').innerHTML = '';
+        localStorage.removeItem(SAVE_KEY);
+        S = null;
+        activeBattle = null;
+        activeDelve = null;
+        activePantheonRun = null;
+        syncTitleButtons();
+        syncAudioState();
+        show('scr-title');
+      },
+    });
+  });
+
+  $('setBtnClose').addEventListener('click', () => {
+    sfx.click();
+    closeModal();
+  });
+}
+
 $('btnSettings').addEventListener('click', () => {
   sfx.click();
-  openConfirmModal({
-    title: 'Reset Chronicle?',
-    message: 'Delete local progress and return to title? Tip: Export JSON Save in Hero first to keep a backup.',
-    confirmLabel: 'Reset All',
-    danger: true,
-    onConfirm: () => {
-      clearAllTimers();
-      $('toastWrap').innerHTML = '';
-      localStorage.removeItem(SAVE_KEY);
-      S = null;
-      activeBattle = null;
-      activeDelve = null;
-      syncTitleButtons();
-      show('scr-title');
-    },
-  });
+  openSettingsModal();
 });
 
 /* ---------------- TAB 1: TRAIL & DAILY BOUNTIES ---------------- */
@@ -1439,10 +1565,14 @@ function renderFocusGrove() {
       const res = completeFocusSession(S, Date.now(), getLocalDateKey());
       if (!res.ok) return;
       stopFocusTicker();
+      focusLeftDuringSession = false;
+      window.VerdantAndroid?.cancelFocusNotification?.();
+      window.VerdantAndroid?.setKeepScreenOn?.(false);
       const shardsGained = addShards(S, 10 + prog.durationMin);
       const orinUnlocks = claimOrinMilestone(S);
       save();
       sfx.win();
+      syncAudioState();
       burstAtEl($('focusGroveCard'), ['#ffe27a', '#4cab42'], 34);
       toast(
         `${FOREST_SPECIES[res.tree.speciesId].name} Rooted`,
@@ -1463,8 +1593,12 @@ function renderFocusGrove() {
         danger: true,
         onConfirm: () => {
           stopFocusTicker();
+          focusLeftDuringSession = false;
+          window.VerdantAndroid?.cancelFocusNotification?.();
+          window.VerdantAndroid?.setKeepScreenOn?.(false);
           abandonFocusSession(S, Date.now(), getLocalDateKey());
           save();
+          syncAudioState();
           toast('Sapling Withered', 'A dry snag was added to your forest edge.');
           renderActiveView();
         },
@@ -1524,8 +1658,16 @@ function renderFocusGrove() {
   startBtn.addEventListener('click', () => {
     const res = startFocusSession(S, { speciesId: selectedFocusSpecies, durationMin: selectedFocusMin });
     if (!res.ok) return;
+    focusLeftDuringSession = false;
     save();
     sfx.brew();
+    syncAudioState();
+    window.VerdantAndroid?.setKeepScreenOn?.(true);
+    window.VerdantAndroid?.scheduleFocusNotification?.(
+      selectedFocusMin * 60 * 1000,
+      'Focus Grove Blossomed',
+      `${chosenSp.name} is rooted and ready to harvest!`
+    );
     forestBgRenderer.setState(S);
     worldRenderer.updateData(S, activeBattle);
     toast('Sapling Planted', `${chosenSp.name} is growing in your Glade & Living Forest.`);
@@ -1568,12 +1710,20 @@ function handleCombatAction(action) {
   if (!activeBattle || activeBattle.status !== 'fighting') return;
   const { events } = executePlayerAction(activeBattle, S, action);
 
-  if (action.type === 'strike' || action.type === 'soul_blast' || (action.type === 'skill' && ['leaf', 'stone'].includes(action.el))) {
+  if (action.type === 'strike' || (action.type === 'skill' && ['leaf', 'stone'].includes(action.el))) {
     sfx.slash();
+  } else if (action.type === 'soul_blast' || action.type === 'soul_focus') {
+    sfx.soul();
   } else if (action.type === 'guard' || (action.type === 'skill' && action.el === 'bark')) {
     sfx.shield();
-  } else if (action.type === 'elixir' || action.type === 'soul_focus' || (action.type === 'skill' && ['bloom', 'fungus'].includes(action.el))) {
+  } else if (action.type === 'elixir' || (action.type === 'skill' && ['bloom', 'fungus'].includes(action.el))) {
     sfx.heal();
+  }
+
+  const p2Ev = events.find((e) => e.kind === 'phase2');
+  if (p2Ev) {
+    sfx.phase2();
+    toast('Phase II Awakened', p2Ev.text);
   }
 
   worldRenderer.triggerBattleEvents(events);
@@ -1609,16 +1759,20 @@ function renderWilds() {
 
   const isExp = wildsSubTab === 'expeditions';
   const isNpc = wildsSubTab === 'npcs';
+  const isPan = wildsSubTab === 'pantheon';
   const isQuests = wildsSubTab === 'quests';
   $('subWildsExp').className = `px-btn small ${isExp ? 'wood' : 'ghost'}`;
   $('subWildsNpc').className = `px-btn small ${isNpc ? 'wood' : 'ghost'}`;
+  $('subWildsPantheon').className = `px-btn small ${isPan ? 'wood' : 'ghost'}`;
   $('subWildsQuests').className = `px-btn small ${isQuests ? 'wood' : 'ghost'}`;
   $('wildsExpPane').classList.toggle('hidden', !isExp);
   $('wildsNpcPane').classList.toggle('hidden', !isNpc);
+  $('wildsPantheonPane').classList.toggle('hidden', !isPan);
   $('wildsQuestPane').classList.toggle('hidden', !isQuests);
 
   if (isExp) renderWildsBoard();
   else if (isNpc) renderNpcsPane();
+  else if (isPan) renderPantheonPane();
   else renderQuestsPane();
 }
 
@@ -1766,6 +1920,30 @@ function renderWildsBattleDeck() {
   const maxSoul = p.maxSoul || 6;
 
   if (b.status === 'victory') {
+    if (b.isPantheon && activePantheonRun) {
+      view.innerHTML = `<div class="parchment-inset" style="text-align:center; padding:14px;">
+        <h2 class="pixel-h" style="font-size:1.45rem; color:var(--meadow-dark);">Pantheon Stage ${b.pantheonStage || 1}/5 Cleared!</h2>
+        <p style="margin:6px 0 12px;">${esc(b.bossName)} yields inside the Old Grove Pantheon.</p>
+        <button type="button" class="px-btn gold" id="btnClaimPantheonStage">Continue Pantheon Trial</button>
+      </div>`;
+      $('btnClaimPantheonStage').addEventListener('click', () => {
+        const vic = applyBattleVictory(b, S, getLocalDateKey());
+        const adv = advancePantheonAfterVictory(activePantheonRun, S, b.player.hp, b.player.soul);
+        activeBattle = null;
+        if (adv.done) {
+          activePantheonRun = null;
+          toast('Pantheon Crowned!', `+${(vic.shardsEarned || 0) + (adv.bonusShards || 0)} Amber Shards | Lore Tablet XV`);
+        } else {
+          toast('Stage Cleared', adv.atBench ? 'Wayfarer Sanctuary Bench awaits!' : `+${vic.shardsEarned || 0} Amber Shards`);
+        }
+        save();
+        sfx.win();
+        wildsSubTab = 'pantheon';
+        renderActiveView();
+      });
+      return;
+    }
+
     if (b.isSkirmish && activeDelve) {
       view.innerHTML = `<div class="parchment-inset" style="text-align:center; padding:14px;">
         <h2 class="pixel-h" style="font-size:1.45rem; color:var(--meadow-dark);">Vanguard Vanquished!</h2>
@@ -1828,6 +2006,7 @@ function renderWildsBattleDeck() {
       sfx.click();
       activeBattle = null;
       activeDelve = null;
+      activePantheonRun = null;
       renderActiveView();
     });
     return;
@@ -1842,15 +2021,18 @@ function renderWildsBattleDeck() {
   };
 
   const primaryEl = CLASSES[S.cls].el;
-  const focusCost = hasCharm(S, 'quick_focus') ? 2 : 3;
+  const activeCharmIds = Array.isArray(b.activeCharms) ? b.activeCharms : S.rpg?.charmsEquipped || [];
+  const focusCost = activeCharmIds.includes('quick_focus') ? 2 : 3;
   const soulPips = Array.from({ length: maxSoul }, (_, i) => `<span class="soul-pip${i < soul ? ' full' : ''}"></span>`).join('');
-  const charmNames = (S.rpg?.charmsEquipped || []).map((id) => CHARMS[id]?.name).filter(Boolean);
+  const charmNames = activeCharmIds.map((id) => CHARMS[id]?.name).filter(Boolean);
+  const activeSyns = getActiveSynergies(S, activeCharmIds);
+  const elixirsSealed = Array.isArray(b.bindings) && b.bindings.includes('no_elixirs');
   const recentLog = b.log.slice(-4).map((l) => `<div>&gt; ${esc(l)}</div>`).join('');
 
   view.innerHTML = `
     <div class="intent-banner">
       <span>${pxImg('sword', 'sm')} <strong>Incoming:</strong> ${esc(b.intent.preview)}</span>
-      <span>${esc(b.bladeName || 'Blade')} | Turn ${b.turn}</span>
+      <span>${esc(b.bladeName || 'Blade')}${b.phase2Triggered ? ' | PHASE II' : ''} | Turn ${b.turn}</span>
     </div>
 
     <div class="combatant-bars">
@@ -1871,6 +2053,7 @@ function renderWildsBattleDeck() {
           ${p.focus ? '<span class="status-tag">Focus 1.65x</span>' : ''}
           ${p.poison > 0 ? `<span class="status-tag">Poison ${p.poison}</span>` : ''}
           ${p.weaken > 0 ? `<span class="status-tag">Weakened</span>` : ''}
+          ${activeSyns.map((sy) => `<span class="status-tag" style="background:#dff0d5;border-color:var(--meadow-dark);">${esc(sy.name)}</span>`).join('')}
         </div>
       </div>
 
@@ -1882,6 +2065,7 @@ function renderWildsBattleDeck() {
         <div class="px-bar" style="--bar-c:var(--crimson);"><i style="width:${bPct}%"></i></div>
         ${charmNames.length ? `<div class="hud-font muted-note" style="font-size:9px;">Charms: ${esc(charmNames.join(', '))}</div>` : ''}
         <div class="status-tags">
+          ${b.phase2Triggered ? '<span class="status-tag" style="background:#ffe27a;">Phase II</span>' : ''}
           ${boss.guard > 0 ? `<span class="status-tag">Guard ${boss.guard}</span>` : ''}
           ${boss.thorns > 0 ? `<span class="status-tag">Thorns ${boss.thorns}</span>` : ''}
           ${boss.poison > 0 ? `<span class="status-tag">Poison ${boss.poison}</span>` : ''}
@@ -1918,6 +2102,7 @@ function renderWildsBattleDeck() {
     sfx.click();
     activeBattle = null;
     activeDelve = null;
+    activePantheonRun = null;
     renderActiveView();
   });
 
@@ -1943,8 +2128,8 @@ function renderWildsBattleDeck() {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'px-btn small gold';
-    btn.disabled = cnt <= 0;
-    btn.innerHTML = `${pxImg(r.icon, 'sm')} ${r.name} (${cnt})`;
+    btn.disabled = elixirsSealed || cnt <= 0;
+    btn.innerHTML = `${pxImg(r.icon, 'sm')} ${r.name} (${elixirsSealed ? 'Sealed' : cnt})`;
     btn.addEventListener('click', () => handleCombatAction({ type: 'elixir', recipeId: rk }));
     elixWrap.appendChild(btn);
   });
@@ -1952,70 +2137,70 @@ function renderWildsBattleDeck() {
 
 function renderWildsBoard() {
   const dateKey = getLocalDateKey();
-  const dailyDone = Boolean(S.daily?.huntCleared);
   const sealedCount = Array.isArray(S.trialsCompleted) ? S.trialsCompleted.length : 0;
   $('sealSummary').textContent = `${sealedCount}/${EXPEDITIONS.length} Seals | ${S.rpg?.shards || 0} Shards`;
 
-  const list = $('expList');
-  list.innerHTML = '';
+  renderAethelgardMap($('expList'), S, {
+    selectedRegionId: selectedAtlasRegionId,
+    dateKey,
+    onSelectRegion(regId) {
+      sfx.click();
+      selectedAtlasRegionId = regId;
+      renderWildsBoard();
+    },
+    onEmbarkDelve(regId) {
+      beginRegionDelve(regId);
+    },
+    onDirectBoss(regId) {
+      startExpeditionBattle(regId);
+    },
+    onDailyHunt() {
+      startExpeditionBattle('daily_hunt');
+    },
+  });
+}
 
-  const dailyHunt = createDailyHuntExpedition(S, dateKey);
-  const heroHP = computePlayerMaxHP(S);
-  const huntCard = document.createElement('div');
-  huntCard.className = 'exp-card' + (dailyDone ? ' sealed' : '');
-  huntCard.innerHTML = `<div class="boss-thumb"><img src="${dailyHunt.sprite}" alt="${esc(dailyHunt.bossName)}"></div>
-    <div>
-      <div class="pixel-h" style="font-size:15px;">${esc(dailyHunt.name)}</div>
-      <div class="muted-note">${dailyHunt.hp} HP | Scales to Lv ${totalLevel()} (Your HP ${heroHP})</div>
-      <div class="hud-font" style="font-size:10px;color:var(--meadow-dark);margin-top:3px;">Reward: +1 pt + 35 ${ELEMENTS[dailyHunt.featuredEl].stat} XP + Amber Shards</div>
-    </div>`;
-  const huntBtn = document.createElement('button');
-  huntBtn.type = 'button';
-  huntBtn.className = `px-btn small ${dailyDone ? 'ghost' : 'gold'}`;
-  huntBtn.textContent = dailyDone ? 'Spar Again' : 'Hunt Boss';
-  huntBtn.addEventListener('click', () => startExpeditionBattle('daily_hunt'));
-  huntCard.appendChild(huntBtn);
-  list.appendChild(huntCard);
-
-  REALM_REGIONS.forEach((reg) => {
-    const exp = EXPEDITIONS.find((e) => e.id === reg.id);
-    const sealed = Array.isArray(S.trialsCompleted) && S.trialsCompleted.includes(reg.id);
-    const card = document.createElement('div');
-    card.className = 'exp-card' + (sealed ? ' sealed' : '');
-    const charmReward = CHARMS[reg.bossReward.charmId];
-    card.innerHTML = `<div class="boss-thumb"><img src="${exp.sprite}" alt="${esc(exp.bossName)}"></div>
-      <div>
-        <div class="pixel-h" style="font-size:15px;">${esc(reg.name)}</div>
-        <div class="hud-font" style="font-size:9.5px;color:var(--meadow-dark);margin:2px 0;">${esc(reg.subtitle)} | Guardian: ${esc(exp.bossName)}</div>
-        <div class="muted-note" style="font-size:12px;">${esc(reg.loreIntro)}</div>
-        <div class="hud-font" style="font-size:10px;color:var(--ink-muted);margin-top:4px;">Rec Power ${exp.recommendedPower} | Reward: ${exp.seal} (+${reg.bossReward.shards} Shards${charmReward ? ` + ${charmReward.name}` : ''})</div>
-      </div>`;
-
-    const acts = document.createElement('div');
-    acts.style.display = 'grid';
-    acts.style.gap = '6px';
-    if (sealed) {
-      const stamp = document.createElement('span');
-      stamp.className = 'seal-stamp';
-      stamp.innerHTML = `${pxImg('check', 'sm')} Sealed`;
-      acts.appendChild(stamp);
-    }
-    const delveBtn = document.createElement('button');
-    delveBtn.type = 'button';
-    delveBtn.className = `px-btn small ${sealed ? 'ghost' : 'green'}`;
-    delveBtn.textContent = 'Embark 4-Node Delve';
-    delveBtn.addEventListener('click', () => beginRegionDelve(reg.id));
-    acts.appendChild(delveBtn);
-
-    const directBtn = document.createElement('button');
-    directBtn.type = 'button';
-    directBtn.className = `px-btn small ${sealed ? 'wood' : 'red'}`;
-    directBtn.textContent = sealed ? 'Rematch Boss' : 'Direct Boss';
-    directBtn.addEventListener('click', () => startExpeditionBattle(reg.id));
-    acts.appendChild(directBtn);
-
-    card.appendChild(acts);
-    list.appendChild(card);
+function renderPantheonPane() {
+  renderPantheonPanel($('pantheonBody'), S, {
+    pantheonRun: activePantheonRun,
+    selectedBindings: pantheonBindings,
+    onToggleBinding(bid) {
+      sfx.click();
+      const idx = pantheonBindings.indexOf(bid);
+      if (idx >= 0) pantheonBindings.splice(idx, 1);
+      else pantheonBindings.push(bid);
+      renderPantheonPane();
+    },
+    onStartPantheon() {
+      activePantheonRun = createPantheonRun(S, pantheonBindings);
+      if (!activePantheonRun) return;
+      sfx.slash();
+      renderPantheonPane();
+    },
+    onFightNext() {
+      if (!activePantheonRun) return;
+      const reg = REALM_REGIONS[activePantheonRun.stage];
+      if (!reg) return;
+      startExpeditionBattle(reg.id, {
+        isPantheon: true,
+        pantheonStage: activePantheonRun.stage + 1,
+        carryHp: activePantheonRun.hp,
+        startSoul: activePantheonRun.soul,
+        bindings: activePantheonRun.bindings,
+      });
+    },
+    onBenchRest(choice) {
+      if (!activePantheonRun) return;
+      advancePantheonAfterVictory(activePantheonRun, S, activePantheonRun.hp, activePantheonRun.soul, choice);
+      sfx.heal();
+      renderPantheonPane();
+    },
+    onAbandon() {
+      sfx.click();
+      activePantheonRun = null;
+      syncAudioState();
+      renderPantheonPane();
+    },
   });
 }
 
@@ -2256,6 +2441,12 @@ $('subWildsNpc').addEventListener('click', () => {
   renderWilds();
 });
 
+$('subWildsPantheon').addEventListener('click', () => {
+  sfx.click();
+  wildsSubTab = 'pantheon';
+  renderWilds();
+});
+
 $('subWildsQuests').addEventListener('click', () => {
   sfx.click();
   wildsSubTab = 'quests';
@@ -2280,6 +2471,16 @@ function renderGear() {
     const pip = document.createElement('span');
     pip.className = 'notch-pip' + (i < usedNotches ? ' used' : '');
     nRow.appendChild(pip);
+  }
+  const existingSyn = $('charmNotchesCard').querySelector('.synergy-strip');
+  if (existingSyn) existingSyn.remove();
+  const synergies = getActiveSynergies(S);
+  if (synergies.length > 0) {
+    const synBox = document.createElement('div');
+    synBox.className = 'synergy-strip';
+    synBox.innerHTML = `<div class="hud-font" style="font-size:10px;color:var(--meadow-dark);">ACTIVE CHARM SYNERGIES</div>` +
+      synergies.map((sy) => `<div><strong>${esc(sy.name)}:</strong> ${esc(sy.desc)}</div>`).join('');
+    nRow.insertAdjacentElement('afterend', synBox);
   }
   const cGrid = $('charmGrid');
   cGrid.innerHTML = '';
@@ -2832,9 +3033,48 @@ async function classifySpecimenImage(canvas, dataUrl) {
   return { elKey, method: 'fallback', reason: fallbackReason, topLabel };
 }
 
+function processCapturedDataUrl(dataUrl) {
+  if (!dataUrl) return;
+  const img = new Image();
+  img.onload = () => {
+    if (!img.width || !img.height) return;
+    const tc = document.createElement('canvas');
+    tc.width = 48;
+    tc.height = 48;
+    const tctx = tc.getContext('2d');
+    const side = Math.min(img.width, img.height);
+    tctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 48, 48);
+    const rgba = tctx.getImageData(0, 0, 48, 48).data;
+    const photoHash = computeImageAHash(rgba, 48, 48);
+    let thumb = null;
+    try { thumb = tc.toDataURL('image/jpeg', 0.6); } catch (err) {}
+
+    runScan('lens', async () => {
+      const classification = await classifySpecimenImage(tc, dataUrl);
+      completeFind(classification.elKey, thumb, true, classification, photoHash);
+    });
+  };
+  img.onerror = () => toast('Unreadable image', 'The Realm could not decode that photo.');
+  img.src = dataUrl;
+}
+
 $('harvestBtn').addEventListener('click', () => {
   sfx.click();
-  $('fileInput').click();
+  openLiveLensModal({
+    modalBox: $('modalBox'),
+    openModal,
+    closeModal,
+    onCaptureDataUrl: processCapturedDataUrl,
+    onChooseFileFallback: () => $('fileInput').click(),
+    async classifyPreviewFrame(canvas, dataUrl) {
+      const res = await classifySpecimenImage(canvas, dataUrl);
+      const el = ELEMENTS[res.elKey];
+      return res.method === 'ai'
+        ? `Live Guess: ${el.stat} (${res.label})`
+        : `Live Tone: ${el.name.split(/[\s,]+/)[0]} (${el.stat})`;
+    },
+    sfx,
+  });
 });
 
 $('fileInput').addEventListener('change', (e) => {
@@ -2845,29 +3085,7 @@ $('fileInput').addEventListener('change', (e) => {
 
   const rd = new FileReader();
   rd.onerror = () => toast('Unreadable photo', 'Please try another image file.');
-  rd.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      if (!img.width || !img.height) return;
-      const tc = document.createElement('canvas');
-      tc.width = 48;
-      tc.height = 48;
-      const tctx = tc.getContext('2d');
-      const side = Math.min(img.width, img.height);
-      tctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 48, 48);
-      const rgba = tctx.getImageData(0, 0, 48, 48).data;
-      const photoHash = computeImageAHash(rgba, 48, 48);
-      let thumb = null;
-      try { thumb = tc.toDataURL('image/jpeg', 0.6); } catch (err) {}
-
-      runScan('lens', async () => {
-        const classification = await classifySpecimenImage(tc, rd.result);
-        completeFind(classification.elKey, thumb, true, classification, photoHash);
-      });
-    };
-    img.onerror = () => toast('Unreadable image', 'The Realm could not decode that photo.');
-    img.src = rd.result;
-  };
+  rd.onload = () => processCapturedDataUrl(rd.result);
   rd.readAsDataURL(f);
 });
 
@@ -2920,7 +3138,7 @@ function completeFind(elKey, thumb, byCamera, classification, photoHash) {
     duplicate = checkAndRecordPhotoHash(S, photoHash, dateKey).duplicate;
   }
 
-  const rarity = rollRarityForHarvest(byCamera && !duplicate ? 'lens' : 'forage', S);
+  const rarity = rollRarityForHarvest(byCamera && !duplicate ? 'lens' : 'forage', S, Math.random, elKey);
   if (byCamera && !duplicate && (S.trailBuffs?.sunpetalCharges || 0) > 0) {
     S.trailBuffs.sunpetalCharges -= 1;
   }

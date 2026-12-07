@@ -77,6 +77,71 @@ export const SATCHEL_MAX = 5;
 export const MAX_FOREST_TREES = 60;
 export const FOCUS_DURATIONS = [5, 15, 25, 45, 60];
 
+export const SEASONS = {
+  spring: {
+    id: 'spring',
+    name: 'Spring Awakening',
+    shortName: 'Spring',
+    featuredEl: 'bloom',
+    luckBonus: 3,
+    tint: 'rgba(247, 178, 198, 0.10)',
+    particleType: 'petals',
+    particleColors: ['#f7b2c6', '#fff3d1', '#96db5a'],
+    badge: 'Bloom +3% Rare',
+  },
+  summer: {
+    id: 'summer',
+    name: 'High Summer Canopy',
+    shortName: 'Summer',
+    featuredEl: 'leaf',
+    luckBonus: 3,
+    tint: 'rgba(255, 226, 122, 0.08)',
+    particleType: 'fireflies',
+    particleColors: ['#ffe27a', '#96db5a', '#fff9ea'],
+    badge: 'Foliage +3% Rare',
+  },
+  autumn: {
+    id: 'autumn',
+    name: 'Autumn Emberfall',
+    shortName: 'Autumn',
+    featuredEl: 'fungus',
+    luckBonus: 3,
+    tint: 'rgba(224, 108, 42, 0.14)',
+    particleType: 'leaves',
+    particleColors: ['#cf4a1f', '#f79229', '#ffe27a'],
+    badge: 'Fungi +3% Rare',
+  },
+  winter: {
+    id: 'winter',
+    name: 'Winter Quiet Frost',
+    shortName: 'Winter',
+    featuredEl: 'stone',
+    luckBonus: 3,
+    tint: 'rgba(130, 178, 224, 0.16)',
+    particleType: 'snow',
+    particleColors: ['#eef6fc', '#b7d4e6', '#d2e6f0'],
+    badge: 'Stone +3% Rare',
+  },
+};
+
+export const SEASON_KEYS = Object.keys(SEASONS);
+
+export function getCurrentSeason(date = new Date()) {
+  const m = date instanceof Date ? date.getMonth() : new Date().getMonth();
+  if (m >= 2 && m <= 4) return 'spring';
+  if (m >= 5 && m <= 7) return 'summer';
+  if (m >= 8 && m <= 10) return 'autumn';
+  return 'winter';
+}
+
+export function getEffectiveSeason(state, date = new Date()) {
+  const override = state?.rpg?.seasonOverride;
+  if (typeof override === 'string' && Object.hasOwn(SEASONS, override)) {
+    return override;
+  }
+  return getCurrentSeason(date);
+}
+
 export const FOREST_SPECIES = {
   oak_tree: {
     id: 'oak_tree',
@@ -614,6 +679,12 @@ export function defaultRpgState() {
     npcProgress: { alden: 0, veyra: 0, orin: 0 },
     epilogueOath: null,
     delvesCleared: 0,
+    pantheonBest: 0,
+    pantheonCleared: false,
+    pantheonBindingsCleared: [],
+    seasonOverride: null,
+    audioPrefs: { music: true, sfx: true, ambience: true },
+    deepFocus: false,
   };
 }
 
@@ -907,6 +978,26 @@ export function validateSaveData(data) {
     }
     if (r.epilogueOath !== null && (typeof r.epilogueOath !== 'string' || !r.epilogueOath)) return null;
     if (!Number.isInteger(r.delvesCleared) || r.delvesCleared < 0) return null;
+
+    // Backfill v3.0 RPG extensions cleanly so v2 saves upgrade seamlessly
+    if (r.pantheonBest === undefined) r.pantheonBest = 0;
+    else if (!Number.isInteger(r.pantheonBest) || r.pantheonBest < 0 || r.pantheonBest > 5) return null;
+    if (r.pantheonCleared === undefined) r.pantheonCleared = false;
+    else if (typeof r.pantheonCleared !== 'boolean') return null;
+    if (r.pantheonBindingsCleared === undefined) r.pantheonBindingsCleared = [];
+    else if (!Array.isArray(r.pantheonBindingsCleared) || !r.pantheonBindingsCleared.every((b) => typeof b === 'string')) return null;
+    if (r.seasonOverride === undefined) r.seasonOverride = null;
+    else if (r.seasonOverride !== null && !Object.hasOwn(SEASONS, r.seasonOverride)) return null;
+    if (r.audioPrefs === undefined) {
+      r.audioPrefs = { music: true, sfx: true, ambience: true };
+    } else {
+      if (!isPlainObject(r.audioPrefs)) return null;
+      if (typeof r.audioPrefs.music !== 'boolean' || typeof r.audioPrefs.sfx !== 'boolean' || typeof r.audioPrefs.ambience !== 'boolean') {
+        return null;
+      }
+    }
+    if (r.deepFocus === undefined) r.deepFocus = false;
+    else if (typeof r.deepFocus !== 'boolean') return null;
   }
 
   if (!isPlainObject(data.stats)) return null;
@@ -1036,7 +1127,7 @@ export function maxStreakFor(state) {
   return HARVEST_TUNING.baseMaxStreak + endBonus + relicBonus;
 }
 
-export function wisLuckShift(state) {
+export function wisLuckShift(state, elKey = null) {
   const wisStat = state?.elements?.bloom ? statOf(state, 'bloom') : 10;
   const statShift = Math.min(
     HARVEST_TUNING.wisLuckCap,
@@ -1044,7 +1135,9 @@ export function wisLuckShift(state) {
   );
   const relicBonus = state?.cls === 'wild' ? 1.5 : 0;
   const dewBonus = (state?.trailBuffs?.sunpetalCharges || 0) > 0 ? 4.0 : 0;
-  return Math.round((statShift + relicBonus + dewBonus) * 100) / 100;
+  const season = SEASONS[getEffectiveSeason(state)];
+  const seasonBonus = season && elKey && season.featuredEl === elKey ? season.luckBonus : 0;
+  return Math.round((statShift + relicBonus + dewBonus + seasonBonus) * 100) / 100;
 }
 
 export function applyElementXP(state, elKey, amt) {
@@ -1113,11 +1206,11 @@ function rollFromTable(table, rng = Math.random) {
   return table[0];
 }
 
-export function rollRarityForHarvest(mode, state, rng = Math.random) {
+export function rollRarityForHarvest(mode, state, rng = Math.random, elKey = null) {
   if (mode === 'forage') {
     return rollFromTable(FORAGE_RARITY, rng);
   }
-  const shift = wisLuckShift(state);
+  const shift = wisLuckShift(state, elKey);
   if (shift <= 0) {
     return rollFromTable(RARITY, rng);
   }

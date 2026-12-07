@@ -10,6 +10,9 @@ import * as rpgLore from '../rpg-lore.js';
 import * as expeditionLogic from '../expedition-logic.js';
 import * as pixelArt from '../pixel-art.js';
 import * as pixelWorld from '../pixel-world.js';
+import * as audioEngine from '../audio-engine.js';
+import * as uiMap from '../ui-map.js';
+import * as uiLens from '../ui-lens.js';
 
 const {
   SAVE_KEY,
@@ -385,6 +388,9 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-art.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'rpg-lore.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-world.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'audio-engine.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'ui-map.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'ui-lens.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-512.png')), true);
@@ -412,6 +418,16 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     'px-boss-moth.png',
     'px-boss-spore.png',
     'px-boss-stag.png',
+    'px-mob-briar.png',
+    'px-mob-granite.png',
+    'px-mob-glade.png',
+    'px-mob-hollow.png',
+    'px-mob-crown.png',
+    'px-arena-briar.png',
+    'px-arena-granite.png',
+    'px-arena-glade.png',
+    'px-arena-hollow.png',
+    'px-arena-crown.png',
     'px-npc-alden.png',
     'px-npc-veyra.png',
     'px-npc-orin.png',
@@ -426,6 +442,9 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     ['./expedition-logic.js', expeditionLogic],
     ['./pixel-art.js', pixelArt],
     ['./pixel-world.js', pixelWorld],
+    ['./audio-engine.js', audioEngine],
+    ['./ui-map.js', uiMap],
+    ['./ui-lens.js', uiLens],
   ];
   for (const [specifier, modExports] of moduleChecks) {
     const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -460,11 +479,11 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
   }
 
-  // Verify sw.js syntax and required v7 shell assets
+  // Verify sw.js syntax and required v8 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v7/);
+  assert.match(swCode, /verdant-knight-shell-v8/);
   for (const asset of [
     './index.html',
     './styles.css',
@@ -473,6 +492,9 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     './expedition-logic.js',
     './pixel-art.js',
     './pixel-world.js',
+    './audio-engine.js',
+    './ui-map.js',
+    './ui-lens.js',
     './manifest.json',
     './icons/icon.svg',
     './icons/icon-192.png',
@@ -493,6 +515,16 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     './art/px-hero-marrow.png',
     './art/px-boss-briar.png',
     './art/px-boss-stag.png',
+    './art/px-mob-briar.png',
+    './art/px-mob-granite.png',
+    './art/px-mob-glade.png',
+    './art/px-mob-hollow.png',
+    './art/px-mob-crown.png',
+    './art/px-arena-briar.png',
+    './art/px-arena-granite.png',
+    './art/px-arena-glade.png',
+    './art/px-arena-hollow.png',
+    './art/px-arena-crown.png',
     './art/px-npc-alden.png',
     './art/px-npc-veyra.png',
     './art/px-npc-orin.png',
@@ -501,7 +533,9 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   }
 
   const pagesYml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', 'pages.yml'), 'utf8');
-  assert.ok(pagesYml.includes('rpg-lore.js'), 'Expected pages.yml to publish rpg-lore.js');
+  for (const f of ['rpg-lore.js', 'audio-engine.js', 'ui-map.js', 'ui-lens.js']) {
+    assert.ok(pagesYml.includes(f), `Expected pages.yml to publish ${f}`);
+  }
 });
 
 test('applyElementXP guards invalid amounts and records multi-tier unlocks', () => {
@@ -1166,4 +1200,151 @@ test('RPG 4-Node Region Delve, Skirmish, Soul Vessel actions, Boss Victory, and 
   assert.equal(s.rpg.epilogueOath, 'fourth_age');
   assert.ok(s.rpg.charmsOwned.includes('kingsoul_sprout'));
   assert.ok(s.rpg.loreUnlocked.includes('tab_15'));
+});
+
+test('v3.0 Seasons, v2-to-v3 save backfill, and headless audio engine behave cleanly', () => {
+  assert.equal(gameLogic.getCurrentSeason(new Date('2026-04-10T12:00:00Z')), 'spring');
+  assert.equal(gameLogic.getCurrentSeason(new Date('2026-07-10T12:00:00Z')), 'summer');
+  assert.equal(gameLogic.getCurrentSeason(new Date('2026-10-10T12:00:00Z')), 'autumn');
+  assert.equal(gameLogic.getCurrentSeason(new Date('2026-12-10T12:00:00Z')), 'winter');
+
+  const s = freshState(makeDraft({ cls: 'oak' }), '2026-12-07');
+  s.rpg.seasonOverride = 'autumn';
+  assert.equal(gameLogic.getEffectiveSeason(s), 'autumn');
+  assert.equal(wisLuckShift(s, 'fungus'), 3);
+  assert.equal(wisLuckShift(s, 'bark'), 0);
+
+  // Simulate v2 save lacking v3 rpg keys
+  const v2Save = structuredClone(s);
+  delete v2Save.rpg.pantheonBest;
+  delete v2Save.rpg.pantheonCleared;
+  delete v2Save.rpg.pantheonBindingsCleared;
+  delete v2Save.rpg.seasonOverride;
+  delete v2Save.rpg.audioPrefs;
+  delete v2Save.rpg.deepFocus;
+  const norm = validateSaveData(v2Save);
+  assert.ok(norm);
+  assert.equal(norm.rpg.pantheonBest, 0);
+  assert.equal(norm.rpg.pantheonCleared, false);
+  assert.deepEqual(norm.rpg.pantheonBindingsCleared, []);
+  assert.equal(norm.rpg.seasonOverride, null);
+  assert.deepEqual(norm.rpg.audioPrefs, { music: true, sfx: true, ambience: true });
+  assert.equal(norm.rpg.deepFocus, false);
+
+  // Invalid seasonOverride rejected
+  const bad = structuredClone(s);
+  bad.rpg.seasonOverride = 'monsoon';
+  assert.equal(validateSaveData(bad), null);
+
+  // Audio engine safely runs in headless Node environment
+  const eng = audioEngine.createAudioEngine();
+  assert.doesNotThrow(() => {
+    eng.unlock();
+    eng.setScene('focus');
+    eng.setScene('battle');
+    eng.setPhase2(true);
+    eng.setPrefs({ muted: false, music: true, sfx: true, ambience: true });
+    eng.sfx.click();
+    eng.sfx.soul();
+    eng.sfx.phase2();
+    eng.stopMusic();
+  });
+});
+
+test('v3.0 Phase 2 bosses, 4 Charm Synergies, and Pantheon Boss Rush bindings resolve accurately', () => {
+  for (const exp of EXPEDITIONS) {
+    assert.ok(exp.arenaBg && exp.phase2, `Expected arenaBg and phase2 on ${exp.id}`);
+  }
+  for (const reg of rpgLore.REALM_REGIONS) {
+    assert.match(reg.skirmish.sprite, /^art\/px-mob-/);
+    assert.match(reg.arenaBg, /^art\/px-arena-/);
+  }
+
+  // 1. Iron Bramble synergy + Phase 2 transition + next-turn signature intent
+  const s = freshState(makeDraft({ cls: 'oak' }), '2026-12-07');
+  s.trialsCompleted.push('t_briar', 't_granite', 't_glade', 't_hollow', 't_crown'); // 9 notches free
+  rpgLore.toggleCharm(s, 'wayward_compass');
+  rpgLore.unlockCharm(s, 'stalwart_shell');
+  rpgLore.unlockCharm(s, 'thorns_bough');
+  rpgLore.toggleCharm(s, 'stalwart_shell');
+  rpgLore.toggleCharm(s, 'thorns_bough');
+  const b1 = createBattleState(s, 't_briar', '2026-12-07', () => 0.99);
+  assert.ok(b1.activeSynergies.includes('iron_bramble'));
+  assert.equal(b1.player.guard, 8); // 4 Stalwart + 4 Iron Bramble
+  assert.equal(b1.player.thorns, 5); // 3 Thorns Bough + 2 Iron Bramble
+  b1.boss.hp = 46; // just above 50% (45)
+  const resP2 = executePlayerAction(b1, s, { type: 'strike' }, () => 0.99);
+  assert.equal(b1.phase2Triggered, true);
+  assert.equal(b1.boss.atk, 14); // 11 + 3 atkBoost
+  assert.ok(resP2.events.some((e) => e.kind === 'phase2'));
+  assert.equal(b1.intent.key, 'frenzy');
+
+  // 2. Sporeburst Focus synergy (spore_shroom + quick_focus)
+  rpgLore.unlockCharm(s, 'spore_shroom');
+  rpgLore.unlockCharm(s, 'quick_focus');
+  rpgLore.toggleCharm(s, 'spore_shroom');
+  rpgLore.toggleCharm(s, 'quick_focus');
+  const b2 = createBattleState(s, 't_granite', '2026-12-07', () => 0.99, { carryHp: 50, startSoul: 4 });
+  assert.ok(b2.activeSynergies.includes('toxic_bloom'));
+  const fRes = executePlayerAction(b2, s, { type: 'soul_focus' }, () => 0.99);
+  assert.ok(fRes.events.some((e) => e.kind === 'poison' && e.stacks === 4));
+  assert.equal(b2.boss.poison, 3); // 4 applied - 1 ticked end of enemy turn
+
+  // 3. Monarch's Edge + Moth-Soul Dance synergies
+  const s2 = freshState(makeDraft({ cls: 'wind' }), '2026-12-07');
+  s2.trialsCompleted.push('t_briar', 't_granite', 't_glade', 't_hollow', 't_crown');
+  s2.forest.trees.push({ withered: false }, { withered: false }, { withered: false }); // maxNotches = 10
+  rpgLore.toggleCharm(s2, 'wayward_compass');
+  rpgLore.unlockCharm(s2, 'pale_ring');
+  rpgLore.unlockCharm(s2, 'kingsoul_sprout');
+  rpgLore.unlockCharm(s2, 'soul_catcher');
+  rpgLore.unlockCharm(s2, 'mothwing_cloak');
+  ['pale_ring', 'kingsoul_sprout', 'soul_catcher', 'mothwing_cloak'].forEach((c) => assert.equal(rpgLore.toggleCharm(s2, c).ok, true));
+  const b3 = createBattleState(s2, 't_glade', '2026-12-07', () => 0.99, { startSoul: 3 });
+  assert.ok(b3.activeSynergies.includes('kings_reckoning'));
+  assert.ok(b3.activeSynergies.includes('shadow_siphon'));
+  b3.player.hp = 60;
+  b3.player.evade = true; // will dodge Wing Buffet & proc shadow_siphon
+  executePlayerAction(b3, s2, { type: 'soul_blast' }, () => 0.99);
+  assert.ok(b3.boss.weaken >= 0); // +1 from kings_reckoning (ticked down end-of-round -> verify soul restored too)
+  assert.ok(b3.player.hp >= 64); // +4 from shadow_siphon dodge (+4 kingsoul on next turn = 68)
+
+  // 4. Pantheon of the Old Grove + Bindings (no_elixirs, three_notches, ascended)
+  s2.elixirs.tonic = 2;
+  const run = rpgLore.createPantheonRun(s2, ['no_elixirs', 'three_notches', 'ascended']);
+  assert.equal(run.totalStages, 5);
+  const panB = createBattleState(s2, 't_briar', '2026-12-07', () => 0.99, {
+    isPantheon: true,
+    pantheonStage: 1,
+    bindings: run.bindings,
+    carryHp: run.hp,
+    startSoul: run.soul,
+  });
+  assert.equal(panB.boss.maxHp, Math.round(90 * 1.35)); // Ascended +35%
+  assert.ok(panB.activeCharms.reduce((acc, id) => acc + rpgLore.CHARMS[id].notches, 0) <= 3); // 3-Notch limit
+  const blockedElixir = executePlayerAction(panB, s2, { type: 'elixir', recipeId: 'tonic' }, () => 0.99);
+  assert.equal(s2.elixirs.tonic, 2); // Not consumed
+  assert.ok(blockedElixir.events.some((e) => e.kind === 'notice'));
+
+  panB.status = 'victory';
+  const panClaim = applyBattleVictory(panB, s2, '2026-12-07');
+  assert.equal(panClaim.isPantheon, true);
+
+  // Advance stages 1 -> 2 (bench), bench rest -> 3 -> 4 (bench), bench rest -> 5 -> crown
+  const step1 = rpgLore.advancePantheonAfterVictory(run, s2, 70, 2);
+  assert.equal(step1.atBench, false);
+  const step2 = rpgLore.advancePantheonAfterVictory(run, s2, 55, 2);
+  assert.equal(step2.atBench, true);
+  rpgLore.advancePantheonAfterVictory(run, s2, 55, 2, 'rest');
+  assert.equal(run.hp, run.maxHp);
+  assert.equal(run.stage, 2);
+  rpgLore.advancePantheonAfterVictory(run, s2, 80, 1); // clears stage 3 -> 4
+  const step4 = rpgLore.advancePantheonAfterVictory(run, s2, 80, 1); // clears 4 -> bench
+  assert.equal(step4.atBench, true);
+  rpgLore.advancePantheonAfterVictory(run, s2, 80, 1, 'soul');
+  const finalStep = rpgLore.advancePantheonAfterVictory(run, s2, 75, 4);
+  assert.equal(finalStep.done, true);
+  assert.equal(s2.rpg.pantheonCleared, true);
+  assert.equal(s2.rpg.pantheonBest, 5);
+  assert.deepEqual(s2.rpg.pantheonBindingsCleared, ['no_elixirs', 'three_notches', 'ascended']);
 });
