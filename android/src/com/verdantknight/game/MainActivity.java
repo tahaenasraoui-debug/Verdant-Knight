@@ -3,18 +3,28 @@ package com.verdantknight.game;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.ContentValues;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Base64;
+import android.view.WindowManager;
 import android.webkit.DownloadListener;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -38,18 +48,26 @@ import java.util.Map;
 public class MainActivity extends Activity {
     private static final String APP_HOST = "appassets.androidplatform.net";
     private static final String APP_ORIGIN = "https://" + APP_HOST;
+    private static final String FOCUS_CHANNEL_ID = "focus_grove";
+    private static final int FOCUS_NOTIF_ID = 301;
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_CAMERA_PERM = 1002;
+    private static final int REQ_WEB_CAM_PERM = 1003;
+    private static final int REQ_NOTIF_PERM = 1004;
 
     private WebView webView;
     private ValueCallback<Uri[]> pendingFileCallback;
     private WebChromeClient.FileChooserParams pendingChooserParams;
+    private PermissionRequest pendingWebPermission;
     private Uri pendingCameraUri;
+    private final Handler focusHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingFocusNotifRunnable;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ensureNotificationChannel();
 
         webView = new WebView(this);
         WebSettings settings = webView.getSettings();
@@ -59,6 +77,8 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+
+        webView.addJavascriptInterface(new VerdantBridge(), "VerdantAndroid");
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
@@ -106,6 +126,36 @@ public class MainActivity extends Activity {
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (request == null) return;
+                        String[] resources = request.getResources();
+                        boolean asksVideo = false;
+                        if (resources != null) {
+                            for (String res : resources) {
+                                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(res)) {
+                                    asksVideo = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!asksVideo) {
+                            request.deny();
+                            return;
+                        }
+                        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                            request.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                        } else {
+                            pendingWebPermission = request;
+                            requestPermissions(new String[]{Manifest.permission.CAMERA}, REQ_WEB_CAM_PERM);
+                        }
+                    }
+                });
+            }
+
+            @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> filePathCallback, FileChooserParams fileChooserParams) {
                 if (pendingFileCallback != null) {
                     pendingFileCallback.onReceiveValue(null);
@@ -146,6 +196,117 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (webView != null) {
+            webView.evaluateJavascript("window.dispatchEvent(new CustomEvent('vk-app-backgrounded'))", null);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        focusHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    private void ensureNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                NotificationChannel ch = new NotificationChannel(
+                        FOCUS_CHANNEL_ID,
+                        "Focus Grove Saplings",
+                        NotificationManager.IMPORTANCE_DEFAULT
+                );
+                ch.setDescription("Alerts when your planted Focus Grove sapling is ready to harvest.");
+                nm.createNotificationChannel(ch);
+            }
+        }
+    }
+
+    private void showFocusReadyNotification(String title, String body) {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            return;
+        }
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        int piFlags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= 23) {
+            piFlags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        PendingIntent pi = PendingIntent.getActivity(this, FOCUS_NOTIF_ID, openIntent, piFlags);
+        Notification.Builder builder = Build.VERSION.SDK_INT >= 26
+                ? new Notification.Builder(this, FOCUS_CHANNEL_ID)
+                : new Notification.Builder(this);
+        builder.setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title != null && !title.isEmpty() ? title : "Focus Grove Complete")
+                .setContentText(body != null && !body.isEmpty() ? body : "Your sapling has blossomed and awaits harvest.")
+                .setAutoCancel(true)
+                .setContentIntent(pi);
+        nm.notify(FOCUS_NOTIF_ID, builder.build());
+    }
+
+    public final class VerdantBridge {
+        @JavascriptInterface
+        public boolean isNativeApp() {
+            return true;
+        }
+
+        @JavascriptInterface
+        public void setKeepScreenOn(final boolean keepOn) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (keepOn) {
+                        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    } else {
+                        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void scheduleFocusNotification(final long delayMs, final String title, final String body) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIF_PERM);
+                    }
+                    if (pendingFocusNotifRunnable != null) {
+                        focusHandler.removeCallbacks(pendingFocusNotifRunnable);
+                    }
+                    pendingFocusNotifRunnable = new Runnable() {
+                        @Override
+                        public void run() {
+                            showFocusReadyNotification(title, body);
+                        }
+                    };
+                    focusHandler.postDelayed(pendingFocusNotifRunnable, Math.max(1000L, delayMs));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void cancelFocusNotification() {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (pendingFocusNotifRunnable != null) {
+                        focusHandler.removeCallbacks(pendingFocusNotifRunnable);
+                        pendingFocusNotifRunnable = null;
+                    }
+                    NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+                    if (nm != null) nm.cancel(FOCUS_NOTIF_ID);
+                }
+            });
+        }
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         if (webView != null) {
@@ -165,9 +326,14 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         if (requestCode == REQ_CAMERA_PERM) {
-            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
             launchFileOrCameraChooser(granted && acceptsImages(pendingChooserParams), pendingChooserParams);
+        } else if (requestCode == REQ_WEB_CAM_PERM && pendingWebPermission != null) {
+            PermissionRequest req = pendingWebPermission;
+            pendingWebPermission = null;
+            if (granted) req.grant(new String[]{PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+            else req.deny();
         }
     }
 

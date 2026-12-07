@@ -38,7 +38,15 @@ jobs:
             });
           '
 
-      - name: Verify sw.js and manifest.json syntax
+      - name: Verify JS modules, sw.js and manifest.json syntax
         run: |
           node --check sw.js
+          node --check game-logic.js
+          node --check rpg-lore.js
+          node --check expedition-logic.js
+          node --check pixel-art.js
+          node --check pixel-world.js
+          node --check audio-engine.js
+          node --check ui-map.js
+          node --check ui-lens.js
           node -e 'JSON.parse(require("node:fs").readFileSync("manifest.json", "utf8"))'

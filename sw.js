@@ -1,4 +1,4 @@
-const CACHE_NAME = 'verdant-knight-shell-v7';
+const CACHE_NAME = 'verdant-knight-shell-v8';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,9 @@ const SHELL_ASSETS = [
   './expedition-logic.js',
   './pixel-art.js',
   './pixel-world.js',
+  './audio-engine.js',
+  './ui-map.js',
+  './ui-lens.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -35,6 +38,16 @@ const SHELL_ASSETS = [
   './art/px-boss-moth.png',
   './art/px-boss-spore.png',
   './art/px-boss-stag.png',
+  './art/px-mob-briar.png',
+  './art/px-mob-granite.png',
+  './art/px-mob-glade.png',
+  './art/px-mob-hollow.png',
+  './art/px-mob-crown.png',
+  './art/px-arena-briar.png',
+  './art/px-arena-granite.png',
+  './art/px-arena-glade.png',
+  './art/px-arena-hollow.png',
+  './art/px-arena-crown.png',
   './art/px-npc-alden.png',
   './art/px-npc-veyra.png',
   './art/px-npc-orin.png',

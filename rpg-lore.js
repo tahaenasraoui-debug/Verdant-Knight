@@ -382,6 +382,53 @@ export const NPCS = {
   },
 };
 
+export const MAP_SANCTUARY_POS = { x: 76, y: 192 };
+
+export const CHARM_SYNERGIES = [
+  {
+    id: 'toxic_bloom',
+    name: 'Sporeburst Focus',
+    charms: ['spore_shroom', 'quick_focus'],
+    desc: 'Focus Soul erupts wild spores for 14 dmg and +4 Poison.',
+  },
+  {
+    id: 'shadow_siphon',
+    name: 'Moth-Soul Dance',
+    charms: ['soul_catcher', 'mothwing_cloak'],
+    desc: 'Every Evade dodge restores +1 Soul and +4 HP.',
+  },
+  {
+    id: 'iron_bramble',
+    name: 'Thornwall Bastion',
+    charms: ['stalwart_shell', 'thorns_bough'],
+    desc: 'Start every battle with +4 extra Guard and +2 extra Thorns.',
+  },
+  {
+    id: 'kings_reckoning',
+    name: 'Monarch’s Edge',
+    charms: ['pale_ring', 'kingsoul_sprout'],
+    desc: 'Weald-Blast deals +30% Soul dmg and inflicts +1 Weaken.',
+  },
+];
+
+export const PANTHEON_BINDINGS = {
+  no_elixirs: {
+    id: 'no_elixirs',
+    name: 'Binding of Fasts',
+    desc: 'Alchemy elixirs are sealed during Pantheon battles.',
+  },
+  three_notches: {
+    id: 'three_notches',
+    name: 'Binding of Charms',
+    desc: 'Only your first 3 Charm Notches remain active.',
+  },
+  ascended: {
+    id: 'ascended',
+    name: 'Binding of Guardians',
+    desc: 'Every Pantheon Guardian rises with +35% HP and +20% ATK.',
+  },
+};
+
 export const REALM_REGIONS = [
   {
     id: 't_briar',
@@ -389,14 +436,17 @@ export const REALM_REGIONS = [
     name: 'Region I: Briar Crossing',
     subtitle: 'Sunken Hedgerows & Moss-Bound Tollgate',
     biome: 'briar',
+    arenaBg: 'art/px-arena-briar.png',
+    mapPos: { x: 168, y: 162 },
     recommendedPower: 42,
     loreIntro:
       'Thick blackthorn arches lean over broken wagon ruts. Yellow eyes blink behind dew-heavy ferns where ancient watch-hounds still guard an empty gate.',
     skirmish: {
       name: 'Bramble Stalker',
       title: 'Thorn-Wreathed Scout',
-      sprite: 'art/px-boss-briar.png',
+      sprite: 'art/px-mob-briar.png',
       biome: 'briar',
+      arenaBg: 'art/px-arena-briar.png',
       hp: 46,
       atk: 8,
       shards: 22,
@@ -469,14 +519,17 @@ export const REALM_REGIONS = [
     name: 'Region II: Granite Gate',
     subtitle: 'Runed Quarries & Dwarven Lintels',
     biome: 'granite',
+    arenaBg: 'art/px-arena-granite.png',
+    mapPos: { x: 268, y: 122 },
     recommendedPower: 54,
     loreIntro:
       'Chiseled slate steps climb between echoing ravines. Lantern-pillars stand cold along the threshold where granite golems still test every passing oath.',
     skirmish: {
       name: 'Slate Shard-Sentinel',
       title: 'Runed Quarry Construct',
-      sprite: 'art/px-boss-golem.png',
+      sprite: 'art/px-mob-granite.png',
       biome: 'granite',
+      arenaBg: 'art/px-arena-granite.png',
       hp: 68,
       atk: 10,
       shards: 28,
@@ -548,14 +601,17 @@ export const REALM_REGIONS = [
     name: 'Region III: Moonlit Glade',
     subtitle: 'Silver-Birch Mirrors & Moth Mist',
     biome: 'glade',
+    arenaBg: 'art/px-arena-glade.png',
+    mapPos: { x: 374, y: 176 },
     recommendedPower: 66,
     loreIntro:
       'Pale moonbeams slant through silver birch trunks without casting shadows. Ghost-white moths swirl above sunken sundials waiting for dreamers.',
     skirmish: {
       name: 'Dusk-Pollen Weaver',
       title: 'Gossamer Ambush Moth',
-      sprite: 'art/px-boss-moth.png',
+      sprite: 'art/px-mob-glade.png',
       biome: 'glade',
+      arenaBg: 'art/px-arena-glade.png',
       hp: 86,
       atk: 12,
       shards: 34,
@@ -627,14 +683,17 @@ export const REALM_REGIONS = [
     name: 'Region IV: Spore Hollow',
     subtitle: 'Luminous Root-Caverns & Golden Caps',
     biome: 'hollow',
+    arenaBg: 'art/px-arena-hollow.png',
+    mapPos: { x: 468, y: 118 },
     recommendedPower: 78,
     loreIntro:
       'Descending stairs carved straight into ancient oak taproots lead to damp vaults lit only by giant glowing fungi and whispering underground streams.',
     skirmish: {
       name: 'Mire-Cap Crawler',
       title: 'Mycelial Vault Sentinel',
-      sprite: 'art/px-boss-spore.png',
+      sprite: 'art/px-mob-hollow.png',
       biome: 'hollow',
+      arenaBg: 'art/px-arena-hollow.png',
       hp: 108,
       atk: 14,
       shards: 40,
@@ -706,14 +765,17 @@ export const REALM_REGIONS = [
     name: 'Region V: Crown of the Old Grove',
     subtitle: 'Sunlit Canopy Summit & Sovereign Throne',
     biome: 'crown',
+    arenaBg: 'art/px-arena-crown.png',
+    mapPos: { x: 526, y: 66 },
     recommendedPower: 210,
     loreIntro:
       'High above the mist, golden oak boughs weave a cathedral open to wind and stars. Here waits the Elder Antler Guardian beside the First Seal.',
     skirmish: {
       name: 'Crownplate Stag-Guard',
       title: 'High-Bough Herald',
-      sprite: 'art/px-boss-stag.png',
+      sprite: 'art/px-mob-crown.png',
       biome: 'crown',
+      arenaBg: 'art/px-arena-crown.png',
       hp: 136,
       atk: 17,
       shards: 52,
@@ -820,6 +882,12 @@ export function ensureRpgState(state) {
       npcProgress: { alden: 0, veyra: 0, orin: 0 },
       epilogueOath: null,
       delvesCleared: 0,
+      pantheonBest: 0,
+      pantheonCleared: false,
+      pantheonBindingsCleared: [],
+      seasonOverride: null,
+      audioPrefs: { music: true, sfx: true, ambience: true },
+      deepFocus: false,
     };
   }
   const r = state.rpg;
@@ -831,6 +899,14 @@ export function ensureRpgState(state) {
   if (!r.loreUnlocked.includes('tab_01')) r.loreUnlocked.unshift('tab_01');
   if (!r.npcProgress || typeof r.npcProgress !== 'object') r.npcProgress = { alden: 0, veyra: 0, orin: 0 };
   if (!Number.isInteger(r.delvesCleared) || r.delvesCleared < 0) r.delvesCleared = 0;
+  if (!Number.isInteger(r.pantheonBest) || r.pantheonBest < 0 || r.pantheonBest > 5) r.pantheonBest = 0;
+  if (typeof r.pantheonCleared !== 'boolean') r.pantheonCleared = false;
+  if (!Array.isArray(r.pantheonBindingsCleared)) r.pantheonBindingsCleared = [];
+  if (r.seasonOverride === undefined) r.seasonOverride = null;
+  if (!r.audioPrefs || typeof r.audioPrefs !== 'object') {
+    r.audioPrefs = { music: true, sfx: true, ambience: true };
+  }
+  if (typeof r.deepFocus !== 'boolean') r.deepFocus = false;
   return r;
 }
 
@@ -1057,4 +1133,105 @@ export function chooseEpilogueOath(state, oathId) {
   const newCharm = unlockCharm(state, oath.charmId);
   const newTab = unlockLoreTablet(state, 'tab_15');
   return { ok: true, oath, newCharm, newTab };
+}
+
+export function getEffectiveEquippedCharms(state, notchCap = null) {
+  const equipped = Array.isArray(state?.rpg?.charmsEquipped) ? state.rpg.charmsEquipped : [];
+  if (!Number.isInteger(notchCap) || notchCap <= 0) {
+    return equipped.filter((id) => Object.hasOwn(CHARMS, id));
+  }
+  const active = [];
+  let used = 0;
+  for (const id of equipped) {
+    const c = CHARMS[id];
+    if (!c) continue;
+    if (used + c.notches <= notchCap) {
+      active.push(id);
+      used += c.notches;
+    }
+  }
+  return active;
+}
+
+export function getActiveSynergies(state, effectiveCharms = null) {
+  const active = Array.isArray(effectiveCharms)
+    ? effectiveCharms
+    : getEffectiveEquippedCharms(state, null);
+  return CHARM_SYNERGIES.filter((syn) => syn.charms.every((cid) => active.includes(cid)));
+}
+
+export function recordPantheonProgress(state, stageCleared, bindings = [], fullClear = false) {
+  const r = ensureRpgState(state);
+  if (!r) return;
+  const clamped = Math.max(0, Math.min(5, Math.floor(stageCleared || 0)));
+  r.pantheonBest = Math.max(r.pantheonBest || 0, clamped);
+  if (fullClear) {
+    r.pantheonCleared = true;
+    r.pantheonBest = 5;
+    for (const b of bindings) {
+      if (Object.hasOwn(PANTHEON_BINDINGS, b) && !r.pantheonBindingsCleared.includes(b)) {
+        r.pantheonBindingsCleared.push(b);
+      }
+    }
+    unlockLoreTablet(state, 'tab_15');
+  }
+}
+
+export function createPantheonRun(state, bindings = []) {
+  const r = ensureRpgState(state);
+  const validBindings = Array.isArray(bindings)
+    ? bindings.filter((b) => Object.hasOwn(PANTHEON_BINDINGS, b))
+    : [];
+  const cap = validBindings.includes('three_notches') ? 3 : null;
+  const charms = getEffectiveEquippedCharms(state, cap);
+  const maxHp =
+    60 + statOf(state, 'bark') * 2 + statOf(state, 'fungus') * 2 + (charms.includes('stalwart_shell') ? 18 : 0);
+  const startSoul = (charms.includes('soul_catcher') ? 1 : 0) + (charms.includes('kingsoul_sprout') ? 1 : 0);
+  if (!r) return null;
+  return {
+    stage: 0, // 0..4 for REALM_REGIONS[0..4]
+    totalStages: REALM_REGIONS.length,
+    bindings: validBindings,
+    hp: maxHp,
+    maxHp,
+    soul: Math.min(6, startSoul),
+    atBench: false,
+    shardsEarned: 0,
+  };
+}
+
+export function advancePantheonAfterVictory(run, state, survivorsHp, remainingSoul, benchRestChoice = null) {
+  if (!run) return { done: false };
+  if (Number.isFinite(survivorsHp)) run.hp = Math.max(1, Math.min(run.maxHp, survivorsHp));
+  if (Number.isFinite(remainingSoul)) run.soul = Math.max(0, Math.min(6, remainingSoul));
+
+  if (benchRestChoice) {
+    if (benchRestChoice === 'rest') {
+      run.hp = run.maxHp;
+    } else if (benchRestChoice === 'soul') {
+      run.soul = Math.min(6, run.soul + 3);
+    }
+    run.atBench = false;
+    run.stage += 1;
+    return { done: false, atBench: false, nextStage: run.stage };
+  }
+
+  const clearedStage = run.stage + 1;
+  if (clearedStage >= run.totalStages) {
+    recordPantheonProgress(state, 5, run.bindings, true);
+    const bonusShards = 120 + run.bindings.length * 45;
+    addShards(state, bonusShards);
+    run.shardsEarned += bonusShards;
+    return { done: true, clearedStage: 5, bonusShards };
+  }
+
+  recordPantheonProgress(state, clearedStage, run.bindings, false);
+  // Offer a Wayfarer Rest Bench after Boss 2 (clearedStage 2) and Boss 4 (clearedStage 4)
+  if (clearedStage === 2 || clearedStage === 4) {
+    run.atBench = true;
+    return { done: false, atBench: true, clearedStage };
+  }
+
+  run.stage += 1;
+  return { done: false, atBench: false, nextStage: run.stage, clearedStage };
 }
