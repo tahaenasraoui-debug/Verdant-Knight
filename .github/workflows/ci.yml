@@ -49,4 +49,5 @@ jobs:
           node --check audio-engine.js
           node --check ui-map.js
           node --check ui-lens.js
+          node --check vision-prompts.js
           node -e 'JSON.parse(require("node:fs").readFileSync("manifest.json", "utf8"))'

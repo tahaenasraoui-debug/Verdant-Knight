@@ -13,6 +13,7 @@ import * as pixelWorld from '../pixel-world.js';
 import * as audioEngine from '../audio-engine.js';
 import * as uiMap from '../ui-map.js';
 import * as uiLens from '../ui-lens.js';
+import * as visionPrompts from '../vision-prompts.js';
 
 const {
   SAVE_KEY,
@@ -82,7 +83,11 @@ const {
   getReadyTrialCount,
   mapLabelToElement,
   describeFindSource,
+  describeRejectedFind,
+  analyzePhotoTexture,
+  evaluateZeroShotEmbedding,
   classifyPixelsFallback,
+  classifyPixelsWithGate,
 } = gameLogic;
 
 const {
@@ -178,6 +183,15 @@ test('mapLabelToElement avoids substring false positives and invalid inputs', ()
   assert.equal(mapLabelToElement('analog clock'), null);
   assert.equal(mapLabelToElement('pineapple'), null);
   assert.equal(mapLabelToElement('container ship'), null);
+  assert.equal(mapLabelToElement('swimming trunks, bathing trunks'), null);
+  assert.equal(mapLabelToElement('timber wolf, grey wolf, gray wolf'), null);
+  assert.equal(mapLabelToElement('wood rabbit, cottontail'), null);
+  assert.equal(mapLabelToElement('lawn mower, mower'), null);
+  assert.equal(mapLabelToElement('cairn, cairn terrier'), null);
+  assert.equal(mapLabelToElement('rock crab, Cancer irroratus'), null);
+  assert.equal(mapLabelToElement('rock python, rock snake'), null);
+  assert.equal(mapLabelToElement('Tibetan terrier, chrysanthemum dog'), null);
+  assert.equal(mapLabelToElement('hip'), null);
 });
 
 test('classifyPixelsFallback classifies dominant color palettes cleanly', () => {
@@ -353,24 +367,35 @@ test('saveState handles QuotaExceededError by pruning oldest thumbnails and noti
   assert.equal(zeroNotices[0].type, 'quota-full');
 });
 
-test('describeFindSource distinguishes MobileNetV4 AI, color-heuristic fallback, and forage mode', () => {
+test('describeFindSource and describeRejectedFind format AI, texture fallback, and rejections', () => {
   assert.match(describeFindSource(false, { method: 'forage' }), /Gathered by hand/);
   assert.match(
-    describeFindSource(true, { method: 'ai', label: 'daisy', score: 0.914 }),
+    describeFindSource(true, { method: 'ai', label: 'wildflower bloom', score: 0.914 }),
+    /MobileCLIP Vision \(wildflower bloom · 91%\)/
+  );
+  assert.match(
+    describeFindSource(true, { method: 'ai', engine: 'mobilenet', label: 'daisy', score: 0.914 }),
     /MobileNetV4 \(daisy · 91%\)/
   );
   assert.match(
-    describeFindSource(true, { method: 'fallback', reason: 'unavailable' }),
-    /color-heuristic fallback.*MobileNetV4/i
+    describeFindSource(true, { method: 'fallback', reason: 'offline' }),
+    /offline texture lens.*MobileCLIP/i
   );
   assert.match(
     describeFindSource(true, { method: 'fallback', reason: 'unmatched', topLabel: '<laptop>' }),
-    /color-heuristic fallback.*&lt;laptop&gt;/i
+    /offline texture lens.*&lt;laptop&gt;/i
   );
   assert.match(
     describeFindSource(true, { method: 'fallback', reason: 'error' }),
-    /color-heuristic fallback.*MobileNetV4 inference failed/i
+    /offline texture lens.*inference failed/i
   );
+
+  assert.match(describeRejectedFind({ reason: 'too-dark' }), /too dark/i);
+  assert.match(describeRejectedFind({ reason: 'overexposed' }), /washed out/i);
+  assert.match(describeRejectedFind({ reason: 'blank-or-blurry' }), /uniform or out of focus/i);
+  assert.match(describeRejectedFind({ reason: 'flat-offline' }), /offline.*natural organic texture/i);
+  assert.match(describeRejectedFind({ reason: 'non-nature', topLabel: '<desk>' }), /saw "&lt;desk&gt;"/i);
+  assert.match(describeRejectedFind({ reason: 'low-confidence' }), /No clear bark, foliage/i);
 });
 
 test('offline app shell assets, manifest, service worker, and index.html script syntax are valid', () => {
@@ -391,6 +416,7 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'audio-engine.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'ui-map.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'ui-lens.js')), true);
+  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'vision-prompts.js')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
   assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-512.png')), true);
@@ -445,6 +471,7 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     ['./audio-engine.js', audioEngine],
     ['./ui-map.js', uiMap],
     ['./ui-lens.js', uiLens],
+    ['./vision-prompts.js', visionPrompts],
   ];
   for (const [specifier, modExports] of moduleChecks) {
     const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -479,11 +506,11 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
   }
 
-  // Verify sw.js syntax and required v8 shell assets
+  // Verify sw.js syntax and required v9 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v8/);
+  assert.match(swCode, /verdant-knight-shell-v9/);
   for (const asset of [
     './index.html',
     './styles.css',
@@ -495,6 +522,7 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     './audio-engine.js',
     './ui-map.js',
     './ui-lens.js',
+    './vision-prompts.js',
     './manifest.json',
     './icons/icon.svg',
     './icons/icon-192.png',
@@ -1347,4 +1375,84 @@ test('v3.0 Phase 2 bosses, 4 Charm Synergies, and Pantheon Boss Rush bindings re
   assert.equal(s2.rpg.pantheonCleared, true);
   assert.equal(s2.rpg.pantheonBest, 5);
   assert.deepEqual(s2.rpg.pantheonBindingsCleared, ['no_elixirs', 'three_notches', 'ascended']);
+});
+
+test('MobileCLIP vision prompts, zero-shot acceptance/rejection gates, and texture filter work accurately', () => {
+  const prompts = visionPrompts.getDecodedVisionPrompts();
+  assert.equal(visionPrompts.VISION_MODEL_ID, 'Xenova/mobileclip_s0');
+  assert.equal(prompts.filter((p) => p.kind === 'nature').length, 15);
+  assert.equal(prompts.filter((p) => p.kind === 'non_nature').length, 15);
+
+  for (const p of prompts) {
+    assert.equal(p.vec.length, visionPrompts.VISION_EMBED_DIM);
+    let normSq = 0;
+    for (let i = 0; i < p.vec.length; i++) normSq += p.vec[i] * p.vec[i];
+    assert.ok(Math.abs(Math.sqrt(normSq) - 1) < 1e-4);
+  }
+
+  // Test texture gates
+  const makeGrid = (fn, w = 48, h = 48) => {
+    const out = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const [r, g, b] = fn(x, y);
+        const o = (y * w + x) * 4;
+        out[o] = r;
+        out[o + 1] = g;
+        out[o + 2] = b;
+        out[o + 3] = 255;
+      }
+    }
+    return out;
+  };
+
+  const dark = analyzePhotoTexture(makeGrid(() => [5, 5, 5]), 48, 48);
+  assert.equal(dark.usable, false);
+  assert.equal(dark.reason, 'too-dark');
+
+  const white = analyzePhotoTexture(makeGrid(() => [248, 248, 246]), 48, 48);
+  assert.equal(white.usable, false);
+  assert.equal(white.reason, 'overexposed');
+
+  const flatGray = analyzePhotoTexture(makeGrid(() => [128, 128, 128]), 48, 48);
+  assert.equal(flatGray.usable, false);
+  assert.equal(flatGray.reason, 'blank-or-blurry');
+
+  // High-contrast monochrome wall/text pattern rejected by offline strict gate
+  const grayStripe = makeGrid((x, y) => ((x + y) % 8 < 4 ? [220, 220, 220] : [130, 130, 130]));
+  const wallRes = classifyPixelsWithGate(grayStripe, 48, 48, () => 0);
+  assert.equal(wallRes.accepted, false);
+  assert.equal(wallRes.reason, 'flat-offline');
+
+  // Textured organic foliage grid passes offline gate and yields leaf
+  const leafGrid = makeGrid((x, y) => ((x * 3 + y * 5) % 7 < 3 ? [28, 178, 52] : [58, 130, 38]));
+  const leafTex = analyzePhotoTexture(leafGrid, 48, 48);
+  assert.equal(leafTex.usable, true);
+  const offlineLeaf = classifyPixelsWithGate(leafGrid, 48, 48, () => 0);
+  assert.equal(offlineLeaf.accepted, true);
+  assert.equal(offlineLeaf.elKey, 'leaf');
+
+  // Zero-shot evaluator accepts each of the 5 nature elements cleanly
+  for (const elKey of EL_KEYS) {
+    const p = prompts.find((item) => item.el === elKey);
+    const res = evaluateZeroShotEmbedding(p.vec, prompts, { texture: leafTex });
+    assert.equal(res.accepted, true, `Expected ${elKey} prompt vector to be accepted`);
+    assert.equal(res.elKey, elKey);
+    assert.equal(res.method, 'ai');
+    assert.ok(res.score > 0.9);
+  }
+
+  // Zero-shot evaluator rejects non-nature distractors (e.g. desk, mug, wall, person)
+  for (const negId of ['neg_comp', 'neg_desk', 'neg_wall', 'neg_mug', 'neg_person']) {
+    const neg = prompts.find((item) => item.id === negId);
+    const res = evaluateZeroShotEmbedding(neg.vec, prompts, { texture: leafTex });
+    assert.equal(res.accepted, false, `Expected ${negId} to be rejected`);
+    assert.equal(res.reason, 'non-nature');
+    assert.equal(res.elKey, null);
+  }
+
+  // Unrelated orthogonal vector (low similarity / no margin) also rejected
+  const flatEmbed = new Float32Array(visionPrompts.VISION_EMBED_DIM);
+  const zeroRes = evaluateZeroShotEmbedding(flatEmbed, prompts, { texture: leafTex });
+  assert.equal(zeroRes.accepted, false);
 });

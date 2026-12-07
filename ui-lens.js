@@ -58,9 +58,12 @@ export async function openLiveLensModal({
   const statusEl = modalBox.querySelector('#lensStatusTag');
   const previewEl = modalBox.querySelector('#lensPreviewTag');
   const msgEl = modalBox.querySelector('#lensFallbackMsg');
+  const reticleEl = modalBox.querySelector('.lens-reticle');
+  let previewBusy = false;
 
   const shutdown = () => {
     stopActiveLensStream();
+    previewBusy = false;
     if (videoEl) videoEl.srcObject = null;
   };
 
@@ -129,16 +132,26 @@ export async function openLiveLensModal({
 
   if (typeof classifyPreviewFrame === 'function') {
     previewInterval = setInterval(async () => {
-      if (!activeStream || !videoEl.videoWidth) return;
+      if (previewBusy || !activeStream || !videoEl.videoWidth) return;
+      previewBusy = true;
       try {
-        const snap = grabSquareDataUrl(48);
+        const snap = grabSquareDataUrl(256);
         if (!snap) return;
         const guess = await classifyPreviewFrame(snap.canvas, snap.dataUrl);
         if (guess && previewEl && modalBox.contains(previewEl)) {
-          previewEl.textContent = guess;
+          const accepted = typeof guess === 'object' ? Boolean(guess.accepted) : true;
+          const text = typeof guess === 'object' ? guess.text : String(guess);
+          if (text) previewEl.textContent = text;
+          if (reticleEl) {
+            reticleEl.classList.toggle('locked', accepted);
+            reticleEl.classList.toggle('rejected', !accepted);
+          }
         }
-      } catch (err) {}
-    }, 950);
+      } catch (err) {
+      } finally {
+        previewBusy = false;
+      }
+    }, 1100);
   }
 
   captureBtn.addEventListener('click', () => {

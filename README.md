@@ -4,7 +4,7 @@
 [![Deploy to GitHub Pages](https://github.com/tahaenasraoui-debug/Verdant-Knight/actions/workflows/pages.yml/badge.svg)](https://github.com/tahaenasraoui-debug/Verdant-Knight/actions/workflows/pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Offline-first naturalist RPG (`v3.0.0`, Songs of Aethelgard) running in the browser and native Android WebView with on-device WebGPU vision inference (Transformers.js + quantized MobileNetV4). Built for the Hacktoberfest Open-Source AI Challenge (Week 1: "Touch Grass").
+Offline-first naturalist RPG (`v3.1.0`, Songs of Aethelgard) running in the browser and native Android WebView with on-device WebGPU zero-shot vision verification (Transformers.js + MobileCLIP-S0). Built for the Hacktoberfest Open-Source AI Challenge (Week 1: "Touch Grass").
 
 ![The Verdant Knight Walkthrough](docs/assets/demo.gif)
 
@@ -33,7 +33,7 @@ Photograph bark, foliage, stones, flowers, or fungi through the live in-app **Fi
 ## Gameplay Loop & Systems
 
 * **Live Field Lens Viewfinder vs. Camp Forage (`ui-lens.js`):**
-  * **Field Lens Harvest:** Opens a live in-app camera reticle via `getUserMedia` (with instant photo-picker fallback) to capture nature specimens for `+25%` Field Lens XP, `+15%` AI Match bonus when MobileNetV4 matches a nature class, WIS + Seasonal affinity (`+3%`) Rare/Legendary odds, Botanical Satchel charges, **Amber Shards**, and **Trail Variety Streak** stacks. An 8x8 perceptual average-hash detects duplicate frames taken the same day and awards reduced `35%` Field Study XP.
+  * **Field Lens Harvest:** Opens a live in-app camera reticle via `getUserMedia` (with instant photo-picker fallback) using **MobileCLIP-S0** (`vision-prompts.js`) zero-shot comparison against 15 natural foraging categories and 15 non-nature distractors. Verified bark, foliage, stone, bloom, or fungus captures award `+25%` Field Lens XP, `+15%` AI Match bonus, WIS + Seasonal affinity (`+3%`) Rare/Legendary odds, Botanical Satchel charges, **Amber Shards**, and **Trail Variety Streak** stacks, while random indoor items, people, walls, or blank frames are rejected cleanly with zero rewards. An 8x8 perceptual average-hash detects duplicate frames taken the same day and awards reduced `35%` Field Study XP.
   * **Camp Forage:** Works offline anywhere at `60%` XP, capped at `3` charges per day (`2` Field Lens captures replenish `+1` Forage charge).
 * **Real-Time Seasonal Focus Grove & Android Bridge:**
   * Pick one of 5 elemental species (`Elder Oak`, `Whisper Pine`, `Rune Cedar`, `Sakura Blossom`, `Lantern Morel`) and a `5m` to `60m` focus timer with procedural rain/campfire/owl soundscapes. Watch your sapling sprout across 4 growth stages inside the **Sanctuary Glade**, watch permanent trees, bioluminescent toadstools, moss lanterns, snow/petals/autumn leaves, and fireflies populate the full-viewport **Living Forest** across real calendar seasons (`Spring`, `Summer`, `Autumn`, `Winter` or Sanctuary Settings override), and keep Android screens awake + alert on backgrounding via **Deep Focus**.
@@ -62,7 +62,7 @@ Full system specifications and visual design rules live in [`DESIGN.md`](DESIGN.
 
 ## Android Installation (Signed APK & PWA)
 
-* **Download Standalone APK (`v3.0.0`, `com.verdantknight.game`):** [verdant-knight.apk](https://github.com/tahaenasraoui-debug/Verdant-Knight/releases/download/v3.0.0/verdant-knight.apk) (or browse [GitHub Releases](https://github.com/tahaenasraoui-debug/Verdant-Knight/releases))
+* **Download Standalone APK (`v3.1.0`, `com.verdantknight.game`):** [verdant-knight.apk](https://github.com/tahaenasraoui-debug/Verdant-Knight/releases/download/v3.1.0/verdant-knight.apk) (or browse [GitHub Releases](https://github.com/tahaenasraoui-debug/Verdant-Knight/releases))
 * **Build Locally from Source:** Requires JDK + Android SDK platform 35 & build-tools (`android/build-apk.sh`):
 
 ```bash
@@ -74,7 +74,7 @@ Native APK features powered by `MainActivity.java` (`VerdantBridge`): interactiv
 
 You can also install **The Verdant Knight** as an offline-capable Progressive Web App (PWA):
 
-1. Open the [Live Web App](https://tahaenasraoui-debug.github.io/Verdant-Knight/) in Chrome or Firefox on Android while connected so the app shell (`sw.js`), icons, and model weights (~15 MB) can cache locally (or trigger **Pre-Cache AI** inside Settings).
+1. Open the [Live Web App](https://tahaenasraoui-debug.github.io/Verdant-Knight/) in Chrome or Firefox on Android while connected so the app shell (`sw.js`), icons, and MobileCLIP-S0 vision weights (~23 MB WebGPU / ~45 MB WASM) can cache locally (or trigger **Pre-Cache AI** inside Settings).
 2. Tap **Add to Home Screen** (or **Install App**) in your browser menu.
 3. Grant camera permissions when harvesting specimens; the color-heuristic lens and Forage Mode continue to work offline even without cached model weights.
 
@@ -82,9 +82,9 @@ You can also install **The Verdant Knight** as an offline-capable Progressive We
 
 * **Stardew x Terraria 16-Bit Pixel RPG Interface:** Nine-slice carved honey-oak and dark cedar wooden borders (`styles.css`), square inventory/skill slots, live 60fps virtual-pixel Sanctuary Glade with clickable Hearth NPCs (`ALDEN`, `VEYRA`, `ORIN`), 5 custom `480x168` Biome Battle Arenas (`art/px-arena-*.png`), full-viewport seasonal **Living Forest** canvas (`pixel-world.js`), full-body `64x64` Hero sprites (`art/px-hero-*.png`), `64x64` NPC/Hero portraits (`art/px-portrait-*.png`, `art/px-npc-*.png`), chroma-keyed `64x64` Boss & Skirmish Mob sprites (`art/px-boss-*.png`, `art/px-mob-*.png`), and self-hosted pixel typography (`Pixelify Sans`, `Silkscreen`, `Plus Jakarta Sans` in `fonts/`).
 * **Modular 16-Bit Sprite, Atlas & Viewfinder Engines (`pixel-art.js`, `ui-map.js`, `ui-lens.js`):** Full-body `64x64` animated Hero canvas rendering with customizable Heraldry Pennant banners; crisp 16x16 pixel UI/charm/companion icons; 45 color and silhouette Herbarium plates; interactive SVG Parchment World Atlas + Pantheon of the Old Grove panels; live `getUserMedia` Field Lens Viewfinder with file fallback; and an offscreen `640x380` Walk Chronicle PNG postcard renderer.
-* **Client-Side Open-Weight Vision Model:** Evaluates photos using quantized **MobileNetV4** (`onnx-community/mobilenetv4_conv_small.e2400_r224_in1k`) loaded dynamically on game entry via **Transformers.js v3** and **WebGPU** (with WASM fallback and an offline HSV color-heuristic fallback). Zero photos or telemetry leave the device.
+* **Client-Side Zero-Shot Vision Engine (`vision-prompts.js`):** Verifies specimens using Apple's **MobileCLIP-S0** vision encoder (`Xenova/mobileclip_s0`) paired with precomputed compact normalized `Int16` text embeddings (`vision-prompts.js`) loaded dynamically via **Transformers.js v3** and **WebGPU** (with WASM fallback and a texture-gated offline fallback that ignores flat/blank/untextured frames). Zero photos or telemetry leave the device.
 * **Procedural Web Audio Soundtrack & Focus Ambience (`audio-engine.js`):** Synthesizes scene-specific melodies (`title`, `sanctuary`, `focus`, `delve`, `battle`, Phase 2 rush), retro combat/discovery SFX, filtered Focus rain/hearth ambience, independent Music/SFX/Ambience toggles, and automatic background-tab suspension.
-* **Offline-First Shell & Persistence:** Service Worker (`sw.js`, `verdant-knight-shell-v8`) caching scripts, fonts, icons, and pixel sprites with network-first HTML navigation, plus validated `localStorage` saves, legacy `v1`/`v2` auto-normalization to `v3` (`pantheonBest`, `audioPrefs`, `seasonOverride`, `deepFocus`), oldest-thumbnail pruning on `QuotaExceededError`, and JSON Save Export/Import.
+* **Offline-First Shell & Persistence:** Service Worker (`sw.js`, `verdant-knight-shell-v9`) caching scripts, fonts, icons, and pixel sprites with network-first HTML navigation, plus validated `localStorage` saves, legacy `v1`/`v2` auto-normalization to `v3` (`pantheonBest`, `audioPrefs`, `seasonOverride`, `deepFocus`), oldest-thumbnail pruning on `QuotaExceededError`, and JSON Save Export/Import.
 
 ## Quickstart & Local Setup
 
@@ -109,13 +109,14 @@ node --check pixel-world.js
 node --check audio-engine.js
 node --check ui-map.js
 node --check ui-lens.js
+node --check vision-prompts.js
 ```
 
 ## Architecture & Stack
 
-* **Static App Shell:** Zero-build `index.html`, `styles.css`, `game-logic.js`, `rpg-lore.js`, `expedition-logic.js`, `pixel-art.js`, `pixel-world.js`, `audio-engine.js`, `ui-map.js`, `ui-lens.js`, `manifest.json`, `sw.js`, `icons/`, `fonts/`, and `art/`
+* **Static App Shell:** Zero-build `index.html`, `styles.css`, `game-logic.js`, `rpg-lore.js`, `expedition-logic.js`, `pixel-art.js`, `pixel-world.js`, `audio-engine.js`, `ui-map.js`, `ui-lens.js`, `vision-prompts.js`, `manifest.json`, `sw.js`, `icons/`, `fonts/`, and `art/`
 * **Runtime & AI Pipeline:** [Transformers.js v3](https://github.com/huggingface/transformers.js) (`@huggingface/transformers`, loaded dynamically)
-* **Model Backbone:** `onnx-community/mobilenetv4_conv_small.e2400_r224_in1k`
+* **Model Backbone:** `Xenova/mobileclip_s0` (vision encoder + precomputed `vision-prompts.js` embeddings)
 * **Graphics, Atlas & Audio:** Live 16-bit HTML5 Canvas engine (`pixel-world.js`, `pixel-art.js`), interactive SVG Map & Pantheon renderer (`ui-map.js`), live viewfinder (`ui-lens.js`), quantized pixel portraits, arenas & sprites (`art/`), and Web Audio API procedural soundtrack/SFX (`audio-engine.js`)
 * **Testing:** Node built-in test runner (`node --test`, zero external dependencies)
 
@@ -138,6 +139,7 @@ Contributions, bug reports, and feature suggestions are welcome. For larger chan
    node --check audio-engine.js
    node --check ui-map.js
    node --check ui-lens.js
+   node --check vision-prompts.js
    ```
 
 4. Open a Pull Request describing what changed and why (include screenshots or a GIF for UI changes, and link any related issue).
