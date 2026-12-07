@@ -5,7 +5,7 @@
  * - Sanctuary mode: day/night wooded glade, progressive shrine/oak, Knight & companions
  * - Battle mode: biome-tinted encounter stage, Knight vs transparent 64x64 pixel boss
  */
-import { drawPixelKnight } from './pixel-art.js';
+import { drawPixelKnight, HERO_SPRITES } from './pixel-art.js';
 import { getSanctuaryProgress, getTimeOfDay } from './game-logic.js';
 
 export const WORLD_W = 360;
@@ -27,6 +27,15 @@ const BIOME_PALETTES = {
   daily: SKY_PALETTES.day,
 };
 
+const BIOME_TINTS = {
+  briar: null,
+  granite: 'rgba(110, 148, 180, 0.20)',
+  glade: 'rgba(115, 76, 175, 0.22)',
+  hollow: 'rgba(74, 128, 52, 0.22)',
+  crown: 'rgba(255, 220, 110, 0.14)',
+  daily: 'rgba(247, 146, 41, 0.10)',
+};
+
 export function createWorldRenderer(canvas, { onKnightClick } = {}) {
   const ctx = canvas.getContext('2d');
   let vw = WORLD_W;
@@ -46,6 +55,9 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
   let bossAnimTimer = 0;
   let bossFlashTimer = 0;
   let shakeTimer = 0;
+  let slashTimer = 0;
+  let slashColor = '#ffe27a';
+  let guardTimer = 0;
 
   const particles = [];
   const popups = [];
@@ -135,9 +147,26 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     });
   }
 
+  function gladeMapX(x) {
+    if (vw <= 480) {
+      const sx = Math.max(0, Math.min(480 - vw, Math.round((480 - vw) / 2)));
+      return Math.round(x - sx);
+    }
+    return Math.round((x / 480) * vw);
+  }
+
+  function getSanctuaryKnightX() {
+    return Math.max(24, gladeMapX(142));
+  }
+
+  function getHeroImg() {
+    const cls = currentState?.cls || 'oak';
+    return loadImage(HERO_SPRITES[cls] || HERO_SPRITES.oak);
+  }
+
   function battleCoords() {
-    const kx = Math.round(vw * 0.16);
-    const bx = Math.max(kx + 96, Math.round(vw * 0.84) - 64);
+    const kx = Math.max(20, gladeMapX(116));
+    const bx = Math.min(vw - 84, Math.max(kx + 96, gladeMapX(300)));
     return { kx, kcx: kx + 32, bx, bcx: bx + 32 };
   }
 
@@ -152,11 +181,14 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
         bossAnimTimer = 14;
         shakeTimer = 10;
         const skillCols = { leaf: '#4cab42', stone: '#b7d4e6', fungus: '#96db5a' };
-        spawnBurst(bcx, 102, skillCols[ev.skill] || '#ffe27a', ev.crit ? 18 : 12);
+        slashTimer = 14;
+        slashColor = skillCols[ev.skill] || '#ffe27a';
+        spawnBurst(bcx, 102, slashColor, ev.crit ? 18 : 12);
         spawnPopup(bcx - 10, 74, `-${ev.amount}`, ev.crit ? '#ffe27a' : '#fff9ea');
       } else if (ev.kind === 'guard') {
         knightAnim = 'guard';
         knightAnimTimer = 22;
+        guardTimer = 18;
         spawnBurst(kcx, 112, '#7da0b5', 10, -0.5);
         spawnPopup(kcx - 12, 82, `+${ev.amount} GUARD`, '#b7d4e6');
       } else if (ev.kind === 'heal') {
@@ -173,6 +205,7 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
         bossAnimTimer = 16;
         knightAnim = ev.hpDmg > 0 ? 'hurt' : 'guard';
         knightAnimTimer = 16;
+        if (ev.hpDmg <= 0) guardTimer = 16;
         shakeTimer = ev.hpDmg > 0 ? 10 : 4;
         spawnBurst(kcx, 112, ev.hpDmg > 0 ? '#f79229' : '#7da0b5', 12);
         spawnPopup(kcx - 12, 82, ev.hpDmg > 0 ? `-${ev.hpDmg}` : 'BLOCKED!', ev.hpDmg > 0 ? '#f27c9d' : '#b7d4e6');
@@ -198,19 +231,26 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
   }
 
+  function preloadWorldAssets(state, battle) {
+    loadImage('art/px-glade-day.png');
+    loadImage('art/px-glade-night.png');
+    if (state?.cls && HERO_SPRITES[state.cls]) loadImage(HERO_SPRITES[state.cls]);
+    if (battle?.sprite) loadImage(battle.sprite);
+  }
+
   function setMode(nextMode, state, battle = null) {
     mode = nextMode;
     currentState = state;
     currentBattle = battle;
     if (nextMode === 'title') loadImage('art/px-title-valley.png');
-    if (battle?.sprite) loadImage(battle.sprite);
+    preloadWorldAssets(state, battle);
     syncCanvasAspect();
   }
 
   function updateData(state, battle = null) {
     currentState = state;
     currentBattle = battle;
-    if (battle?.sprite) loadImage(battle.sprite);
+    preloadWorldAssets(state, battle);
   }
 
   function drawSkyAndParallax(pal, tod) {
@@ -327,33 +367,100 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
   }
 
-  function drawHearthAndLandmarks(sanctuary, tod) {
-    const cx = Math.round(vw * 0.54);
-    const cy = 138;
+  function drawGladeBackdrop(tod, pal, biomeTint = null, isBattle = false) {
+    const isNightGlade = tod === 'night' || tod === 'dusk';
+    const bgSrc = isNightGlade ? 'art/px-glade-night.png' : 'art/px-glade-day.png';
+    const bg = loadImage(bgSrc);
 
-    // Stepped soft circular lantern firelight (never a sharp rectangle)
-    if (tod === 'night' || tod === 'dusk') {
-      ctx.fillStyle = 'rgba(247, 146, 41, 0.10)';
-      ctx.fillRect(cx - 22, cy - 10, 44, 16);
-      ctx.fillRect(cx - 16, cy - 14, 32, 24);
-      ctx.fillStyle = 'rgba(255, 226, 122, 0.14)';
-      ctx.fillRect(cx - 10, cy - 8, 20, 14);
+    if (bg && bg.complete && bg.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = false;
+      let mapX;
+      let mapY;
+      if (vw <= 480) {
+        const sx = Math.max(0, Math.min(480 - vw, Math.round((480 - vw) / 2)));
+        ctx.drawImage(bg, sx, 0, vw, 168, 0, 0, vw, vh);
+        mapX = (x) => Math.round(x - sx);
+        mapY = (y) => Math.round(y);
+      } else {
+        const sy = Math.min(24, Math.round((vw - 480) * 0.12));
+        const sh = Math.max(142, 168 - sy);
+        ctx.drawImage(bg, 0, sy, 480, sh, 0, 0, vw, vh);
+        mapX = (x) => Math.round((x / 480) * vw);
+        mapY = (y) => Math.round(((y - sy) / sh) * vh);
+      }
+
+      // In boss encounters, patch the stone firepit cleanly in mapped coordinates so bosses stand on meadow turf
+      if (isBattle) {
+        const py = isNightGlade ? 122 : 120;
+        const dx = mapX(258);
+        const dw = Math.max(24, mapX(376) - dx);
+        const dy = mapY(py);
+        ctx.drawImage(bg, 148, py, 114, 168 - py, dx, dy, dw, vh - dy);
+      }
+
+      if (tod === 'dawn') {
+        ctx.fillStyle = 'rgba(245, 165, 95, 0.16)';
+        ctx.fillRect(0, 0, vw, vh);
+      } else if (tod === 'dusk') {
+        ctx.fillStyle = 'rgba(176, 78, 92, 0.18)';
+        ctx.fillRect(0, 0, vw, vh);
+      }
+      if (biomeTint) {
+        ctx.fillStyle = biomeTint;
+        ctx.fillRect(0, 0, vw, vh);
+      }
+      return { mapX, mapY, hasGladeBg: true };
     }
 
+    drawSkyAndParallax(pal, tod);
+    return {
+      mapX: (x) => Math.round((x / 480) * vw),
+      mapY: (y) => y,
+      hasGladeBg: false,
+    };
+  }
+
+  function drawHearthAndLandmarks(sanctuary, tod, mapX, mapY, hasGladeBg = false) {
+    const isNightGlade = tod === 'night' || tod === 'dusk';
+    const cx = hasGladeBg ? mapX(isNightGlade ? 326 : 314) : Math.round(vw * 0.54);
+    const cy = hasGladeBg ? mapY(isNightGlade ? 140 : 135) : 138;
+
+    // Warm firelight aura in night/dusk
+    if (tod === 'night' || tod === 'dusk') {
+      ctx.fillStyle = 'rgba(247, 146, 41, 0.14)';
+      ctx.fillRect(cx - 26, cy - 12, 52, 20);
+      ctx.fillRect(cx - 20, cy - 17, 40, 28);
+      ctx.fillStyle = 'rgba(255, 226, 122, 0.18)';
+      ctx.fillRect(cx - 12, cy - 10, 24, 16);
+    }
+
+    if (!hasGladeBg) {
+      ctx.fillStyle = '#24140e';
+      ctx.fillRect(cx - 10, cy + 2, 20, 6);
+      ctx.fillStyle = '#698599';
+      ctx.fillRect(cx - 9, cy + 3, 4, 3);
+      ctx.fillRect(cx + 5, cy + 3, 4, 3);
+    }
+    // Crossed hardwood logs + 3-frame warm hearth fire sized cleanly to stone ring
     ctx.fillStyle = '#24140e';
-    ctx.fillRect(cx - 10, cy + 2, 20, 6);
-    ctx.fillStyle = '#698599';
-    ctx.fillRect(cx - 9, cy + 3, 4, 3);
-    ctx.fillRect(cx + 5, cy + 3, 4, 3);
+    ctx.fillRect(cx - 9, cy + 1, 18, 5);
     ctx.fillStyle = '#6b3e1e';
-    ctx.fillRect(cx - 5, cy + 1, 10, 4);
+    ctx.fillRect(cx - 8, cy + 2, 16, 3);
+    ctx.fillStyle = '#9e6234';
+    ctx.fillRect(cx - 6, cy + 2, 5, 2);
+    ctx.fillRect(cx + 2, cy + 2, 4, 2);
+
     const fFrame = Math.floor(tick / 6) % 3;
     ctx.fillStyle = '#cf4a1f';
-    ctx.fillRect(cx - 4, cy - 4 - fFrame, 8, 6);
+    ctx.fillRect(cx - 7, cy - 5 - fFrame, 14, 7);
+    ctx.fillRect(cx - 4, cy - 9 - ((fFrame + 1) % 2), 8, 5);
     ctx.fillStyle = '#f79229';
-    ctx.fillRect(cx - 3, cy - 3 - ((fFrame + 1) % 2), 6, 5);
+    ctx.fillRect(cx - 5, cy - 4 - ((fFrame + 1) % 2), 10, 6);
+    ctx.fillRect(cx - 2, cy - 8 - (fFrame % 2), 4, 4);
     ctx.fillStyle = '#ffea80';
-    ctx.fillRect(cx - 1, cy - 2 - (fFrame % 2), 3, 3);
+    ctx.fillRect(cx - 3, cy - 2 - (fFrame % 2), 6, 4);
+    ctx.fillStyle = '#fff9ea';
+    ctx.fillRect(cx - 1, cy - 2, 2, 2);
 
     if (tick % 14 === 0 && particles.length < 28 && !reducedMotion()) {
       particles.push({
@@ -367,35 +474,32 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
       });
     }
 
-    const treeX = Math.max(16, Math.round(vw * 0.12));
+    const shrineX = hasGladeBg ? Math.max(18, Math.min(vw - 24, mapX(96))) : Math.max(16, Math.round(vw * 0.12));
     if (sanctuary.stage >= 3) {
+      // Carved golden woodland shrine waystone
       ctx.fillStyle = '#24140e';
-      ctx.fillRect(treeX + 16, 74, 16, 60);
-      ctx.fillStyle = '#6b3e1e';
-      ctx.fillRect(treeX + 18, 76, 12, 56);
-      ctx.fillStyle = '#1c4f24';
-      ctx.fillRect(treeX - 10, 42, 68, 42);
-      ctx.fillStyle = '#2d7a36';
-      ctx.fillRect(treeX - 4, 46, 56, 32);
+      ctx.fillRect(shrineX + 12, 104, 18, 30);
+      ctx.fillStyle = '#698599';
+      ctx.fillRect(shrineX + 14, 106, 14, 26);
+      ctx.fillStyle = '#b7d4e6';
+      ctx.fillRect(shrineX + 15, 107, 4, 22);
       ctx.fillStyle = '#4cab42';
-      ctx.fillRect(treeX + 2, 48, 42, 18);
-      ctx.fillStyle = '#f27c9d';
-      ctx.fillRect(treeX + 2, 56, 4, 4);
-      ctx.fillRect(treeX + 34, 62, 4, 4);
+      ctx.fillRect(shrineX + 10, 102, 22, 5);
       ctx.fillStyle = '#ffe27a';
-      ctx.fillRect(treeX + 20, 50, 4, 4);
+      ctx.fillRect(shrineX + 19, 113, 4, 6);
+      ctx.fillStyle = '#f27c9d';
+      ctx.fillRect(shrineX + 12, 103, 3, 3);
+      ctx.fillRect(shrineX + 27, 103, 3, 3);
     } else if (sanctuary.stage >= 1) {
       ctx.fillStyle = '#24140e';
-      ctx.fillRect(treeX + 18, 108, 6, 26);
-      ctx.fillStyle = '#6b3e1e';
-      ctx.fillRect(treeX + 19, 110, 4, 23);
-      ctx.fillStyle = '#1c4f24';
-      ctx.fillRect(treeX + 8, 90, 26, 20);
+      ctx.fillRect(shrineX + 16, 118, 10, 16);
+      ctx.fillStyle = '#698599';
+      ctx.fillRect(shrineX + 17, 119, 8, 14);
       ctx.fillStyle = '#4cab42';
-      ctx.fillRect(treeX + 11, 92, 20, 14);
+      ctx.fillRect(shrineX + 15, 116, 12, 4);
     }
 
-    const lx = Math.round(vw * 0.74);
+    const lx = hasGladeBg ? Math.max(18, Math.min(vw - 24, mapX(386))) : Math.round(vw * 0.74);
     if (sanctuary.stage >= 2) {
       const ly = 98;
       ctx.fillStyle = '#24140e';
@@ -412,15 +516,15 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     if (sanctuary.companions.includes('fireflies')) {
       for (let i = 0; i < 6; i++) {
         const fx = Math.round(vw * 0.2 + ((i * vw * 0.13) % (vw * 0.68))) + Math.round(Math.sin(tick * 0.04 + i * 1.7) * 8);
-        const fy = 116 + Math.round(Math.cos(tick * 0.05 + i * 2.1) * 6);
+        const fy = 114 + Math.round(Math.cos(tick * 0.05 + i * 2.1) * 6);
         ctx.fillStyle = ((Math.floor(tick / 10) + i) % 2 === 0) ? '#ffea80' : '#96db5a';
         ctx.fillRect(fx, fy, 2, 2);
       }
     }
 
     if (sanctuary.companions.includes('fox')) {
-      const fx = cx + 32 + Math.round(Math.sin(tick * 0.015) * 10);
-      const fy = 128;
+      const fx = Math.max(18, Math.min(vw - 24, cx - 54)) + Math.round(Math.sin(tick * 0.015) * 6);
+      const fy = 136;
       ctx.fillStyle = '#24140e';
       ctx.fillRect(fx, fy + 2, 14, 9);
       ctx.fillStyle = '#cf4a1f';
@@ -433,8 +537,8 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
 
     if (sanctuary.companions.includes('owl')) {
-      const ox = sanctuary.stage >= 2 ? lx : treeX + 18;
-      const oy = sanctuary.stage >= 2 ? 87 : 79;
+      const ox = sanctuary.stage >= 2 ? lx : shrineX + 16;
+      const oy = sanctuary.stage >= 2 ? 87 : 93;
       const blink = Math.floor(tick / 60) % 6 === 0;
       ctx.fillStyle = '#24140e';
       ctx.fillRect(ox, oy, 8, 11);
@@ -450,8 +554,8 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
 
     if (sanctuary.companions.includes('fawn')) {
-      const dx = Math.round(vw * 0.86);
-      const dy = 120 + (Math.floor(tick / 28) % 2);
+      const dx = hasGladeBg ? Math.max(18, Math.min(vw - 24, mapX(416))) : Math.round(vw * 0.86);
+      const dy = 128 + (Math.floor(tick / 28) % 2);
       ctx.fillStyle = '#24140e';
       ctx.fillRect(dx, dy + 4, 16, 12);
       ctx.fillStyle = '#9e6234';
@@ -467,29 +571,19 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
   function drawSanctuaryScene() {
     const tod = getTimeOfDay();
     const pal = SKY_PALETTES[tod] || SKY_PALETTES.day;
-    drawSkyAndParallax(pal, tod);
+    const { mapX, mapY, hasGladeBg } = drawGladeBackdrop(tod, pal);
 
     const sanctuary = getSanctuaryProgress(currentState || {});
-    drawHearthAndLandmarks(sanctuary, tod);
-
-    const count = currentState?.stats?.finds || 0;
-    for (let i = 0; i < Math.min(14, count + 2); i++) {
-      const tx = 14 + ((i * 37) % Math.max(40, vw - 28));
-      const ty = 136 + (i % 3) * 3;
-      ctx.fillStyle = '#2d7a36';
-      ctx.fillRect(tx, ty, 3, 2);
-      if (i % 2 === 0 && count >= 2) {
-        ctx.fillStyle = i % 4 === 0 ? '#ffe27a' : '#f27c9d';
-        ctx.fillRect(tx + 1, ty - 1, 2, 2);
-      }
-    }
+    drawHearthAndLandmarks(sanctuary, tod, mapX, mapY, hasGladeBg);
 
     if (currentState) {
-      const kx = Math.round(vw * 0.34);
+      const kx = getSanctuaryKnightX();
       const kState = knightReactTimer > 0 ? 'victory' : 'idle';
-      drawPixelKnight(ctx, kx, 78, 2, currentState.avatar, currentState.equipped, {
+      drawPixelKnight(ctx, kx, 82, 2, currentState.avatar, currentState.equipped, {
         state: kState,
         tick,
+        heroImg: getHeroImg(),
+        showBanner: true,
       });
     }
   }
@@ -524,33 +618,56 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
   }
 
+  function drawBattleVfx(kx, bx) {
+    if (guardTimer > 0) {
+      const gx = kx + 54;
+      for (let i = 0; i < 12; i++) {
+        const yy = 94 + i * 4;
+        const arc = Math.round(Math.sin((i / 11) * Math.PI) * 5);
+        ctx.fillStyle = '#24140e';
+        ctx.fillRect(gx + arc - 1, yy - 1, 5, 5);
+        ctx.fillStyle = (i + Math.floor(tick / 4)) % 3 === 0 ? '#ffe27a' : '#7da0b5';
+        ctx.fillRect(gx + arc, yy, 3, 3);
+      }
+    }
+
+    if (slashTimer > 0) {
+      const prog = 1 - slashTimer / 14;
+      for (let step = 0; step < 16; step++) {
+        const t = step / 15;
+        if (t > prog + 0.35) continue;
+        const sx = Math.round(bx + 8 + t * 48);
+        const sy = Math.round(86 + t * 50 - Math.sin(t * Math.PI) * 8);
+        ctx.fillStyle = '#24140e';
+        ctx.fillRect(sx - 1, sy - 1, 6, 5);
+        ctx.fillStyle = step % 3 === 0 ? '#fff9ea' : slashColor;
+        ctx.fillRect(sx, sy, 4, 3);
+      }
+    }
+  }
+
   function drawBattleScene() {
     const biome = currentBattle?.biome || 'briar';
     const pal = BIOME_PALETTES[biome] || BIOME_PALETTES.briar;
     const tod = biome === 'glade' ? 'night' : biome === 'hollow' ? 'dusk' : 'day';
-    drawSkyAndParallax(pal, tod);
-
-    const mLeft = Math.round(vw * 0.09);
-    const mRight = vw - mLeft - 8;
-    ctx.fillStyle = '#24140e';
-    ctx.fillRect(mLeft, 134, 8, 12);
-    ctx.fillRect(mRight, 134, 8, 12);
-    ctx.fillStyle = pal.stone || '#698599';
-    ctx.fillRect(mLeft + 1, 135, 6, 10);
-    ctx.fillRect(mRight + 1, 135, 6, 10);
+    const tint = Object.hasOwn(BIOME_TINTS, biome) ? BIOME_TINTS[biome] : null;
+    drawGladeBackdrop(tod, pal, tint, true);
 
     const { kx, bx } = battleCoords();
     if (currentState) {
-      drawPixelKnight(ctx, kx, 76, 2, currentState.avatar, currentState.equipped, {
+      drawPixelKnight(ctx, kx, 82, 2, currentState.avatar, currentState.equipped, {
         state: knightAnim,
         tick,
         flash: knightAnim === 'hurt' && knightAnimTimer > 8,
+        heroImg: getHeroImg(),
+        showBanner: false,
       });
     }
 
     if (currentBattle?.sprite) {
-      drawBossSprite(bx, 82, currentBattle.sprite);
+      drawBossSprite(bx, 84, currentBattle.sprite);
     }
+    drawBattleVfx(kx, bx);
   }
 
   function stepParticlesAndPopups() {
@@ -598,6 +715,8 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     }
     if (bossFlashTimer > 0) bossFlashTimer -= 1;
     if (shakeTimer > 0) shakeTimer -= 1;
+    if (slashTimer > 0) slashTimer -= 1;
+    if (guardTimer > 0) guardTimer -= 1;
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
@@ -643,8 +762,8 @@ export function createWorldRenderer(canvas, { onKnightClick } = {}) {
     const rect = canvas.getBoundingClientRect();
     const vx = ((evt.clientX - rect.left) / rect.width) * vw;
     const vy = ((evt.clientY - rect.top) / rect.height) * vh;
-    const kx = Math.round(vw * 0.34);
-    if (vx >= kx - 8 && vx <= kx + 72 && vy >= 70 && vy <= 156) {
+    const kx = getSanctuaryKnightX();
+    if (vx >= kx - 12 && vx <= kx + 68 && vy >= 74 && vy <= 156) {
       knightReactTimer = 36;
       spawnBurst(kx + 32, 96, '#ffe27a', 10, -1.0);
       spawnBurst(kx + 32, 102, '#4cab42', 8, -0.8);

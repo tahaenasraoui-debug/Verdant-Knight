@@ -69,19 +69,19 @@
       <div class="parchment-inset">
         <label class="field-lbl first">Live Knight Sprite</label>
         <div class="knight-stage">
-          <canvas id="createKnightCanvas" width="128" height="144" aria-label="Live preview of knight pixel sprite"></canvas>
+          <canvas id="createKnightCanvas" width="160" height="144" aria-label="Live preview of knight pixel sprite"></canvas>
         </div>
 
-        <label class="field-lbl">Skin Tone</label>
+        <label class="field-lbl">Banner Color</label>
         <div class="sw-row" id="skinRow"></div>
 
-        <label class="field-lbl">Hairstyle</label>
+        <label class="field-lbl">Banner Crest</label>
         <div class="sw-row" id="hairRow"></div>
 
-        <label class="field-lbl">Hair Color</label>
+        <label class="field-lbl">Relic Aura</label>
         <div class="sw-row" id="hairColorRow"></div>
 
-        <label class="field-lbl">Trail Markings</label>
+        <label class="field-lbl">Trail Sigil</label>
         <div class="sw-row" id="paintRow"></div>
       </div>
     </div>
@@ -209,7 +209,7 @@
       <div class="wood-panel gear-sticky">
         <h3 class="pixel-h" style="font-size:1.15rem;">Equipped Knight</h3>
         <div class="knight-stage" style="min-height:152px;">
-          <canvas id="gearKnightCanvas" width="128" height="144" aria-label="Equipped knight sprite"></canvas>
+          <canvas id="gearKnightCanvas" width="160" height="144" aria-label="Equipped knight sprite"></canvas>
         </div>
         <div class="muted-note">Tap unlocked gear slots to equip and customize perks at Lv 2+.</div>
       </div>
@@ -406,6 +406,7 @@ import {
   applyBattleVictory,
 } from './expedition-logic.js';
 import {
+  HERO_SPRITES,
   getPixelIconDataURL,
   getSpeciesPlateDataURL,
   renderKnightCanvas,
@@ -842,9 +843,40 @@ function openConfirmModal({ title, message, confirmLabel = 'Confirm', cancelLabe
 }
 
 /* ---------------- Character Creation ---------------- */
-function drawKnightToCanvas(canvas, avatar, equipped) {
+const BANNER_COLORS = ['#2d7a36', '#cf4a1f', '#3c85cf', '#d99a1e', '#7d4d24', '#6d3f75'];
+const CREST_LABELS = ['Spear', 'Oak Leaf', 'Sun Star', 'Crown'];
+const AURA_COLORS = ['#ffe27a', '#96db5a', '#7dc7ff', '#f27c9d', '#f79229', '#e8ecf2'];
+const SIGIL_LABELS = ['None', 'Amber', 'Leaf Runic', 'Frost'];
+
+const artImageCache = new Map();
+function getCachedArtImage(src, onLoad) {
+  if (!src) return null;
+  let entry = artImageCache.get(src);
+  if (!entry) {
+    const img = new Image();
+    entry = { img, callbacks: [] };
+    img.onload = () => {
+      const cbs = entry.callbacks.splice(0);
+      cbs.forEach((fn) => fn());
+    };
+    img.src = src;
+    artImageCache.set(src, entry);
+  }
+  if (!entry.img.complete && typeof onLoad === 'function' && !entry.callbacks.includes(onLoad)) {
+    entry.callbacks.push(onLoad);
+  }
+  return entry.img;
+}
+
+Object.values(HERO_SPRITES).forEach((src) => getCachedArtImage(src));
+getCachedArtImage('art/px-glade-day.png');
+getCachedArtImage('art/px-glade-night.png');
+
+function drawKnightToCanvas(canvas, clsKey, avatar, equipped) {
   if (!canvas) return;
-  const c = renderKnightCanvas(avatar, equipped, 4, { state: 'idle', tick: 0 });
+  const heroSrc = HERO_SPRITES[clsKey] || HERO_SPRITES.oak;
+  const heroImg = getCachedArtImage(heroSrc, () => drawKnightToCanvas(canvas, clsKey, avatar, equipped));
+  const c = renderKnightCanvas(avatar, equipped, 4, { state: 'idle', tick: 0, heroImg, showBanner: true });
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -852,9 +884,24 @@ function drawKnightToCanvas(canvas, avatar, equipped) {
 }
 
 function initCreate() {
-  draft = { name: '', pronouns: 'They/Them', cls: 'oak', skin: SKINS[2], hair: 1, hairColor: HAIRCOL[1], paint: 0 };
+  draft = {
+    name: '',
+    pronouns: 'They/Them',
+    cls: 'oak',
+    skin: BANNER_COLORS[0],
+    hair: 1,
+    hairColor: AURA_COLORS[0],
+    paint: 1,
+  };
   const cg = $('classGrid');
   cg.innerHTML = '';
+
+  const refreshDraft = () => drawKnightToCanvas(
+    $('createKnightCanvas'),
+    draft.cls,
+    draft,
+    { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 }
+  );
 
   Object.values(CLASSES).forEach((c) => {
     const b = document.createElement('button');
@@ -876,6 +923,7 @@ function initCreate() {
         x.classList.toggle('sel', isSel);
         x.setAttribute('aria-pressed', String(isSel));
       });
+      refreshDraft();
     });
     cg.appendChild(b);
   });
@@ -894,11 +942,10 @@ function initCreate() {
     };
   });
 
-  const refreshDraft = () => drawKnightToCanvas($('createKnightCanvas'), draft, { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 });
-  buildSwatches($('skinRow'), SKINS, (c) => { draft.skin = c; refreshDraft(); }, SKINS.indexOf(draft.skin), (c) => `background:${c}`, false, (_, i) => `Skin tone ${i + 1}`);
-  buildSwatches($('hairRow'), HAIRS, (_, i) => { draft.hair = i; refreshDraft(); }, draft.hair, null, true, (it) => `Hair ${it}`);
-  buildSwatches($('hairColorRow'), HAIRCOL, (c) => { draft.hairColor = c; refreshDraft(); }, HAIRCOL.indexOf(draft.hairColor), (c) => `background:${c}`, false, (_, i) => `Hair color ${i + 1}`);
-  buildSwatches($('paintRow'), PAINTS, (_, i) => { draft.paint = i; refreshDraft(); }, draft.paint, null, true, (it) => `Markings ${it}`);
+  buildSwatches($('skinRow'), BANNER_COLORS, (c) => { draft.skin = c; refreshDraft(); }, BANNER_COLORS.indexOf(draft.skin), (c) => `background:${c}`, false, (_, i) => `Banner color ${i + 1}`);
+  buildSwatches($('hairRow'), CREST_LABELS, (_, i) => { draft.hair = i; refreshDraft(); }, draft.hair, null, true, (it) => `Banner crest ${it}`);
+  buildSwatches($('hairColorRow'), AURA_COLORS, (c) => { draft.hairColor = c; refreshDraft(); }, AURA_COLORS.indexOf(draft.hairColor), (c) => `background:${c}`, false, (_, i) => `Relic aura ${i + 1}`);
+  buildSwatches($('paintRow'), SIGIL_LABELS, (_, i) => { draft.paint = i; refreshDraft(); }, draft.paint, null, true, (it) => `Trail sigil ${it}`);
 
   $('inpName').value = draft.name;
   refreshDraft();
@@ -1549,7 +1596,7 @@ $('subWildsQuests').addEventListener('click', () => {
 
 /* ---------------- TAB 3: GEAR & CAMPFIRE ALCHEMY ---------------- */
 function renderGear() {
-  drawKnightToCanvas($('gearKnightCanvas'), S.avatar, S.equipped);
+  drawKnightToCanvas($('gearKnightCanvas'), S.cls, S.avatar, S.equipped);
 
   const dateKey = getLocalDateKey();
   const alcWrap = $('alchemyGrid');
@@ -1820,8 +1867,8 @@ function renderHeroArtwork() {
   if (isPortrait) {
     stage.innerHTML = `<div class="portrait-box" style="width:128px;height:128px;"><img src="${c.portrait}" alt="${c.name}"></div>`;
   } else {
-    stage.innerHTML = '<div class="knight-stage" style="width:152px;"><canvas id="heroKnightCanvas" width="128" height="144"></canvas></div>';
-    drawKnightToCanvas($('heroKnightCanvas'), S.avatar, S.equipped);
+    stage.innerHTML = '<div class="knight-stage" style="width:184px;"><canvas id="heroKnightCanvas" width="160" height="144"></canvas></div>';
+    drawKnightToCanvas($('heroKnightCanvas'), S.cls, S.avatar, S.equipped);
   }
 }
 
@@ -1954,7 +2001,11 @@ function renderAllocModal() {
 }
 
 $('btnShareCard').addEventListener('click', () => {
-  const c = renderChronicleCardCanvas(S, { streakDays: S.calendar?.currentStreak || 0 });
+  const c = renderChronicleCardCanvas(S, {
+    streakDays: S.calendar?.currentStreak || 0,
+    heroImg: getCachedArtImage(HERO_SPRITES[S.cls] || HERO_SPRITES.oak),
+    bgImg: getCachedArtImage('art/px-glade-day.png'),
+  });
   if (!c) return;
   const a = document.createElement('a');
   a.download = `verdant-knight-${String(S.name || 'chronicle').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
@@ -2186,7 +2237,7 @@ function showFindModal({ elKey, species, herbDiscovery, xpResult, rarity, thumb,
   const e = ELEMENTS[elKey];
   const box = $('modalBox');
   const sourceNote = duplicate
-    ? 'Duplicate frame detected today — 35% Field Study XP granted.'
+    ? 'Duplicate frame detected today: 35% Field Study XP granted.'
     : describeFindSource(byCamera, classification);
   const bonusChips = xpResult.bonuses.map((b) => `<span class="status-tag">${esc(b.label)}</span>`).join('');
   const newPlateTag = herbDiscovery.isNew

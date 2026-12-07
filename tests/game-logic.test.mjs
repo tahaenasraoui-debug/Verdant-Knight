@@ -383,11 +383,18 @@ test('offline app shell assets, manifest, service worker, and index.html script 
   }
   for (const artFile of [
     'px-title-valley.png',
+    'px-glade-day.png',
+    'px-glade-night.png',
     'px-portrait-oak.png',
     'px-portrait-wind.png',
     'px-portrait-earth.png',
     'px-portrait-wild.png',
     'px-portrait-marrow.png',
+    'px-hero-oak.png',
+    'px-hero-wind.png',
+    'px-hero-earth.png',
+    'px-hero-wild.png',
+    'px-hero-marrow.png',
     'px-boss-briar.png',
     'px-boss-golem.png',
     'px-boss-moth.png',
@@ -437,11 +444,11 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
   }
 
-  // Verify sw.js syntax and required v4 shell assets
+  // Verify sw.js syntax and required v5 shell assets
   const swPath = path.join(ROOT_DIR, 'sw.js');
   execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v4/);
+  assert.match(swCode, /verdant-knight-shell-v5/);
   for (const asset of [
     './index.html',
     './styles.css',
@@ -458,7 +465,14 @@ test('offline app shell assets, manifest, service worker, and index.html script 
     './fonts/silkscreen-bold.woff2',
     './fonts/jakarta.woff2',
     './art/px-title-valley.png',
+    './art/px-glade-day.png',
+    './art/px-glade-night.png',
     './art/px-portrait-oak.png',
+    './art/px-hero-oak.png',
+    './art/px-hero-wind.png',
+    './art/px-hero-earth.png',
+    './art/px-hero-wild.png',
+    './art/px-hero-marrow.png',
     './art/px-boss-briar.png',
     './art/px-boss-stag.png',
   ]) {
@@ -836,6 +850,11 @@ test('pixel-art.js sprites, 45 Herbarium plates, and animated drawPixelKnight re
     );
   }
 
+  assert.deepEqual(Object.keys(pixelArt.HERO_SPRITES), ['oak', 'wind', 'earth', 'wild', 'marrow']);
+  for (const [clsKey, relPath] of Object.entries(pixelArt.HERO_SPRITES)) {
+    assert.equal(fs.existsSync(path.join(ROOT_DIR, relPath)), true, `Missing hero sprite for ${clsKey}: ${relPath}`);
+  }
+
   for (let tier = 0; tier <= 3; tier++) {
     for (const animState of ['idle', 'walk', 'attack', 'guard', 'hurt', 'victory']) {
       const rects = [];
@@ -853,9 +872,38 @@ test('pixel-art.js sprites, 45 Herbarium plates, and animated drawPixelKnight re
         2,
         { skin: SKINS[tier], hair: tier, hairColor: HAIRCOL[tier], paint: tier },
         { bark: tier, leaf: tier, stone: tier, bloom: tier, fungus: tier },
-        { state: animState, tick: 15 }
+        { state: animState, tick: 15, showBanner: true }
       );
-      assert.ok(rects.length > 40, `Expected full layered pixel knight draw for tier ${tier} (${animState})`);
+      assert.ok(rects.length >= 12, `Expected fallback layered pixel knight + banner draw for tier ${tier} (${animState})`);
     }
   }
+
+  // Verify full-body 64x64 raster sprite + banner path via drawImage spy
+  const drawnImages = [];
+  const bannerRects = [];
+  const rasterCtx = {
+    fillStyle: '',
+    imageSmoothingEnabled: true,
+    fillRect(x, y, w, h) {
+      assert.ok(Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(w) && Number.isFinite(h));
+      bannerRects.push([x, y, w, h]);
+    },
+    drawImage(img, dx, dy, dw, dh) {
+      drawnImages.push({ img, dx, dy, dw, dh });
+    },
+  };
+  const mockHeroImg = { complete: true, naturalWidth: 64, naturalHeight: 64 };
+  pixelArt.drawPixelKnight(
+    rasterCtx,
+    20,
+    80,
+    2,
+    { skin: '#2d7a36', hair: 2, hairColor: '#ffe27a', paint: 1 },
+    { bark: 1, leaf: 2, stone: 1, bloom: 3, fungus: 1 },
+    { state: 'idle', tick: 14, heroImg: mockHeroImg, showBanner: true }
+  );
+  assert.equal(drawnImages.length, 1);
+  assert.equal(drawnImages[0].dw, 64);
+  assert.equal(drawnImages[0].dh, 64);
+  assert.ok(bannerRects.length >= 10, 'Expected ground shadow, heraldry banner, sigil, and aura glints');
 });

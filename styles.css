@@ -605,12 +605,13 @@ select:focus-visible {
 
 .knight-stage {
   display: grid;
-  place-items: center;
-  padding: 12px;
-  background:
-    linear-gradient(180deg, #7ec8e3 0%, #c7f0fc 58%, #4cab42 58%, #388a32 76%, #9e683b 76%, #6b3e1e 100%);
+  place-items: end center;
+  padding: 8px 8px 0;
+  background: #3c85cf url('art/px-glade-day.png') 28% bottom / cover no-repeat;
+  image-rendering: pixelated;
   border: 3px solid var(--ink);
   min-height: 164px;
+  overflow: hidden;
 }
 
 .sw-row {
@@ -757,7 +758,7 @@ select:focus-visible {
 
 #worldCanvas {
   width: 100%;
-  height: 192px;
+  height: 236px;
   display: block;
   border: 3px solid var(--ink);
   background: #3c85cf;
@@ -766,7 +767,7 @@ select:focus-visible {
 
 @media (max-height: 680px) and (min-width: 761px) {
   #worldCanvas {
-    height: 152px;
+    height: 188px;
   }
 }
 
