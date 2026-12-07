@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/cedar_bg</item>
+        <item name="android:statusBarColor">@color/cedar_bar</item>
+        <item name="android:navigationBarColor">@color/cedar_bar</item>
+    </style>
+    <color name="cedar_bg">#12261B</color>
+    <color name="cedar_bar">#24120A</color>
+</resources>
