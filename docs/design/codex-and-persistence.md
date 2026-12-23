@@ -12,7 +12,7 @@ Manages local `v1` chronicle serialization in `localStorage`, strict schema vali
 
 ## Overview
 
-All progression, avatar customization, discoveries, streaks, completed trials, and optional `48x48` JPEG thumbnails persist under `verdantKnightSave_v1`. No remote backend exists. `saveState()` performs one serialization per player action and handles storage-quota exhaustion without dropping XP, levels, gear, or specimen metadata.
+All progression, avatar customization, discoveries, streaks, completed trials, and optional `144x144` JPEG thumbnails persist under `verdantKnightSave_v1`. No remote backend exists. `saveState()` performs one serialization per player action and handles storage-quota exhaustion without dropping XP, levels, gear, or specimen metadata.
 
 ## Detailed Design
 
@@ -29,14 +29,15 @@ All progression, avatar customization, discoveries, streaks, completed trials, a
    * Players filter Codex entries by element (`All`, `Bark`, `Leaf`, `Stone`, `Bloom`, `Fungus`) or `Rare+` tier without mutating `state.finds`.
    * Clicking any specimen card opens a full detail modal showing artwork/photo, rarity, XP gain, date, and classification metadata (`method`, `aiLabel`, `aiScore`).
 4. **Offline App Shell (`sw.js` + `manifest.json`):**
-   * Pre-caches `./`, `./index.html`, `./styles.css`, `./game-logic.js`, `./manifest.json`, and `./icons/*` under `verdant-knight-shell-v2`.
-   * Uses network-first with cache fallback for HTML navigations so fresh deployments take effect immediately online while remaining offline-resilient, and stale-while-revalidate for static assets.
+   * Each release is cached whole under `verdant-knight-shell-<version>` and served cache-first, so files from two releases never mix.
+   * A new release waits until the player accepts the update. Only old shell caches are deleted; the vision model and its runtime are kept.
+5. **Resumable runs (`snapshotRun` / `restoreRun`):** the current delve, battle or Pantheon run is saved every turn. Names and art are rebuilt from game data; only clamped numbers come from the save. A daily hunt expires with its day.
 
 ## Edge Cases
 
-* **If `localStorage` contains malformed JSON or invalid fields**: `loadSave` catches errors and returns `null`, keeping the Title Continue button safely disabled rather than crashing on boot.
+* **If `localStorage` contains malformed JSON or invalid fields**: `loadSaveDetailed` repairs invalid sections one by one and copies the damaged original to `verdantKnightSave_backup`. A save that cannot be read at all is also kept and offered for download on the title screen.
 * **If a legacy `v1` save has no `streak` or `trialsCompleted` keys**: `validateSaveData` accepts and populates default values cleanly so existing players never lose progress on upgrade.
-* **If a save tampers `equipped.bark = 3` while `elements.bark.level = 1`**: `validateSaveData` rejects the save (`null`).
+* **If a save tampers `equipped.bark = 3` while `elements.bark.level = 1`**: `validateSaveData` rejects it and `repairSaveData` resets only the impossible part.
 
 ## Acceptance Criteria
 

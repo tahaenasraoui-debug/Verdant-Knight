@@ -55,6 +55,6 @@ Every interactive surface looks hand-carved from warm meadow oak or dark cedar p
 
 * Zero `border-radius: 999px` rounded capsules or pill chips.
 * Zero `backdrop-filter: blur()` or translucent dark SaaS glass cards.
-* Zero generic thin-stroke inline SVG icon sets (100% replaced by 16×16 `PIXEL_ICONS` from `pixel-art.js`).
+* Zero generic thin-stroke inline SVG icon sets (100% replaced by 16×16 `PIXEL_ICONS` from `src/pixel-art.js`).
 * Zero tracked-out ALL-CAPS eyebrow spam or artificial middle-dot chains (`A · B · C`).
 * All motion honors `@media (prefers-reduced-motion: reduce)` and pauses canvas loops when the tab is hidden.

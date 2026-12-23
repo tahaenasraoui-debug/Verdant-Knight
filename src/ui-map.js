@@ -56,7 +56,7 @@ export function renderAethelgardMap(
     <div>
       <div class="pixel-h" style="font-size:15px;">${esc(dailyHunt.name)}</div>
       <div class="muted-note">${dailyHunt.hp} HP | Scales to Lv ${totalLevel(state)} (Your HP ${heroHP})</div>
-      <div class="hud-font" style="font-size:10px;color:var(--meadow-dark);margin-top:3px;">Reward: +1 pt + 35 ${ELEMENTS[dailyHunt.featuredEl].stat} XP + Amber Shards</div>
+      <div class="hud-font" style="font-size:11px;color:var(--meadow-dark);margin-top:3px;">${dailyDone ? 'Rematch: 15' : 'Reward: +1 pt + 35'} ${ELEMENTS[dailyHunt.featuredEl].stat} XP + Amber Shards</div>
     </div>`;
   const huntBtn = document.createElement('button');
   huntBtn.type = 'button';
@@ -128,9 +128,9 @@ export function renderAethelgardMap(
   card.innerHTML = `<div class="boss-thumb"><img src="${activeExp.sprite}" alt="${esc(activeExp.bossName)}"></div>
     <div>
       <div class="pixel-h" style="font-size:15px;">${esc(activeReg.name)}</div>
-      <div class="hud-font" style="font-size:9.5px;color:var(--meadow-dark);margin:2px 0;">${esc(activeReg.subtitle)} | Vanguard: ${esc(activeReg.skirmish.name)} | Guardian: ${esc(activeExp.bossName)}</div>
+      <div class="hud-font" style="font-size:11px;color:var(--meadow-dark);margin:2px 0;">${esc(activeReg.subtitle)} | Vanguard: ${esc(activeReg.skirmish.name)} | Guardian: ${esc(activeExp.bossName)}</div>
       <div class="muted-note" style="font-size:12px;">${esc(activeReg.loreIntro)}</div>
-      <div class="hud-font" style="font-size:10px;color:var(--ink-muted);margin-top:4px;">Rec Power ${activeExp.recommendedPower} | Reward: ${activeExp.seal} (+${activeReg.bossReward.shards} Shards${charmReward ? ` + ${charmReward.name}` : ''})</div>
+      <div class="hud-font" style="font-size:11px;color:var(--ink-muted);margin-top:4px;">Rec Power ${activeExp.recommendedPower} | Reward: ${activeExp.seal} (+${activeReg.bossReward.shards} Shards${charmReward ? ` + ${charmReward.name}` : ''})</div>
     </div>`;
 
   const acts = document.createElement('div');
@@ -177,7 +177,7 @@ export function renderPantheonPanel(
   header.style.marginBottom = '10px';
   header.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
       <div>
-        <div class="hud-font" style="font-size:10px;color:var(--meadow-dark);">ENDGAME BOSS GAUNTLET</div>
+        <div class="hud-font" style="font-size:11px;color:var(--meadow-dark);">ENDGAME BOSS GAUNTLET</div>
         <h3 class="pixel-h" style="font-size:1.25rem;">Pantheon of the Old Grove</h3>
       </div>
       <span class="seal-stamp" style="background:${cleared ? 'var(--gold)' : 'var(--wood-mid)'};color:${cleared ? 'var(--ink)' : 'var(--parchment-light)'};">${cleared ? 'Crowned 5/5' : `Best ${best}/5`}</span>
@@ -201,13 +201,13 @@ export function renderPantheonPanel(
           <strong>Run Vitals</strong>
           <span class="hud-font">${pantheonRun.hp}/${pantheonRun.maxHp} HP | ${pantheonRun.soul}/6 Soul</span>
         </div>
-        ${pantheonRun.bindings.length ? `<div class="hud-font" style="font-size:9.5px;color:var(--crimson-dark);margin-top:4px;">Bindings: ${pantheonRun.bindings.map((b) => esc(PANTHEON_BINDINGS[b]?.name || b)).join(' · ')}</div>` : ''}
+        ${pantheonRun.bindings.length ? `<div class="hud-font" style="font-size:11px;color:var(--crimson-dark);margin-top:4px;">Bindings: ${pantheonRun.bindings.map((b) => esc(PANTHEON_BINDINGS[b]?.name || b)).join(' · ')}</div>` : ''}
       </div>`;
 
     if (pantheonRun.atBench) {
       const benchWrap = document.createElement('div');
       benchWrap.className = 'parchment-inset';
-      benchWrap.innerHTML = `<div class="hud-font" style="font-size:10px;color:var(--meadow-dark);">GODHOME SANCTUARY BENCH</div>
+      benchWrap.innerHTML = `<div class="hud-font" style="font-size:11px;color:var(--meadow-dark);">SANCTUARY BENCH</div>
         <p style="margin:4px 0 8px;">Before stepping toward Guardian ${pantheonRun.stage + 2}, take one respite beside the silver flame.</p>
         <div class="delve-choices">
           <button type="button" class="px-btn small green" id="btnPanBenchRest">Bind Wounds (Restore Full ${pantheonRun.maxHp} HP)</button>
@@ -248,8 +248,8 @@ export function renderPantheonPanel(
     btn.type = 'button';
     btn.className = `px-slot charm-slot${active ? ' active' : ''}`;
     btn.innerHTML = `<strong style="font-size:11.5px;">${esc(b.name)}</strong>
-      <span style="font-size:10.5px;">${esc(b.desc)}</span>
-      <span class="hud-font" style="font-size:9px;color:${active ? 'var(--gold)' : mastered ? 'var(--meadow-dark)' : 'var(--ink-muted)'};">${active ? 'CHAINED' : mastered ? 'MASTERED ★' : 'OPTIONAL'}</span>`;
+      <span style="font-size:11px;">${esc(b.desc)}</span>
+      <span class="hud-font" style="font-size:11px;color:${active ? 'var(--gold)' : mastered ? 'var(--meadow-dark)' : 'var(--ink-muted)'};">${active ? 'CHAINED' : mastered ? 'MASTERED ★' : 'OPTIONAL'}</span>`;
     btn.addEventListener('click', () => onToggleBinding?.(b.id));
     bindWrap.appendChild(btn);
   });

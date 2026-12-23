@@ -1,7 +1,7 @@
 {
-  "name": "The Verdant Knight: Chronicles of the Realm",
+  "name": "The Verdant Knight: Songs of Aethelgard",
   "short_name": "Verdant Knight",
-  "description": "An offline-first naturalist RPG powered by on-device open-weight AI (WebGPU).",
+  "description": "Photograph nature outdoors to level up a pixel knight. Works offline; photos stay on your device.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

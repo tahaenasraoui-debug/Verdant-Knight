@@ -1,10 +1,15 @@
 /**
  * Pure RPG mechanics, daily retention loop, 45-plate Herbarium, Campfire Alchemy,
  * branching gear perks, persistence validation, and specimen classification helpers
- * for The Verdant Knight: Chronicles of the Realm.
+ * for The Verdant Knight: Songs of Aethelgard.
  */
 
+export const APP_VERSION = '3.2.0';
 export const SAVE_KEY = 'verdantKnightSave_v1';
+export const BACKUP_KEY = 'verdantKnightSave_backup';
+
+/** Repeat victories that pay shards and XP per day. First clears always pay. */
+export const DAILY_PAID_BOUTS = 6;
 
 export const ELEMENTS = {
   bark: {
@@ -272,7 +277,7 @@ export const FORAGE_RARITY = [
 ];
 const RARITY_KEYS = new Set(RARITY.map((r) => r.key));
 const RARITY_ORDER = { common: 0, uncommon: 1, rare: 2, legendary: 3 };
-const FIND_METHODS = new Set(['ai', 'fallback', 'forage']);
+const FIND_METHODS = new Set(['ai', 'named', 'fallback', 'forage']);
 
 export const HARVEST_TUNING = {
   lensBonusMult: 1.25,
@@ -658,6 +663,7 @@ export function defaultDaily(dateKey = getLocalDateKey()) {
     bestStreak: 0,
     brews: 0,
     battlesWon: 0,
+    paidBouts: 0,
   };
 }
 
@@ -746,6 +752,7 @@ export function freshState(draft, dateKey = getLocalDateKey()) {
     streak: defaultStreak(),
     muted: false,
     seenUnlocks: [],
+    run: null,
     stats: { finds: 0, camFinds: 0, forages: 0 },
   };
 }
@@ -932,6 +939,8 @@ export function validateSaveData(data) {
     if (!Number.isInteger(d.bestStreak) || d.bestStreak < 0) return null;
     if (!Number.isInteger(d.brews) || d.brews < 0) return null;
     if (!Number.isInteger(d.battlesWon) || d.battlesWon < 0) return null;
+    if (d.paidBouts === undefined) d.paidBouts = 0;
+    else if (!Number.isInteger(d.paidBouts) || d.paidBouts < 0) return null;
   }
 
   if (data.forest === undefined) {
@@ -1000,6 +1009,9 @@ export function validateSaveData(data) {
     else if (typeof r.deepFocus !== 'boolean') return null;
   }
 
+  // In-progress delve or battle. Contents are checked when the run is restored.
+  if (!isPlainObject(data.run)) data.run = null;
+
   if (!isPlainObject(data.stats)) return null;
   const { finds, camFinds, forages } = data.stats;
   if (!Number.isInteger(finds) || finds < 0) return null;
@@ -1009,15 +1021,89 @@ export function validateSaveData(data) {
   return data;
 }
 
-export function loadSave(storage) {
-  if (!storage) return null;
-  try {
-    const raw = storage.getItem(SAVE_KEY);
-    if (!raw) return null;
-    return validateSaveData(JSON.parse(raw));
-  } catch (e) {
-    return null;
+/**
+ * Salvages a save that fails strict validation. Identity (name and class) must be
+ * intact; every other section is kept if valid, repaired entry by entry if partly
+ * valid, and reset to its default otherwise.
+ */
+export function repairSaveData(data) {
+  if (!isPlainObject(data)) return null;
+  const strict = validateSaveData(structuredClone(data));
+  if (strict) return { state: strict, repaired: [] };
+
+  if (typeof data.name !== 'string' || !data.name.trim() || !Object.hasOwn(CLASSES, data.cls)) return null;
+  const base = freshState({
+    name: data.name.trim().slice(0, 64),
+    pronouns: 'They/Them',
+    cls: data.cls,
+    skin: '#2d7a36',
+    hair: 1,
+    hairColor: '#ffe27a',
+    paint: 1,
+  });
+  const accepts = (candidate) => validateSaveData(structuredClone(candidate)) !== null;
+  const repaired = [];
+
+  // `elements` comes first because equipped tiers are checked against element levels.
+  const sections = ['elements', ...Object.keys(base).filter((k) => !['v', 'name', 'cls', 'elements'].includes(k))];
+  for (const key of sections) {
+    const value = data[key];
+    if (value === undefined) continue;
+    if (accepts({ ...base, [key]: value })) {
+      base[key] = value;
+      continue;
+    }
+    repaired.push(key);
+    if (Array.isArray(value)) {
+      base[key] = value.filter((entry) => accepts({ ...base, [key]: [entry] }));
+      if (!accepts(base)) base[key] = [];
+    } else if (isPlainObject(value)) {
+      for (const [sub, subValue] of Object.entries(value)) {
+        if (accepts({ ...base, [key]: { ...base[key], [sub]: subValue } })) {
+          base[key] = { ...base[key], [sub]: subValue };
+        } else if (Array.isArray(subValue) && Array.isArray(base[key][sub])) {
+          const kept = subValue.filter((entry) => accepts({ ...base, [key]: { ...base[key], [sub]: [entry] } }));
+          if (accepts({ ...base, [key]: { ...base[key], [sub]: kept } })) base[key] = { ...base[key], [sub]: kept };
+        }
+      }
+    }
   }
+  const state = validateSaveData(base);
+  return state ? { state, repaired } : null;
+}
+
+/**
+ * Loads the save and reports what happened, so the UI never treats a damaged
+ * save as "no save". A damaged original is copied to BACKUP_KEY before use.
+ * Status: 'none' | 'ok' | 'repaired' | 'unreadable'.
+ */
+export function loadSaveDetailed(storage) {
+  let raw = null;
+  try {
+    raw = storage?.getItem(SAVE_KEY) ?? null;
+  } catch {
+    return { state: null, status: 'none', repaired: [] };
+  }
+  if (!raw) return { state: null, status: 'none', repaired: [] };
+
+  let result = null;
+  try {
+    result = repairSaveData(JSON.parse(raw));
+  } catch {
+    // Not JSON: fall through to 'unreadable'.
+  }
+  if (result && !result.repaired.length) return { state: result.state, status: 'ok', repaired: [] };
+  try {
+    storage.setItem(BACKUP_KEY, raw);
+  } catch {
+    // No room for a copy. The original stays under SAVE_KEY until the player overwrites it.
+  }
+  if (result) return { state: result.state, status: 'repaired', repaired: result.repaired };
+  return { state: null, status: 'unreadable', repaired: [] };
+}
+
+export function loadSave(storage) {
+  return loadSaveDetailed(storage).state;
 }
 
 export function exportSaveJSON(state) {
@@ -1030,11 +1116,11 @@ export function importSaveJSON(jsonString) {
   }
   try {
     const parsed = JSON.parse(jsonString);
-    const validated = validateSaveData(parsed);
-    if (!validated) {
-      return { ok: false, error: 'Save data failed schema validation.' };
+    const result = repairSaveData(parsed);
+    if (!result) {
+      return { ok: false, error: 'This file is not a Verdant Knight save.' };
     }
-    return { ok: true, state: validated };
+    return { ok: true, state: result.state, repaired: result.repaired };
   } catch (err) {
     return { ok: false, error: 'Invalid JSON save format.' };
   }
@@ -1311,12 +1397,38 @@ export function makeSpecimen(elKey, rarity, rng = Math.random) {
 }
 
 /* ---------------- 45-Plate Herbarium Compendium ---------------- */
+/**
+ * Common and uncommon species each vision label can plausibly be. Together with
+ * rare and legendary rolls this keeps all 45 plates reachable from photographs.
+ */
+export const LABEL_SPECIES = {
+  'tree bark': ['bark_birch', 'bark_cedar'],
+  'acorns, pinecones, or twigs': ['bark_acorn', 'bark_pinecone', 'bark_willow', 'bark_chestnut'],
+  'tree trunk or roots': ['bark_birch', 'bark_willow', 'bark_driftwood', 'bark_cedar'],
+  'green foliage': ['leaf_clover', 'leaf_ivy', 'leaf_reed', 'leaf_mantis'],
+  'ferns or pine needles': ['leaf_fern', 'leaf_pine'],
+  'woodland leaves': ['leaf_ivy', 'leaf_clover', 'leaf_maple', 'leaf_mantis'],
+  'rocks or pebbles': ['stone_pebble', 'stone_flint', 'stone_quartz', 'stone_geode'],
+  'granite boulder': ['stone_granite', 'stone_basalt'],
+  'natural stone': ['stone_slate', 'stone_flint', 'stone_basalt', 'stone_quartz', 'stone_geode'],
+  'wildflower bloom': ['bloom_daisy', 'bloom_dandelion', 'bloom_foxglove', 'bloom_bluebell', 'bloom_monarch'],
+  'garden flower': ['bloom_daisy', 'bloom_rosehip', 'bloom_foxglove', 'bloom_monarch'],
+  'wild berries or buds': ['bloom_berry', 'bloom_rosehip'],
+  'wild mushroom': ['fungus_morel', 'fungus_agaric', 'fungus_chanterelle', 'fungus_puffball'],
+  'moss or lichen': ['fungus_moss', 'fungus_lichen'],
+  'forest fungus': ['fungus_shelf', 'fungus_morel', 'fungus_puffball', 'fungus_chanterelle'],
+};
+
+/** Undiscovered plates are drawn this many times more often than known ones. */
+const UNDISCOVERED_WEIGHT = 3;
+
 export function matchSpeciesForHarvest(
   elKey,
   rarityKey = 'common',
   aiLabel = null,
   timeOfDay = 'day',
-  rng = Math.random
+  rng = Math.random,
+  discovered = {}
 ) {
   const pool = HERBARIUM.filter((s) => s.el === elKey);
   if (rarityKey === 'legendary') {
@@ -1328,17 +1440,21 @@ export function matchSpeciesForHarvest(
     if (rarePlate) return rarePlate;
   }
 
+  // The label narrows which species it can be; the roll picks the tier within them.
+  let labelled = [];
   if (typeof aiLabel === 'string' && aiLabel.trim()) {
-    const aiMatch = pool.find((s) => s.tier !== 'legendary' && s.matchRegex.test(aiLabel));
-    if (aiMatch) return aiMatch;
+    const ids = LABEL_SPECIES[aiLabel];
+    labelled = pool.filter((s) => ['common', 'uncommon'].includes(s.tier) && (ids ? ids.includes(s.id) : s.matchRegex.test(aiLabel)));
   }
-
-  const tierPool = pool.filter((s) => s.tier === rarityKey);
-  const candidates = tierPool.length ? tierPool : pool.filter((s) => s.tier === 'common');
+  const source = labelled.length ? labelled : pool;
+  const tierPool = source.filter((s) => s.tier === rarityKey);
+  const commonPool = source.filter((s) => s.tier === 'common');
+  const candidates = tierPool.length ? tierPool : commonPool.length ? commonPool : source;
   const weighted = [];
   for (const spec of candidates) {
-    weighted.push(spec);
-    if (spec.timeHint === timeOfDay) weighted.push(spec);
+    let copies = spec.timeHint === timeOfDay ? 2 : 1;
+    if (!discovered?.[spec.id]) copies *= UNDISCOVERED_WEIGHT;
+    for (let i = 0; i < copies; i++) weighted.push(spec);
   }
   return weighted[Math.floor(rng() * weighted.length)] || pool[0];
 }
@@ -2009,14 +2125,10 @@ export function describeFindSource(byCamera, classification) {
     const engineName = classification.engine === 'mobilenet' ? 'MobileNetV4' : 'MobileCLIP Vision';
     return `Analyzed on-device by ${engineName} (${label}${pct}).`;
   }
-  if (classification && classification.reason === 'unmatched') {
-    const top = classification.topLabel ? ` (top guess: "${esc(classification.topLabel)}")` : '';
-    return `Classified via offline texture lens: Vision AI found no matching nature label${top}.`;
+  if (classification && classification.method === 'named') {
+    return 'Photographed and named by you in the field.';
   }
-  if (classification && classification.reason === 'error') {
-    return 'Classified via offline texture lens: Vision AI inference failed.';
-  }
-  return 'Classified via offline texture lens (MobileCLIP AI offline or unavailable).';
+  return 'Photographed in the field with an earlier version of the lens.';
 }
 
 export function describeRejectedFind(classification) {
@@ -2029,9 +2141,6 @@ export function describeRejectedFind(classification) {
   }
   if (reason === 'blank-or-blurry') {
     return 'Frame is too uniform or out of focus. Hold steady near textured bark, leaves, stones, blooms, or fungi.';
-  }
-  if (reason === 'flat-offline') {
-    return 'While offline, the Field Lens requires natural organic texture and contrast (plain walls, desks, and screens are ignored).';
   }
   if (reason === 'non-nature' && classification?.topLabel) {
     return `MobileCLIP Vision saw "${esc(classification.topLabel)}" instead of a wild specimen. Point your lens at bark, foliage, stones, flowers, or fungi.`;
@@ -2269,98 +2378,5 @@ export function evaluateZeroShotEmbedding(
     posSim: Number.isFinite(bestPos.sim) ? +bestPos.sim.toFixed(4) : 0,
     negSim: Number.isFinite(bestNeg.sim) ? +bestNeg.sim.toFixed(4) : 0,
     margin: Number.isFinite(margin) ? +margin.toFixed(4) : 0,
-  };
-}
-
-export function classifyPixelsFallback(data, rng = Math.random) {
-  const score = { bark: 0, leaf: 0, stone: 0, bloom: 0, fungus: 0 };
-  for (let i = 0; i < data.length; i += 4) {
-    const r = data[i] / 255;
-    const g = data[i + 1] / 255;
-    const b = data[i + 2] / 255;
-    const mx = Math.max(r, g, b);
-    const mn = Math.min(r, g, b);
-    const d = mx - mn;
-    const v = mx;
-    const s = mx === 0 ? 0 : d / mx;
-    let h = 0;
-    if (d > 0) {
-      if (mx === r) h = ((g - b) / d) % 6;
-      else if (mx === g) h = (b - r) / d + 2;
-      else h = (r - g) / d + 4;
-      h *= 60;
-      if (h < 0) h += 360;
-    }
-
-    if (v < 0.12) {
-      score.bark += 0.5;
-      continue;
-    }
-    if (s < 0.14) {
-      score.stone += v > 0.75 ? 1 : 0.7;
-      continue;
-    }
-    if (h >= 60 && h <= 170) {
-      if (s > 0.5 && v > 0.4) score.leaf += 1;
-      else score.fungus += 0.85;
-    } else if (h > 170 && h <= 260) {
-      score.bloom += 0.7;
-    } else if (h > 260 && h <= 340) {
-      score.bloom += 1;
-    } else if (h > 340 || h <= 12) {
-      score.bloom += 1;
-    } else if (h > 12 && h <= 32) {
-      if (v > 0.55 && s > 0.55) score.fungus += 0.7;
-      else score.bark += 1;
-    } else if (h > 32 && h <= 45) {
-      score.bark += v > 0.6 ? 0.6 : 1;
-    } else {
-      score.bloom += 0.8;
-    }
-  }
-
-  let best = EL_KEYS[0];
-  let bestV = -1;
-  for (const k of EL_KEYS) {
-    const jitter = rng() * 0.999;
-    const candidate = score[k] + jitter * 0.01;
-    if (candidate > bestV) {
-      bestV = candidate;
-      best = k;
-    }
-  }
-  return best;
-}
-
-export function classifyPixelsWithGate(rgba, width = 48, height = 48, rng = Math.random) {
-  const texture = analyzePhotoTexture(rgba, width, height);
-  if (!texture.usable) {
-    return {
-      accepted: false,
-      method: 'fallback',
-      reason: texture.reason,
-      elKey: null,
-      topLabel: texture.reason,
-      texture,
-    };
-  }
-  const { flatRatio, edgeEnergy, meanSat } = texture.metrics;
-  if (flatRatio > 0.6 || edgeEnergy < 0.045 || (meanSat < 0.1 && edgeEnergy < 0.075)) {
-    return {
-      accepted: false,
-      method: 'fallback',
-      reason: 'flat-offline',
-      elKey: null,
-      topLabel: 'flat or monochrome surface',
-      texture,
-    };
-  }
-  const elKey = classifyPixelsFallback(rgba, rng);
-  return {
-    accepted: true,
-    elKey,
-    method: 'fallback',
-    reason: 'offline',
-    texture,
   };
 }

@@ -34,7 +34,7 @@ export async function openLiveLensModal({
   modalBox.innerHTML = `<div class="lens-modal">
     <div class="panel-head" style="margin-bottom:8px;">
       <h2 id="modalTitle" class="pixel-h" style="font-size:1.3rem;">Field Lens Viewfinder</h2>
-      <span class="hud-font muted-note" id="lensStatusTag" style="font-size:10px;">INITIALIZING</span>
+      <span class="hud-font muted-note" id="lensStatusTag" style="font-size:11px;">INITIALIZING</span>
     </div>
     <div class="lens-modal-stage">
       <video id="lensVideo" autoplay playsinline muted></video>
@@ -43,7 +43,7 @@ export async function openLiveLensModal({
     </div>
     <div class="hud-chip hud-font" id="lensPreviewTag" style="justify-content:center;width:100%;margin:8px 0;">Point camera at bark, leaves, stones, blooms, or fungi</div>
     <div style="display:grid;gap:8px;">
-      <button type="button" class="px-btn green block" id="btnLensCapture" disabled>Capture Specimen (+25% XP)</button>
+      <button type="button" class="px-btn green block" id="btnLensCapture" disabled>Capture Specimen</button>
       <div style="display:flex;gap:8px;">
         <button type="button" class="px-btn wood" id="btnLensFallback" style="flex:2;">Upload / System Camera</button>
         <button type="button" class="px-btn ghost" id="btnLensClose" style="flex:1;">Close</button>
@@ -80,7 +80,7 @@ export async function openLiveLensModal({
     onChooseFileFallback?.();
   });
 
-  openModal({ locked: true });
+  openModal();
 
   const canCamera =
     typeof navigator !== 'undefined' &&
@@ -89,7 +89,7 @@ export async function openLiveLensModal({
 
   if (!canCamera) {
     statusEl.textContent = 'NO LIVE FEED';
-    msgEl.textContent = 'Direct camera preview unavailable here. Use Upload / System Camera below.';
+    msgEl.textContent = 'This browser has no live camera view. Use Upload / System Camera below.';
     msgEl.classList.remove('hidden');
     return;
   }
@@ -99,8 +99,9 @@ export async function openLiveLensModal({
       video: { facingMode: { ideal: 'environment' }, width: { ideal: 640 }, height: { ideal: 640 } },
       audio: false,
     });
-    if (!modalBox.contains(videoEl) || modalBox.closest('.hidden')) {
-      shutdown();
+    // The viewfinder may have been closed while the permission prompt was open.
+    if (!modalBox.contains(videoEl)) {
+      stopActiveLensStream();
       return;
     }
     videoEl.srcObject = activeStream;
@@ -109,13 +110,13 @@ export async function openLiveLensModal({
     captureBtn.disabled = false;
   } catch (err) {
     statusEl.textContent = 'PERMISSION / NO CAM';
-    msgEl.textContent = 'Camera access denied or unavailable. Use Upload / System Camera below.';
+    msgEl.textContent = 'The camera is blocked or missing. Allow it in your browser settings, or use Upload / System Camera below.';
     msgEl.classList.remove('hidden');
     shutdown();
     return;
   }
 
-  const grabSquareDataUrl = (size = 224) => {
+  const grabSquareDataUrl = (size = 512) => {
     if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) return null;
     const vw = videoEl.videoWidth;
     const vh = videoEl.videoHeight;
@@ -155,7 +156,7 @@ export async function openLiveLensModal({
   }
 
   captureBtn.addEventListener('click', () => {
-    const snap = grabSquareDataUrl(224);
+    const snap = grabSquareDataUrl();
     if (!snap) return;
     sfx?.find?.();
     shutdown();

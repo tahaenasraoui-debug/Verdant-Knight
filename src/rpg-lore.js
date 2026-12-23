@@ -1,7 +1,7 @@
 /**
  * Hollow Knight x Lord of the Rings deep RPG progression, Lore Tablets, Charms,
  * Blade Reforging, Campfire NPC dialogues, 4-node Region Delves, and Epilogue Oaths
- * for The Verdant Knight: Chronicles of the Realm.
+ * for The Verdant Knight: Songs of Aethelgard.
  */
 import { ELEMENTS, addSatchelCharges, statOf } from './game-logic.js';
 
@@ -1071,8 +1071,19 @@ export function createRegionDelve(state, regionId) {
     maxHp: baseHp,
     soul: Math.min(6, startSoul),
     shardsEarned: 0,
+    carry: null,
     lastResult: null,
   };
+}
+
+/** Pays out spoils carried from the road event. Returns the shards gained. */
+export function bankDelveCarry(delve, state, paid = true) {
+  const carry = delve?.carry;
+  if (!carry) return 0;
+  delve.carry = null;
+  if (!paid) return 0;
+  if (carry.satchelEl) addSatchelCharges(state, carry.satchelEl, 1);
+  return addShards(state, carry.shards);
 }
 
 export function resolveDelveChoice(delve, state, choiceId) {
@@ -1085,7 +1096,7 @@ export function resolveDelveChoice(delve, state, choiceId) {
     let passed = true;
     let rollDetail = null;
     if (ch.stat) {
-      const bonus = (hasCharm(state, 'grey_mark') ? 3 : 0) + (statOf(state, ch.stat) >= ch.dc ? 0 : 0);
+      const bonus = hasCharm(state, 'grey_mark') ? 3 : 0;
       const val = statOf(state, ch.stat) + bonus;
       passed = val >= ch.dc;
       rollDetail = `${ELEMENTS[ch.stat].stat} ${val} vs DC ${ch.dc}`;
@@ -1094,11 +1105,8 @@ export function resolveDelveChoice(delve, state, choiceId) {
     if (outcome.hpLoss) delve.hp = Math.max(1, delve.hp - outcome.hpLoss);
     if (outcome.heal) delve.hp = Math.min(delve.maxHp, delve.hp + outcome.heal);
     if (outcome.startSoul) delve.soul = Math.min(6, delve.soul + outcome.startSoul);
-    if (outcome.shards) {
-      const gained = addShards(state, outcome.shards);
-      delve.shardsEarned += gained;
-    }
-    if (outcome.satchelEl) addSatchelCharges(state, outcome.satchelEl, 1);
+    // Road spoils are carried, and only banked once the Vanguard falls.
+    delve.carry = { shards: outcome.shards || 0, satchelEl: outcome.satchelEl || null };
     if (outcome.tabletId) unlockLoreTablet(state, outcome.tabletId);
     delve.step = 1;
     delve.lastResult = { passed, rollDetail, note: outcome.note };

@@ -3,7 +3,7 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url('fonts/pixelify.woff2') format('woff2');
+  src: url('../fonts/pixelify.woff2') format('woff2');
 }
 
 @font-face {
@@ -11,7 +11,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('fonts/silkscreen.woff2') format('woff2');
+  src: url('../fonts/silkscreen.woff2') format('woff2');
 }
 
 @font-face {
@@ -19,7 +19,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('fonts/silkscreen-bold.woff2') format('woff2');
+  src: url('../fonts/silkscreen-bold.woff2') format('woff2');
 }
 
 @font-face {
@@ -27,7 +27,7 @@
   font-style: normal;
   font-weight: 400 700;
   font-display: swap;
-  src: url('fonts/jakarta.woff2') format('woff2');
+  src: url('../fonts/jakarta.woff2') format('woff2');
 }
 
 :root {
@@ -472,7 +472,7 @@ select:focus-visible {
   color: var(--parchment-light);
   border: 2px solid var(--wood-light);
   font-family: var(--font-hud);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .title-actions {
@@ -595,7 +595,7 @@ select:focus-visible {
 
 .cbonus {
   font-family: var(--font-hud);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--ink-muted);
   margin-top: 2px;
 }
@@ -610,7 +610,7 @@ select:focus-visible {
   display: grid;
   place-items: end center;
   padding: 8px 8px 0;
-  background: #3c85cf url('art/px-glade-day.png') 28% bottom / cover no-repeat;
+  background: #3c85cf url('../art/px-glade-day.png') 28% bottom / cover no-repeat;
   image-rendering: pixelated;
   border: 3px solid var(--ink);
   min-height: 164px;
@@ -635,7 +635,7 @@ select:focus-visible {
   padding: 0 10px;
   background: var(--parchment-inset);
   font-family: var(--font-hud);
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .sw.sel {
@@ -708,13 +708,13 @@ select:focus-visible {
   border: 2px solid var(--ink);
   padding: 1px 6px;
   font-family: var(--font-hud);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--parchment-light);
 }
 
 .hud-sub {
   font-family: var(--font-hud);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--parchment);
   margin-top: 3px;
   display: flex;
@@ -737,7 +737,7 @@ select:focus-visible {
   background: var(--cedar-inset);
   border: 2px solid var(--wood-mid);
   font-family: var(--font-hud);
-  font-size: 10.5px;
+  font-size: 11px;
   color: var(--gold);
 }
 
@@ -792,7 +792,7 @@ select:focus-visible {
   color: var(--parchment-light);
   padding: 3px 8px;
   font-family: var(--font-hud);
-  font-size: 10px;
+  font-size: 11px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -828,7 +828,7 @@ select:focus-visible {
   background: var(--parchment-inset);
   border: 2px solid var(--wood-dark);
   font-family: var(--font-hud);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--ink);
 }
 
@@ -844,7 +844,7 @@ select:focus-visible {
   border: 2px solid var(--ink);
   padding: 1px 6px;
   font-family: var(--font-hud);
-  font-size: 9.5px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -906,7 +906,7 @@ select:focus-visible {
   justify-items: center;
   gap: 3px;
   font-family: var(--font-hud);
-  font-size: 9px;
+  font-size: 11px;
   color: var(--ink);
   cursor: pointer;
 }
@@ -1044,7 +1044,7 @@ select:focus-visible {
   flex-wrap: wrap;
   gap: 4px;
   font-family: var(--font-hud);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .status-tag {
@@ -1068,6 +1068,12 @@ select:focus-visible {
 .skill-slot {
   min-height: 74px;
   padding: 6px 4px;
+}
+
+.skill-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 12px;
 }
 
 .combat-log {
@@ -1123,7 +1129,7 @@ select:focus-visible {
   color: var(--parchment-light);
   border: 2px solid var(--ink);
   font-family: var(--font-hud);
-  font-size: 10px;
+  font-size: 11px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1326,7 +1332,7 @@ select:focus-visible {
   border: 2px solid var(--wood-dark);
   background: var(--parchment-inset);
   font-family: var(--font-hud);
-  font-size: 9.5px;
+  font-size: 11px;
   color: var(--ink-muted);
 }
 
@@ -1482,7 +1488,7 @@ select:focus-visible {
   border: 2px solid var(--ink);
   background: var(--parchment-light);
   font-family: var(--font-hud);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--ink);
   box-shadow: 0 2px 0 rgba(20, 12, 8, 0.45);
@@ -1508,7 +1514,7 @@ select:focus-visible {
   color: var(--parchment-light);
   padding: 1px 5px;
   font-family: var(--font-hud);
-  font-size: 8.5px;
+  font-size: 11px;
   white-space: nowrap;
   border: 1px solid var(--wood-hi);
 }
@@ -1619,7 +1625,7 @@ select:focus-visible {
   border: 3px solid var(--wood-dark);
   color: var(--parchment-deep);
   font-family: var(--font-hud);
-  font-size: 10px;
+  font-size: 11px;
   display: grid;
   justify-items: center;
   align-content: center;
@@ -1645,7 +1651,7 @@ select:focus-visible {
   color: var(--parchment-light);
   border: 2px solid var(--ink);
   font-family: var(--font-hud);
-  font-size: 9px;
+  font-size: 11px;
   display: grid;
   place-items: center;
 }
@@ -1699,7 +1705,6 @@ select:focus-visible {
   .trail-split,
   .gear-split,
   .hero-split,
-  .combatant-bars,
   .alchemy-grid {
     grid-template-columns: 1fr;
   }
@@ -1733,8 +1738,71 @@ select:focus-visible {
     height: 48px;
   }
 
+  /* Streak and shards sit on their own line so the name keeps its width. */
+  .hud-right {
+    display: contents;
+  }
+
   .day-clock {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-content: space-between;
+  }
+
+  #btnMute {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  #btnSettings {
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  #game-head {
+    grid-template-columns: 48px 1fr auto auto;
+  }
+
+  /* The full scene belongs to the Trail; elsewhere it is a banner above the content. */
+  #worldCanvas {
+    height: 180px;
+  }
+
+  #scr-game:not([data-tab='trail']) #worldCanvas {
+    height: 104px;
+  }
+
+  #scr-game.in-battle #worldCanvas {
+    height: 150px;
+  }
+
+  #scr-game.in-battle #game-head {
     display: none;
+  }
+
+  .combatant-bars {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+
+  .stat-box-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .in-battle .skill-hotbar {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+  }
+
+  .in-battle .skill-slot {
+    min-width: 0;
+    padding: 4px 0;
+  }
+
+  .in-battle .skill-name {
+    font-size: 11px;
+    letter-spacing: -0.3px;
   }
 }
 
@@ -1779,6 +1847,50 @@ select:focus-visible {
     width: 64px;
     height: 64px;
   }
+}
+
+/* Real photographs are not pixel art. */
+img.photo,
+#lensVideo {
+  image-rendering: auto;
+}
+
+.day-clock span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.toast .px-btn {
+  pointer-events: auto;
+  margin-left: 10px;
+}
+
+.welcome-steps {
+  margin: 12px 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+.name-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+
+.name-grid .px-btn {
+  min-height: 48px;
+}
+
+.name-grid .px-btn:last-child {
+  grid-column: 1 / -1;
+}
+
+::selection {
+  background: var(--gold);
+  color: var(--ink);
 }
 
 @media (prefers-reduced-motion: reduce) {

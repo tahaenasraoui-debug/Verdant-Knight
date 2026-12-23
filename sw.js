@@ -1,17 +1,29 @@
-const CACHE_NAME = 'verdant-knight-shell-v9';
+/**
+ * One release is served from one cache, so HTML and scripts can never be mixed
+ * across versions. Bump VERSION together with APP_VERSION in src/game-logic.js.
+ */
+const VERSION = '3.2.0';
+const SHELL_PREFIX = 'verdant-knight-shell-';
+const CACHE_NAME = `${SHELL_PREFIX}${VERSION}`;
+/** Version-pinned AI runtime files from the CDN. Kept across game updates. */
+const RUNTIME_CACHE = 'verdant-knight-ai-runtime';
+const RUNTIME_PREFIX = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@';
+
 const SHELL_ASSETS = [
   './',
   './index.html',
-  './styles.css',
-  './game-logic.js',
-  './rpg-lore.js',
-  './expedition-logic.js',
-  './pixel-art.js',
-  './pixel-world.js',
-  './audio-engine.js',
-  './ui-map.js',
-  './ui-lens.js',
-  './vision-prompts.js',
+  './src/styles.css',
+  './src/app.js',
+  './src/game-logic.js',
+  './src/rpg-lore.js',
+  './src/expedition-logic.js',
+  './src/pixel-art.js',
+  './src/pixel-world.js',
+  './src/audio-engine.js',
+  './src/ui-map.js',
+  './src/ui-lens.js',
+  './src/vision-engine.js',
+  './src/vision-prompts.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -55,71 +67,61 @@ const SHELL_ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
+  // `reload` skips the HTTP cache, which may still hold files from the last release.
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS))
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
+  // Only old game shells are removed. The AI model and runtime caches are left alone.
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== CACHE_NAME)
-            .map((key) => caches.delete(key))
-        )
-      )
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith(SHELL_PREFIX) && k !== CACHE_NAME).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'version') event.ports[0]?.postMessage(VERSION);
+  if (event.data?.type === 'activate') self.skipWaiting();
+});
+
+/**
+ * The runtime includes a 21 MB file that Chrome can refuse to stream into a cache,
+ * so the body is read first. A failed cache write must never fail the request.
+ */
+async function runtimeFile(request) {
+  const cache = await caches.open(RUNTIME_CACHE);
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  const response = await fetch(request);
+  if (!response.ok) return response;
+  const body = await response.arrayBuffer();
+  const copy = () => new Response(body, { status: response.status, headers: response.headers });
+  await cache.put(request, copy()).catch((err) => console.warn('AI runtime not cached:', err));
+  return copy();
+}
+
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  const { request } = event;
+  if (request.method !== 'GET') return;
 
-  const url = new URL(event.request.url);
-  if (url.origin !== self.location.origin) return;
-
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then(async (response) => {
-          if (response && response.ok && response.type === 'basic') {
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put('./index.html', response.clone());
-          }
-          return response;
-        })
-        .catch(() =>
-          caches
-            .match('./index.html')
-            .then((cached) => cached || caches.match('./'))
-            .then((fallback) => fallback || new Response('Offline', { status: 503, statusText: 'Offline' }))
-        )
-    );
+  if (request.url.startsWith(RUNTIME_PREFIX)) {
+    event.respondWith(runtimeFile(request));
     return;
   }
 
-  const networkPromise = fetch(event.request)
-    .then(async (response) => {
-      if (response && response.ok && response.type === 'basic') {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(event.request, response.clone());
-      }
-      return response;
-    })
-    .catch(() => null);
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-  event.waitUntil(networkPromise);
-
+  const scope = new URL(self.registration.scope);
+  const isShellPage = request.mode === 'navigate' && [scope.pathname, `${scope.pathname}index.html`].includes(url.pathname);
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return networkPromise.then(
-        (response) => response || new Response('Offline', { status: 503, statusText: 'Offline' })
-      );
-    })
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.match(isShellPage ? './index.html' : request, { ignoreSearch: isShellPage }))
+      .then((hit) => hit || fetch(request))
   );
 });
