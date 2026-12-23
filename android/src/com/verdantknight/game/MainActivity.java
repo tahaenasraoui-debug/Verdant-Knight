@@ -255,6 +255,17 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void saveJsonFile(final String text) {
+            if (text == null) return;
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    writeToDownloads(text.getBytes(StandardCharsets.UTF_8), "application/json");
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void setKeepScreenOn(final boolean keepOn) {
             runOnUiThread(new Runnable() {
                 @Override
@@ -444,6 +455,14 @@ public class MainActivity extends Activity {
                     ? Base64.decode(payload, Base64.DEFAULT)
                     : URLDecoder.decode(payload, "UTF-8").getBytes(StandardCharsets.UTF_8);
 
+            writeToDownloads(bytes, mime);
+        } catch (Exception e) {
+            Toast.makeText(this, "Could not save file", Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void writeToDownloads(byte[] bytes, String mime) {
+        try {
             String ext = mime.contains("png") ? "png" : mime.contains("json") ? "json" : "dat";
             String filename = "verdant-knight-" + System.currentTimeMillis() + "." + ext;
 

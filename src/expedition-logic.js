@@ -1,9 +1,10 @@
 /**
  * Pure turn-based Wildwood Expedition & Boss Encounter engine
- * for The Verdant Knight: Chronicles of the Realm.
+ * for The Verdant Knight: Songs of Aethelgard.
  */
 import {
   CLASSES,
+  DAILY_PAID_BOUTS,
   EL_KEYS,
   TRIALS,
   addSatchelCharges,
@@ -20,6 +21,9 @@ import {
 import {
   BLADE_RANKS,
   addShards,
+  bankDelveCarry,
+  createPantheonRun,
+  createRegionDelve,
   ensureRpgState,
   getActiveSynergies,
   getEffectiveEquippedCharms,
@@ -224,15 +228,7 @@ function pickNextIntent(expedition, turn, rng) {
   // Deterministic friendly opener on turn 1, varied thereafter
   const idx = turn === 1 ? 0 : Math.floor(rng() * intents.length);
   const template = intents[idx] || intents[0];
-  let preview = template.label;
-  if (template.kind === 'attack' || template.kind === 'heavy') {
-    preview = `${template.label} (${Math.round(expedition.atk * template.mult)} dmg)`;
-  } else if (template.kind === 'afflict') {
-    preview = `${template.label} (${Math.round(expedition.atk * (template.mult || 0.7))} dmg + status)`;
-  } else {
-    preview = `${template.label} (+${template.guard} Guard)`;
-  }
-  return { ...template, preview };
+  return { ...template, preview: formatIntentPreview(template, expedition.atk) };
 }
 
 function resolveBattleSetup(state, opts = {}) {
@@ -408,14 +404,25 @@ function dealDamageToTarget(target, rawDmg) {
   return { absorbed, hpDmg, total: rawDmg };
 }
 
-function formatIntentPreview(template, atk) {
+const WEAKEN_MULT = 0.7;
+
+function intentDamage(intent, atk, weakened) {
+  return Math.max(2, Math.round(atk * (intent.mult || 1) * (weakened ? WEAKEN_MULT : 1)));
+}
+
+function formatIntentPreview(template, atk, weakened = false) {
   if (template.kind === 'guard') {
     return `${template.label} (+${template.guard} Guard)`;
   }
-  if (template.kind === 'afflict') {
-    return `${template.label} (${Math.round(atk * (template.mult || 0.7))} dmg + status)`;
-  }
-  return `${template.label} (${Math.round(atk * (template.mult || 1))} dmg)`;
+  const effects = [`${intentDamage(template, atk, weakened)} dmg`];
+  if (template.poison) effects.push(`${template.poison} Poison`);
+  if (template.weaken) effects.push(`Weaken ${template.weaken}`);
+  return `${template.label} (${effects.join(' + ')})`;
+}
+
+/** What the foe will really do this turn, including any Weaken already on it. */
+export function getIntentPreview(battle) {
+  return formatIntentPreview(battle.intent, battle.boss.atk, battle.boss.weaken > 0);
 }
 
 function maybeTriggerPhase2(battle, events) {
@@ -650,6 +657,11 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
     return { battle, events };
   }
 
+  // Weaken on the Knight counts the Knight's own turns, so it ticks after acting.
+  if (p.weaken > 0) p.weaken -= 1;
+  // Guard the foe raised last turn has now absorbed this turn's blow; half carries over.
+  b.guard = Math.floor(b.guard * 0.5);
+
   // Enemy Turn Resolution
   if (b.poison > 0) {
     const pTick = b.poison;
@@ -674,8 +686,7 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
     events.push({ kind: 'boss-guard', amount: intent.guard || 8 });
     battle.log.push(`${battle.bossName} uses ${intent.label} (+${intent.guard} Guard).`);
   } else {
-    const weakMult = b.weaken > 0 ? 0.7 : 1;
-    const rawBossDmg = Math.max(2, Math.round(b.atk * (intent.mult || 1) * weakMult));
+    const rawBossDmg = intentDamage(intent, b.atk, b.weaken > 0);
     if (!p.evade && hasC('mothwing_cloak') && rng() < 0.2) {
       p.evade = true;
     }
@@ -703,14 +714,14 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
         events.push({ kind: 'thorns', target: 'boss', amount: th });
         battle.log.push(`Thorns lash ${battle.bossName} for ${th} dmg.`);
       }
-    }
-    if (intent.poison) {
-      p.poison += intent.poison;
-      battle.log.push(`Knight afflicted with ${intent.poison} Poison.`);
-    }
-    if (intent.weaken) {
-      p.weaken += intent.weaken;
-      battle.log.push(`Knight weakened (${intent.weaken} turns).`);
+      if (intent.poison) {
+        p.poison += intent.poison;
+        battle.log.push(`Knight afflicted with ${intent.poison} Poison.`);
+      }
+      if (intent.weaken) {
+        p.weaken += intent.weaken;
+        battle.log.push(`Knight weakened for ${intent.weaken} turn${intent.weaken === 1 ? '' : 's'}.`);
+      }
     }
   }
 
@@ -730,11 +741,9 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
     events.push({ kind: 'poison-tick', target: 'player', amount: tick });
     battle.log.push(`Venom stings the Knight for ${tick} HP.`);
   }
-  if (p.weaken > 0) p.weaken -= 1;
   if (b.weaken > 0) b.weaken -= 1;
   // Soft guard decay (retain 40% carry-over for tactical momentum)
   p.guard = Math.floor(p.guard * 0.4);
-  b.guard = Math.floor(b.guard * 0.5);
 
   if (p.hp <= 0) {
     battle.status = 'defeat';
@@ -763,7 +772,20 @@ export function executePlayerAction(battle, state, action, rng = Math.random) {
   return { battle, events };
 }
 
-export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
+/** Repeat fights pay a limited number of times per day; the trail pays the rest. */
+function takePaidBout(daily) {
+  const used = daily.paidBouts || 0;
+  if (used >= DAILY_PAID_BOUTS) return false;
+  daily.paidBouts = used + 1;
+  return true;
+}
+
+export function getPaidBoutsLeft(state, dateKey = getLocalDateKey()) {
+  const used = state?.daily?.date === dateKey ? state.daily.paidBouts || 0 : 0;
+  return Math.max(0, DAILY_PAID_BOUTS - used);
+}
+
+export function applyBattleVictory(battle, state, dateKey = getLocalDateKey(), delve = null) {
   if (!battle || battle.status !== 'victory' || battle.rewardsClaimed) {
     return { ok: false, reason: 'not-claimable' };
   }
@@ -774,28 +796,34 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
     const daily = ensureDailyState(state, dateKey);
     daily.battlesWon += 1;
     recordDailyWalkActivity(state, dateKey);
-    const shardsEarned = addShards(state, 32);
-    const xpRes = applyElementXP(state, battle.featuredEl || 'bark', 28);
+    const paid = takePaidBout(daily);
+    const shardsEarned = paid ? addShards(state, 32) : 0;
+    const xpAmount = paid ? 28 : 0;
+    const xpRes = applyElementXP(state, battle.featuredEl || 'bark', xpAmount);
     return {
       ok: true,
       isPantheon: true,
+      practice: !paid,
       pantheonStage: battle.pantheonStage || 1,
       shardsEarned,
       xpEl: battle.featuredEl || 'bark',
-      xpAmount: 28,
+      xpAmount,
       xpRes,
     };
   }
 
   if (battle.isSkirmish) {
-    const shardsEarned = addShards(state, battle.shardsReward || 20);
-    const xpRes = applyElementXP(state, battle.featuredEl || 'bark', battle.rewardXp || 15);
+    const paid = takePaidBout(ensureDailyState(state, dateKey));
+    const xpAmount = paid ? battle.rewardXp || 15 : 0;
+    const shardsEarned = (paid ? addShards(state, battle.shardsReward || 20) : 0) + bankDelveCarry(delve, state, paid);
+    const xpRes = applyElementXP(state, battle.featuredEl || 'bark', xpAmount);
     return {
       ok: true,
       isSkirmish: true,
+      practice: !paid,
       shardsEarned,
       xpEl: battle.featuredEl || 'bark',
-      xpAmount: battle.rewardXp || 15,
+      xpAmount,
       xpRes,
     };
   }
@@ -809,16 +837,19 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
     daily.huntCleared = true;
     const pts = firstToday ? battle.rewardPoints : 0;
     state.points += pts;
-    const shardsEarned = addShards(state, firstToday ? 28 : 14);
-    const xpRes = applyElementXP(state, battle.featuredEl, firstToday ? battle.rewardXp : 15);
+    const paid = firstToday || takePaidBout(daily);
+    const xpAmount = firstToday ? battle.rewardXp : paid ? 15 : 0;
+    const shardsEarned = paid ? addShards(state, firstToday ? 28 : 14) : 0;
+    const xpRes = applyElementXP(state, battle.featuredEl, xpAmount);
     return {
       ok: true,
       isDaily: true,
       firstToday,
+      practice: !paid,
       rewardPoints: pts,
       shardsEarned,
       xpEl: battle.featuredEl,
-      xpAmount: firstToday ? battle.rewardXp : 15,
+      xpAmount,
       xpRes,
       seal: null,
     };
@@ -828,7 +859,8 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
   const firstClear = !state.trialsCompleted.includes(battle.expeditionId);
   const unlockedCharm = reg?.bossReward?.charmId && unlockCharm(state, reg.bossReward.charmId) ? reg.bossReward.charmId : null;
   const unlockedTablet = reg?.bossReward?.tabletId && unlockLoreTablet(state, reg.bossReward.tabletId) ? reg.bossReward.tabletId : null;
-  const shardsEarned = addShards(state, firstClear ? (reg?.bossReward?.shards || 45) : 18);
+  const paid = firstClear || takePaidBout(daily);
+  const shardsEarned = paid ? addShards(state, firstClear ? reg?.bossReward?.shards || 45 : 18) : 0;
 
   if (firstClear) {
     state.trialsCompleted.push(battle.expeditionId);
@@ -852,11 +884,13 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
   }
 
   // Repeat victory on cleared Realm Boss grants light elemental sparring XP
-  const xpRes = applyElementXP(state, battle.featuredEl, 20);
+  const xpAmount = paid ? 20 : 0;
+  const xpRes = applyElementXP(state, battle.featuredEl, xpAmount);
   return {
     ok: true,
     isDaily: false,
     firstClear: false,
+    practice: !paid,
     rewardPoints: 0,
     seal: null,
     shardsEarned,
@@ -864,7 +898,105 @@ export function applyBattleVictory(battle, state, dateKey = getLocalDateKey()) {
     unlockedTablet,
     epilogueReady: battle.expeditionId === 't_crown' && !state.rpg?.epilogueOath,
     xpEl: battle.featuredEl,
-    xpAmount: 20,
+    xpAmount,
     xpRes,
   };
+}
+
+/* ---------------- Resumable Runs ---------------- */
+const PLAYER_FIELDS = ['guard', 'thorns', 'soul', 'poison', 'weaken'];
+const BOSS_FIELDS = ['guard', 'thorns', 'poison', 'weaken'];
+const RUN_STATUSES = new Set(['fighting', 'victory', 'defeat']);
+
+const count = (v, max = 9999) => (Number.isFinite(v) ? clamp(Math.floor(v), 0, max) : 0);
+
+/** Compact, JSON-safe copy of the delve, Pantheon run and battle in progress. */
+export function snapshotRun({ battle = null, delve = null, pantheon = null } = {}, dateKey = getLocalDateKey()) {
+  const live = battle && !battle.rewardsClaimed ? battle : null;
+  if (!live && !delve && !pantheon) return null;
+  return {
+    dateKey,
+    delve: delve ? { ...delve } : null,
+    pantheon: pantheon ? { ...pantheon } : null,
+    battle: live && {
+      expeditionId: live.expeditionId,
+      isSkirmish: live.isSkirmish,
+      isPantheon: live.isPantheon,
+      pantheonStage: live.pantheonStage,
+      bindings: live.bindings,
+      turn: live.turn,
+      status: live.status,
+      phase2: live.phase2Triggered,
+      intentKey: live.intent.key,
+      player: { ...live.player },
+      boss: { ...live.boss },
+      log: live.log.slice(-4),
+    },
+  };
+}
+
+/**
+ * Rebuilds a saved run. Names, sprites and stats come from game data and only
+ * clamped numbers come from the save, so an edited file cannot inject content.
+ */
+export function restoreRun(state, dateKey = getLocalDateKey()) {
+  const empty = { battle: null, delve: null, pantheon: null };
+  const run = state?.run;
+  if (!run || typeof run !== 'object') return empty;
+
+  let delve = run.delve ? createRegionDelve(state, run.delve.regionId) : null;
+  if (delve) {
+    delve.step = count(run.delve.step, 3);
+    delve.hp = Math.max(1, count(run.delve.hp, delve.maxHp));
+    delve.soul = count(run.delve.soul, 6);
+    delve.shardsEarned = count(run.delve.shardsEarned);
+    const carry = run.delve.carry;
+    if (carry && typeof carry === 'object') {
+      delve.carry = { shards: count(carry.shards, 100), satchelEl: EL_KEYS.includes(carry.satchelEl) ? carry.satchelEl : null };
+    }
+  }
+
+  let pantheon = run.pantheon ? createPantheonRun(state, run.pantheon.bindings) : null;
+  if (pantheon) {
+    pantheon.stage = count(run.pantheon.stage, pantheon.totalStages - 1);
+    pantheon.hp = Math.max(1, count(run.pantheon.hp, pantheon.maxHp));
+    pantheon.soul = count(run.pantheon.soul, 6);
+    pantheon.atBench = Boolean(run.pantheon.atBench);
+    pantheon.shardsEarned = count(run.pantheon.shardsEarned);
+  }
+
+  const snap = run.battle;
+  // A daily hunt belongs to its own day.
+  const expired = snap?.expeditionId === 'daily_hunt' && run.dateKey !== dateKey;
+  let battle = null;
+  if (snap && !expired && RUN_STATUSES.has(snap.status) && snap.player && snap.boss) {
+    const isPantheon = Boolean(snap.isPantheon && pantheon);
+    battle = snap.isSkirmish
+      ? createSkirmishBattleState(state, snap.expeditionId)
+      : createBattleState(state, snap.expeditionId, dateKey, Math.random, {
+          isPantheon,
+          pantheonStage: isPantheon ? pantheon.stage + 1 : null,
+          bindings: isPantheon ? pantheon.bindings : [],
+        });
+  }
+  if (battle) {
+    if (snap.phase2 && battle.phase2) {
+      battle.phase2Triggered = true;
+      battle.boss.atk += battle.phase2.atkBoost || 3;
+      if (battle.phase2.intent) battle.intents.push({ ...battle.phase2.intent });
+    }
+    battle.status = snap.status;
+    battle.turn = Math.max(1, count(snap.turn));
+    battle.player.hp = count(snap.player.hp, battle.player.maxHp);
+    battle.boss.hp = count(snap.boss.hp, battle.boss.maxHp);
+    if (battle.status === 'fighting' && (!battle.player.hp || !battle.boss.hp)) return { battle: null, delve, pantheon };
+    for (const f of PLAYER_FIELDS) battle.player[f] = count(snap.player[f], f === 'soul' ? 6 : 999);
+    for (const f of BOSS_FIELDS) battle.boss[f] = count(snap.boss[f], 999);
+    battle.player.evade = Boolean(snap.player.evade);
+    battle.player.focus = Boolean(snap.player.focus);
+    const intent = battle.intents.find((it) => it.key === snap.intentKey) || battle.intents[0];
+    battle.intent = { ...intent, preview: formatIntentPreview(intent, battle.boss.atk) };
+    if (Array.isArray(snap.log)) battle.log = snap.log.slice(-4).map((l) => String(l).slice(0, 200));
+  }
+  return { battle, delve, pantheon };
 }

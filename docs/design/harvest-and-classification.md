@@ -6,13 +6,13 @@
 
 ## Summary
 
-The Harvest & Classification system turns a single shutter tap (or offline forage tap) into a classified natural specimen with elemental XP and rarity. It couples on-device MobileNetV4 image classification with a deterministic HSV color fallback, rewards real photography with Lens/AI bonuses, and incentivizes exploring diverse elements outdoors via the Trail Variety Streak.
+The Harvest & Classification system turns a single shutter tap (or offline forage tap) into a classified natural specimen with elemental XP and rarity. It couples on-device MobileCLIP-S0 zero-shot recognition with player-named finds when the model is absent, rewards real photography with Lens/AI bonuses, and incentivizes exploring diverse elements outdoors via the Trail Variety Streak.
 
 > **Quick reference** — Layer: `Feature` · Priority: `MVP` · Key deps: `progression-and-trials`, `codex-and-persistence`
 
 ## Overview
 
-Players interact primarily in **Trail Mode** via two actions: the prominent **Harvest Specimen** camera shutter and a secondary **Forage Nearby (Offline)** action. When an image is supplied, the client resizes a centered `48x48` thumbnail for Codex storage and sends the image to MobileNetV4 (`WebGPU`, falling back to `WASM`), mapping matched ImageNet-1k nature labels through `LABEL_RULES` to one of five elements (`bark`, `leaf`, `stone`, `bloom`, `fungus`). If the model is offline or returns no nature class, `classifyPixelsFallback` inspects the `48x48` canvas pixel buffer deterministically via HSV thresholds.
+Players interact primarily in **Trail Mode** via two actions: the prominent **Photograph a Find** button and a secondary **Camp Forage** action. When an image is supplied, the client keeps a centered `144x144` thumbnail for the Codex and compares the image with 15 nature and 15 non-nature prompts using MobileCLIP-S0 (`WebGPU`, falling back to `WASM`). The best nature prompt gives one of five elements (`bark`, `leaf`, `stone`, `bloom`, `fungus`). If the player has not downloaded the model, the lens asks them to name the find.
 
 ## Player Fantasy
 
@@ -23,11 +23,13 @@ Stepping along a wooded path with one hand on your phone, snapping a lichen-crus
 ### Core Rules
 
 1. **Harvest Modes:**
-   * **Lens Harvest (`byCamera = true`):** Grants full rarity odds (enhanced by `WIS` and Wild Mystic relic), `+25%` Field Lens XP bonus, `+15%` AI Match bonus when MobileNetV4 matches a nature label, and updates the **Trail Variety Streak**.
+   * **Lens Harvest (`byCamera = true`):** Grants full rarity odds (enhanced by `WIS` and Wild Mystic relic), `+25%` Field Lens XP bonus, `+15%` AI Match bonus when the model recognises the find, and updates the **Trail Variety Streak**.
    * **Offline Forage (`byCamera = false`):** Selects a uniform random element, applies the conservative `FORAGE_RARITY` table (`78 / 17 / 4.5 / 0.5`), yields `60%` base XP, and does **not** advance the Trail Variety Streak (preserving existing streak count untouched so offline foraging neither exploits nor punishes a walk).
-2. **Classification Fallback Chain:**
-   * Step 1: If `aiClassifier` is ready, run `topk: 5` classification and test labels in rank order against `LABEL_RULES` (compound terms like `coral fungus` or `pine needle` checked before general terms like `coral` or `pine`).
-   * Step 2: If `aiClassifier` is unavailable, throws, or yields no matching nature label, run `classifyPixelsFallback(imageData)` and record exact reason (`unavailable`, `unmatched`, `error`) in the specimen entry.
+2. **Classification (`src/vision-engine.js`):**
+   * Step 1: `analyzePhotoTexture` turns away frames that are too dark, washed out or blank.
+   * Step 2: With the model ready, `evaluateZeroShotEmbedding` accepts a nature group, or rejects the photo and says what it saw. A low-confidence rejection can be overridden by naming the find, without the AI bonus.
+   * Step 3: Without the model, or if inference throws, the player names the find (`method: 'named'`).
+   * The label narrows the species (`LABEL_SPECIES`), the rarity roll picks the tier, and undiscovered plates weigh three times more. Rare and legendary plates need a rare or legendary roll.
 3. **Trail Variety Streak:**
    * Logging a new element (`elKey !== state.streak.lastEl`) increments `state.streak.count` up to `maxStreakFor(state)` and resets `graceUsed = false`.
    * Logging the **same** element consecutively: if player is a `wind` (`Wind Strider`) and `!state.streak.graceUsed`, holds current `count` once (`graceUsed = true`); otherwise resets `count` to `1` (`graceUsed = false`).
@@ -36,8 +38,8 @@ Stepping along a wooded path with one hand on your phone, snapping a lichen-crus
 
 | Current State | Trigger | Next State | Outcome |
 |---|---|---|---|
-| `Idle` | Tap `Harvest Specimen` + pick photo | `Scanning (Lens)` | Shutter disabled; scanning sweep + AI status copy shown until `classifySpecimenImage` resolves |
-| `Idle` | Tap `Forage Nearby` | `Scanning (Forage)` | Shutter disabled during brief tactile forage beat, then awards forage find |
+| `Idle` | Tap `Photograph a Find` + pick photo | `Scanning (Lens)` | Shutter disabled; scanning sweep + AI status copy shown until `classifySpecimenImage` resolves |
+| `Idle` | Tap `Camp Forage` | `Scanning (Forage)` | Shutter disabled during brief tactile forage beat, then awards forage find |
 | `Scanning` | Classification complete | `FindModal` | `completeFind()` saves once, plays rarity chime, locks modal until `Add to Codex` |
 | `Scanning` | Unreadable file / error | `Idle` | Toast explains failure; buttons re-enabled in `finally` |
 
@@ -83,7 +85,7 @@ Stepping along a wooded path with one hand on your phone, snapping a lichen-crus
 |---|---|---|---|---|
 | `baseXp` | int | `30–225` | calculated (`(30 + [0..15]) * rarity.mult`) | Specimen base roll |
 | `modeMult` | float | `1.25` (Lens) / `0.60` (Forage) | data file (`HARVEST_TUNING`) | Field Lens vs. Offline Forage multiplier |
-| `aiMult` | float | `1.15` (AI matched) / `1.0` | data file (`HARVEST_TUNING`) | Bonus when MobileNetV4 matches a nature class |
+| `aiMult` | float | `1.15` (AI matched) / `1.0` | data file (`HARVEST_TUNING`) | Bonus when the model recognises the find |
 | `streakMult` | float | `1.0–1.7` | calculated (`1 + max(0, streak - 1) * 0.1` for Lens, `1.0` for Forage) | Variety streak XP multiplier |
 | `classMult` | float | `1.10` / `1.0` | data file (`HARVEST_TUNING`) | `+10%` when specimen matches player's class element |
 
@@ -92,7 +94,7 @@ Stepping along a wooded path with one hand on your phone, snapping a lichen-crus
 ## Edge Cases
 
 * **If an uploaded file fails `Image.onerror` or `FileReader.onerror`**: abort scan, display error toast (`"The Realm could not read that image."`), and re-enable buttons in `finally`.
-* **If `aiClassifier` throws mid-inference (WebGPU device lost)**: catch error, assign `reason: 'error'`, classify pixels via `classifyPixelsFallback`, and never fail the harvest.
+* **If `aiClassifier` throws mid-inference (WebGPU device lost)**: catch the error and ask the player to name the find, so the harvest never fails.
 * **If two harvests trigger rapidly**: `#harvestBtn` and `#btnForage` remain `disabled` until `await cb()` finishes; `#fileInput.value` clears immediately on `change` so re-picking the same file works.
 
 ## Tuning Knobs

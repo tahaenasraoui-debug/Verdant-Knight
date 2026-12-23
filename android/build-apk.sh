@@ -37,11 +37,8 @@ rm -rf "$BUILD_DIR"
 mkdir -p "$GEN_DIR" "$CLASSES_DIR" "$WWW_DIR" "$DIST_DIR"
 
 echo "=== Staging offline web assets into assets/www/ ==="
-cp "$ROOT_DIR/index.html" "$ROOT_DIR/styles.css" "$ROOT_DIR/game-logic.js" "$ROOT_DIR/rpg-lore.js" \
-   "$ROOT_DIR/expedition-logic.js" "$ROOT_DIR/pixel-art.js" "$ROOT_DIR/pixel-world.js" \
-   "$ROOT_DIR/audio-engine.js" "$ROOT_DIR/ui-map.js" "$ROOT_DIR/ui-lens.js" \
-   "$ROOT_DIR/vision-prompts.js" "$ROOT_DIR/manifest.json" "$ROOT_DIR/sw.js" "$WWW_DIR/"
-cp -r "$ROOT_DIR/icons" "$ROOT_DIR/fonts" "$ROOT_DIR/art" "$WWW_DIR/"
+cp "$ROOT_DIR/index.html" "$ROOT_DIR/manifest.json" "$ROOT_DIR/sw.js" "$WWW_DIR/"
+cp -r "$ROOT_DIR/src" "$ROOT_DIR/icons" "$ROOT_DIR/fonts" "$ROOT_DIR/art" "$WWW_DIR/"
 
 echo "=== Compiling Android resources with aapt2 ==="
 "$AAPT2" compile --dir "$SCRIPT_DIR/res" -o "$BUILD_DIR/res.zip"

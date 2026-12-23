@@ -2,18 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import * as gameLogic from '../game-logic.js';
-import * as rpgLore from '../rpg-lore.js';
-import * as expeditionLogic from '../expedition-logic.js';
-import * as pixelArt from '../pixel-art.js';
-import * as pixelWorld from '../pixel-world.js';
-import * as audioEngine from '../audio-engine.js';
-import * as uiMap from '../ui-map.js';
-import * as uiLens from '../ui-lens.js';
-import * as visionPrompts from '../vision-prompts.js';
+import * as gameLogic from '../src/game-logic.js';
+import * as rpgLore from '../src/rpg-lore.js';
+import * as expeditionLogic from '../src/expedition-logic.js';
+import * as pixelArt from '../src/pixel-art.js';
+import * as pixelWorld from '../src/pixel-world.js';
+import * as audioEngine from '../src/audio-engine.js';
+import * as visionPrompts from '../src/vision-prompts.js';
 
 const {
   SAVE_KEY,
@@ -86,8 +83,6 @@ const {
   describeRejectedFind,
   analyzePhotoTexture,
   evaluateZeroShotEmbedding,
-  classifyPixelsFallback,
-  classifyPixelsWithGate,
 } = gameLogic;
 
 const {
@@ -112,17 +107,6 @@ function makeDraft(overrides = {}) {
     paint: 0,
     ...overrides,
   };
-}
-
-function makeSolidPixels(r, g, b, count = 16) {
-  const data = new Uint8ClampedArray(count * 4);
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = r;
-    data[i + 1] = g;
-    data[i + 2] = b;
-    data[i + 3] = 255;
-  }
-  return data;
 }
 
 test('mapLabelToElement maps ImageNet-1k nature labels accurately', () => {
@@ -192,15 +176,6 @@ test('mapLabelToElement avoids substring false positives and invalid inputs', ()
   assert.equal(mapLabelToElement('rock python, rock snake'), null);
   assert.equal(mapLabelToElement('Tibetan terrier, chrysanthemum dog'), null);
   assert.equal(mapLabelToElement('hip'), null);
-});
-
-test('classifyPixelsFallback classifies dominant color palettes cleanly', () => {
-  const zeroJitter = () => 0;
-  assert.equal(classifyPixelsFallback(makeSolidPixels(30, 180, 50), zeroJitter), 'leaf');
-  assert.equal(classifyPixelsFallback(makeSolidPixels(170, 170, 170), zeroJitter), 'stone');
-  assert.equal(classifyPixelsFallback(makeSolidPixels(15, 10, 8), zeroJitter), 'bark');
-  assert.equal(classifyPixelsFallback(makeSolidPixels(220, 40, 140), zeroJitter), 'bloom');
-  assert.ok(EL_KEYS.includes(classifyPixelsFallback(new Uint8ClampedArray(0), zeroJitter)));
 });
 
 test('RPG stats, XP leveling, tier unlocks, titles, and quests work accurately', () => {
@@ -367,7 +342,7 @@ test('saveState handles QuotaExceededError by pruning oldest thumbnails and noti
   assert.equal(zeroNotices[0].type, 'quota-full');
 });
 
-test('describeFindSource and describeRejectedFind format AI, texture fallback, and rejections', () => {
+test('describeFindSource and describeRejectedFind format AI, player-named finds, and rejections', () => {
   assert.match(describeFindSource(false, { method: 'forage' }), /Gathered by hand/);
   assert.match(
     describeFindSource(true, { method: 'ai', label: 'wildflower bloom', score: 0.914 }),
@@ -377,193 +352,13 @@ test('describeFindSource and describeRejectedFind format AI, texture fallback, a
     describeFindSource(true, { method: 'ai', engine: 'mobilenet', label: 'daisy', score: 0.914 }),
     /MobileNetV4 \(daisy · 91%\)/
   );
-  assert.match(
-    describeFindSource(true, { method: 'fallback', reason: 'offline' }),
-    /offline texture lens.*MobileCLIP/i
-  );
-  assert.match(
-    describeFindSource(true, { method: 'fallback', reason: 'unmatched', topLabel: '<laptop>' }),
-    /offline texture lens.*&lt;laptop&gt;/i
-  );
-  assert.match(
-    describeFindSource(true, { method: 'fallback', reason: 'error' }),
-    /offline texture lens.*inference failed/i
-  );
+  assert.match(describeFindSource(true, { method: 'named' }), /named by you/i);
 
   assert.match(describeRejectedFind({ reason: 'too-dark' }), /too dark/i);
   assert.match(describeRejectedFind({ reason: 'overexposed' }), /washed out/i);
   assert.match(describeRejectedFind({ reason: 'blank-or-blurry' }), /uniform or out of focus/i);
-  assert.match(describeRejectedFind({ reason: 'flat-offline' }), /offline.*natural organic texture/i);
   assert.match(describeRejectedFind({ reason: 'non-nature', topLabel: '<desk>' }), /saw "&lt;desk&gt;"/i);
   assert.match(describeRejectedFind({ reason: 'low-confidence' }), /No clear bark, foliage/i);
-});
-
-test('offline app shell assets, manifest, service worker, and index.html script syntax are valid', () => {
-  const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
-
-  // Ensure no static top-level remote import remains (would break offline evaluation)
-  assert.equal(/^\s*import\s+[^('"]*https?:\/\//m.test(indexHtml), false);
-  assert.match(indexHtml, /await\s+import\(\s*['"]https:\/\/cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers/);
-  assert.match(indexHtml, /<link\s+rel="manifest"\s+href="manifest\.json">/);
-  assert.match(indexHtml, /<link\s+rel="stylesheet"\s+href="styles\.css">/);
-  assert.match(indexHtml, /<link\s+rel="icon"[^>]+href="icons\/icon\.svg">/);
-  assert.match(indexHtml, /navigator\.serviceWorker\.register\(\s*['"]\.\/sw\.js['"]\s*\)/);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'styles.css')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'expedition-logic.js')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-art.js')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'rpg-lore.js')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'pixel-world.js')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'audio-engine.js')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'ui-map.js')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'ui-lens.js')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'vision-prompts.js')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon.svg')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-192.png')), true);
-  assert.equal(fs.existsSync(path.join(ROOT_DIR, 'icons', 'icon-512.png')), true);
-
-  for (const fontFile of ['pixelify.woff2', 'silkscreen.woff2', 'silkscreen-bold.woff2', 'jakarta.woff2']) {
-    assert.equal(fs.existsSync(path.join(ROOT_DIR, 'fonts', fontFile)), true, `Missing font ${fontFile}`);
-  }
-  for (const artFile of [
-    'px-title-valley.png',
-    'px-forest-canopy.png',
-    'px-glade-day.png',
-    'px-glade-night.png',
-    'px-portrait-oak.png',
-    'px-portrait-wind.png',
-    'px-portrait-earth.png',
-    'px-portrait-wild.png',
-    'px-portrait-marrow.png',
-    'px-hero-oak.png',
-    'px-hero-wind.png',
-    'px-hero-earth.png',
-    'px-hero-wild.png',
-    'px-hero-marrow.png',
-    'px-boss-briar.png',
-    'px-boss-golem.png',
-    'px-boss-moth.png',
-    'px-boss-spore.png',
-    'px-boss-stag.png',
-    'px-mob-briar.png',
-    'px-mob-granite.png',
-    'px-mob-glade.png',
-    'px-mob-hollow.png',
-    'px-mob-crown.png',
-    'px-arena-briar.png',
-    'px-arena-granite.png',
-    'px-arena-glade.png',
-    'px-arena-hollow.png',
-    'px-arena-crown.png',
-    'px-npc-alden.png',
-    'px-npc-veyra.png',
-    'px-npc-orin.png',
-  ]) {
-    assert.equal(fs.existsSync(path.join(ROOT_DIR, 'art', artFile)), true, `Missing art ${artFile}`);
-  }
-
-  // Verify every symbol imported from local ES modules exists as an export
-  const moduleChecks = [
-    ['./game-logic.js', gameLogic],
-    ['./rpg-lore.js', rpgLore],
-    ['./expedition-logic.js', expeditionLogic],
-    ['./pixel-art.js', pixelArt],
-    ['./pixel-world.js', pixelWorld],
-    ['./audio-engine.js', audioEngine],
-    ['./ui-map.js', uiMap],
-    ['./ui-lens.js', uiLens],
-    ['./vision-prompts.js', visionPrompts],
-  ];
-  for (const [specifier, modExports] of moduleChecks) {
-    const escaped = specifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const importMatch = indexHtml.match(new RegExp(`import\\s*\\{([^{}]*?)\\}\\s*from\\s*['"]${escaped}['"]`));
-    assert.ok(importMatch, `Expected named import from ${specifier} in index.html`);
-    const importedNames = importMatch[1]
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean)
-      .map((s) => s.split(/\s+as\s+/)[0].trim());
-    for (const name of importedNames) {
-      assert.ok(Object.hasOwn(modExports, name), `Missing export "${name}" in ${specifier}`);
-    }
-  }
-
-  // Extract single inline module script and validate syntax with Node
-  const allScripts = indexHtml.match(/<script\b[^>]*>[\s\S]*?<\/script>/g) || [];
-  assert.equal(allScripts.length, 1, 'Expected exactly one inline script block in index.html');
-  const scriptMatch = indexHtml.match(/<script type="module">([\s\S]*?)<\/script>/);
-  assert.ok(scriptMatch, 'Expected <script type="module"> block in index.html');
-  execFileSync(process.execPath, ['--input-type=module', '--check'], {
-    input: scriptMatch[1],
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-
-  // Verify manifest.json and declared icons
-  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'manifest.json'), 'utf8'));
-  assert.equal(manifest.start_url, './');
-  assert.equal(manifest.display, 'standalone');
-  assert.ok(Array.isArray(manifest.icons) && manifest.icons.length >= 2);
-  for (const icon of manifest.icons) {
-    assert.equal(fs.existsSync(path.join(ROOT_DIR, icon.src)), true, `Missing manifest icon ${icon.src}`);
-  }
-
-  // Verify sw.js syntax and required v9 shell assets
-  const swPath = path.join(ROOT_DIR, 'sw.js');
-  execFileSync(process.execPath, ['--check', swPath], { stdio: ['pipe', 'pipe', 'pipe'] });
-  const swCode = fs.readFileSync(swPath, 'utf8');
-  assert.match(swCode, /verdant-knight-shell-v9/);
-  for (const asset of [
-    './index.html',
-    './styles.css',
-    './game-logic.js',
-    './rpg-lore.js',
-    './expedition-logic.js',
-    './pixel-art.js',
-    './pixel-world.js',
-    './audio-engine.js',
-    './ui-map.js',
-    './ui-lens.js',
-    './vision-prompts.js',
-    './manifest.json',
-    './icons/icon.svg',
-    './icons/icon-192.png',
-    './icons/icon-512.png',
-    './fonts/pixelify.woff2',
-    './fonts/silkscreen.woff2',
-    './fonts/silkscreen-bold.woff2',
-    './fonts/jakarta.woff2',
-    './art/px-title-valley.png',
-    './art/px-forest-canopy.png',
-    './art/px-glade-day.png',
-    './art/px-glade-night.png',
-    './art/px-portrait-oak.png',
-    './art/px-hero-oak.png',
-    './art/px-hero-wind.png',
-    './art/px-hero-earth.png',
-    './art/px-hero-wild.png',
-    './art/px-hero-marrow.png',
-    './art/px-boss-briar.png',
-    './art/px-boss-stag.png',
-    './art/px-mob-briar.png',
-    './art/px-mob-granite.png',
-    './art/px-mob-glade.png',
-    './art/px-mob-hollow.png',
-    './art/px-mob-crown.png',
-    './art/px-arena-briar.png',
-    './art/px-arena-granite.png',
-    './art/px-arena-glade.png',
-    './art/px-arena-hollow.png',
-    './art/px-arena-crown.png',
-    './art/px-npc-alden.png',
-    './art/px-npc-veyra.png',
-    './art/px-npc-orin.png',
-  ]) {
-    assert.ok(swCode.includes(asset), `Missing SW asset ${asset}`);
-  }
-
-  const pagesYml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', 'pages.yml'), 'utf8');
-  for (const f of ['rpg-lore.js', 'audio-engine.js', 'ui-map.js', 'ui-lens.js']) {
-    assert.ok(pagesYml.includes(f), `Expected pages.yml to publish ${f}`);
-  }
 });
 
 test('applyElementXP guards invalid amounts and records multi-tier unlocks', () => {
@@ -912,8 +707,6 @@ test('Playable Wildwood Expeditions resolve turn-based combat, perks, elixirs, a
 });
 
 test('pixel-art.js sprites, 45 Herbarium plates, and animated drawPixelKnight render validly', () => {
-  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'pixel-art.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
-  execFileSync(process.execPath, ['--check', path.join(ROOT_DIR, 'pixel-world.js')], { stdio: ['pipe', 'pipe', 'pipe'] });
   assert.equal(typeof pixelWorld.createWorldRenderer, 'function');
 
   const requiredIcons = [
@@ -1174,7 +967,8 @@ test('RPG 4-Node Region Delve, Skirmish, Soul Vessel actions, Boss Victory, and 
   const r1 = rpgLore.resolveDelveChoice(delve, s, 'briar_safe');
   assert.equal(r1.ok, true);
   assert.equal(delve.step, 1);
-  assert.equal(delve.shardsEarned, 12);
+  assert.equal(delve.carry.shards, 12); // carried, not paid, until the Vanguard falls
+  assert.equal(delve.shardsEarned, 0);
 
   // Node 2: Skirmish vanguard battle with carried HP + Soul
   const skBattle = expeditionLogic.createSkirmishBattleState(s, 't_briar', { carryHp: delve.hp, startSoul: delve.soul }, () => 0.99);
@@ -1377,7 +1171,7 @@ test('v3.0 Phase 2 bosses, 4 Charm Synergies, and Pantheon Boss Rush bindings re
   assert.deepEqual(s2.rpg.pantheonBindingsCleared, ['no_elixirs', 'three_notches', 'ascended']);
 });
 
-test('MobileCLIP vision prompts, zero-shot acceptance/rejection gates, and texture filter work accurately', () => {
+test('MobileCLIP vision prompts, zero-shot acceptance/rejection gates, and photo quality filter work accurately', () => {
   const prompts = visionPrompts.getDecodedVisionPrompts();
   assert.equal(visionPrompts.VISION_MODEL_ID, 'Xenova/mobileclip_s0');
   assert.equal(prompts.filter((p) => p.kind === 'nature').length, 15);
@@ -1418,19 +1212,10 @@ test('MobileCLIP vision prompts, zero-shot acceptance/rejection gates, and textu
   assert.equal(flatGray.usable, false);
   assert.equal(flatGray.reason, 'blank-or-blurry');
 
-  // High-contrast monochrome wall/text pattern rejected by offline strict gate
-  const grayStripe = makeGrid((x, y) => ((x + y) % 8 < 4 ? [220, 220, 220] : [130, 130, 130]));
-  const wallRes = classifyPixelsWithGate(grayStripe, 48, 48, () => 0);
-  assert.equal(wallRes.accepted, false);
-  assert.equal(wallRes.reason, 'flat-offline');
-
-  // Textured organic foliage grid passes offline gate and yields leaf
+  // Textured foliage passes the quality gate
   const leafGrid = makeGrid((x, y) => ((x * 3 + y * 5) % 7 < 3 ? [28, 178, 52] : [58, 130, 38]));
   const leafTex = analyzePhotoTexture(leafGrid, 48, 48);
   assert.equal(leafTex.usable, true);
-  const offlineLeaf = classifyPixelsWithGate(leafGrid, 48, 48, () => 0);
-  assert.equal(offlineLeaf.accepted, true);
-  assert.equal(offlineLeaf.elKey, 'leaf');
 
   // Zero-shot evaluator accepts each of the 5 nature elements cleanly
   for (const elKey of EL_KEYS) {

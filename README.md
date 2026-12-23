@@ -4,148 +4,107 @@
 [![Deploy to GitHub Pages](https://github.com/tahaenasraoui-debug/Verdant-Knight/actions/workflows/pages.yml/badge.svg)](https://github.com/tahaenasraoui-debug/Verdant-Knight/actions/workflows/pages.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Offline-first naturalist RPG (`v3.1.0`, Songs of Aethelgard) running in the browser and native Android WebView with on-device WebGPU zero-shot vision verification (Transformers.js + MobileCLIP-S0). Built for the Hacktoberfest Open-Source AI Challenge (Week 1: "Touch Grass").
+A pixel-art RPG you play by going for a walk. Photograph bark, leaves, stones, flowers and fungi; each find fills a 45-plate Herbarium and trains your knight for the five Guardians of Aethelgard.
 
-![The Verdant Knight Walkthrough](docs/assets/demo.gif)
+It runs in the browser and as an Android app, works offline, and recognises photos on your own device. There is no account, no server and no tracking.
 
-## Demo
+**[Play it in your browser](https://tahaenasraoui-debug.github.io/Verdant-Knight/)** or [download the Android APK](https://github.com/tahaenasraoui-debug/Verdant-Knight/releases/latest/download/verdant-knight.apk).
 
-* **Live Web App:** [Play The Verdant Knight](https://tahaenasraoui-debug.github.io/Verdant-Knight/)
+![A walk through the game](docs/assets/demo.gif)
 
-## Screenshots
-
-| Desktop (`1440x900`) | Mobile (`390x844`) |
+| Phone | Desktop |
 | :---: | :---: |
-| ![The Verdant Knight Desktop](docs/assets/desktop.png) | ![The Verdant Knight Mobile](docs/assets/mobile.png) |
+| ![The Trail on a phone](docs/assets/mobile.png) | ![The Trail on a desktop](docs/assets/desktop.png) |
 
-| Interactive Parchment World Atlas | Wildwood Biome Arena & Skirmish |
+| World Atlas | Battle |
 | :---: | :---: |
-| ![Parchment World Atlas](docs/assets/map.png) | ![Wildwood Boss Battle](docs/assets/battle.png) |
+| ![World Atlas](docs/assets/map.png) | ![Battle against a Guardian](docs/assets/battle.png) |
 
-| Forge Your Knight | Sanctuary Hearth Allies & Charm Shop |
+| Create your knight | Campfire allies |
 | :---: | :---: |
-| ![Forge Your Knight](docs/assets/forge.png) | ![Campfire NPCs & Charms](docs/assets/npcs.png) |
+| ![Knight creation](docs/assets/forge.png) | ![Campfire allies and charm shop](docs/assets/npcs.png) |
 
-## Overview
+Built for the Hacktoberfest Open-Source AI Challenge, Week 1: "Touch Grass".
 
-Photograph bark, foliage, stones, flowers, or fungi through the live in-app **Field Lens Viewfinder**; the on-device vision model classifies the specimen locally, unlocks plates in a 45-entry **Silhouette Herbarium**, earns **Amber Shards** and fills your **Botanical Satchel**, brews **Campfire Alchemy** elixirs, outfits your knight with 12 socketable **Charms** (unlocking 4 hidden **Charm Synergies**) and a reforged blade, plants saplings in a real-time seasonal **Focus Grove** that grows your outer **Living Forest**, and drives multi-node **Regions of Aethelgard** delves and the 5-boss **Pantheon of the Old Grove** gauntlet inside an evolving **Sanctuary Glade**.
+## How it plays
 
-## Gameplay Loop & Systems
+1. **Walk and photograph.** Each find earns XP, Amber Shards and a charge for one of five battle skills. Varying what you photograph builds a streak. Three Camp Forages a day cover bad weather, at 60% XP.
+2. **Prepare.** Spend finds on elixirs, gear, 12 charms and a better blade.
+3. **Fight.** Each region is a road event, a vanguard, a rest and a Guardian. Foes show their next move, so fights are about answering it. After that comes the Pantheon, all five Guardians in a row.
 
-* **Live Field Lens Viewfinder vs. Camp Forage (`ui-lens.js`):**
-  * **Field Lens Harvest:** Opens a live in-app camera reticle via `getUserMedia` (with instant photo-picker fallback) using **MobileCLIP-S0** (`vision-prompts.js`) zero-shot comparison against 15 natural foraging categories and 15 non-nature distractors. Verified bark, foliage, stone, bloom, or fungus captures award `+25%` Field Lens XP, `+15%` AI Match bonus, WIS + Seasonal affinity (`+3%`) Rare/Legendary odds, Botanical Satchel charges, **Amber Shards**, and **Trail Variety Streak** stacks, while random indoor items, people, walls, or blank frames are rejected cleanly with zero rewards. An 8x8 perceptual average-hash detects duplicate frames taken the same day and awards reduced `35%` Field Study XP.
-  * **Camp Forage:** Works offline anywhere at `60%` XP, capped at `3` charges per day (`2` Field Lens captures replenish `+1` Forage charge).
-* **Real-Time Seasonal Focus Grove & Android Bridge:**
-  * Pick one of 5 elemental species (`Elder Oak`, `Whisper Pine`, `Rune Cedar`, `Sakura Blossom`, `Lantern Morel`) and a `5m` to `60m` focus timer with procedural rain/campfire/owl soundscapes. Watch your sapling sprout across 4 growth stages inside the **Sanctuary Glade**, watch permanent trees, bioluminescent toadstools, moss lanterns, snow/petals/autumn leaves, and fireflies populate the full-viewport **Living Forest** across real calendar seasons (`Spring`, `Summer`, `Autumn`, `Winter` or Sanctuary Settings override), and keep Android screens awake + alert on backgrounding via **Deep Focus**.
-* **Interactive Parchment Map, 5 Biome Arenas & 4-Node Delves (`ui-map.js`, `rpg-lore.js`, `expedition-logic.js`):**
-  * Chart an interactive SVG parchment **Map of Aethelgard** across five interconnected regions (`Briar Crossing`, `Granite Gate`, `Moonlit Glade`, `Spore Hollow`, and `Canopy Crown`), each structured as a 4-node delve: a **Road Event** with elemental Stat Checks, a **Vanguard Skirmish** featuring dedicated `64x64` skirmish mobs (`Bramble Stalker`, `Granite Sentinel`, `Silver Moth-Shade`, `Mycelial Creeper`, `Hollow Root-Warden`) inside custom `480x168` **Biome Battle Arenas**, a 3-choice **Wayfarer Sanctuary Bench**, and a **Region Guardian** boss with dramatic **Phase 2 (`<= 50%` HP)** transformations, plus a daily rotating **Wildwood Hunt**.
-* **Pantheon of the Old Grove, Soul Vessel & Charm Synergies:**
-  * Generate **Soul** (`0-6` Vessel pips) on Strikes to channel **Focus Soul** or **Weald-Blast**, outfit your knight with 12 charms across **Charm Notches** (`4` to `10`) to trigger 4 **Charm Synergies** (`Toxic Bloom`, `Shadow Siphon`, `Iron Bramble`, `King's Reckoning`), and test master builds inside the 5-boss **Pantheon of the Old Grove** gauntlet with optional Seals (`Binding of Fasts`, `Binding of Charms`, `Binding of Guardians`).
-* **Clickable Hearth NPCs, Blade Reforging, 15 Lore Tablets & Epilogue Oaths:**
-  * Click **Alden the Grey** (Charm Shop & road guide), **Veyra the Moss-Smith** (5-rank **Blade Reforging Anvil** up to **`Pure Sylvan Dawnblade (+20 ATK)`**), or **Orin the Dream-Keeper** directly around the Sanctuary campfire or in the NPC panel to progress 3-chapter quests, uncover 15 **Lore Tablets**, and swear one of three permanent **Epilogue Oaths**.
-* **Daily Retention Loop, 45-Plate Herbarium & Campfire Alchemy:**
-  * Complete three deterministic **Daily Field Bounties** seeded per calendar day (`YYYY-MM-DD`) plus a **Walk Streak Calendar** with a forgiving 1-day **Campfire Rest Grace**, collect 45 distinct pixel botanical species (9 per element), brew 4 Campfire recipes (`Heartwood Tonic`, `Briarvenom Draught`, `Ironstone Brew`, `Sunpetal Dew`), and customize branching Tier I+ combat perks per element.
-* **Evolving Sanctuary Glade, Procedural Soundtrack & Keepsakes (`audio-engine.js`):**
-  * Your campsite evolves from a Mossy Campfire to an Elder Flowering Glade with animated companions (`Grove Fireflies`, `Hearth Red Fox`, `Lantern Barn Owl`, `Elder Forest Fawn`), scene-reactive Web Audio retro chiptune themes (`Title`, `Sanctuary`, `Focus`, `Delve`, `Battle`, Phase 2 rush), a **Sanctuary Settings & Offline AI Pre-Cache** modal, 1-tap **Walk Chronicle PNG** export, and **JSON Save Export/Import**.
+| Find | Stat | What it helps |
+| :--- | :--- | :--- |
+| Bark and timber | DEF | Armour and health |
+| Leaves and needles | DEX | The Gale Slash skill and DEX checks on the road |
+| Stones and minerals | STR | Weapon damage |
+| Flowers and berries | WIS | Better odds of rare finds |
+| Fungi, moss and lichen | END | Health and a longer streak |
 
-Full system specifications and visual design rules live in [`DESIGN.md`](DESIGN.md) and [`docs/design/systems-index.md`](docs/design/systems-index.md).
+There is also a Focus Grove, a 5 to 60 minute timer that grows a tree in your camp.
 
-## The Naturalist Stat Matrix
+## Photo recognition
 
-| Specimen Category | Primary Stat | Equipment Tiers (Lv 2 / 4 / 7) | Passive / Lore Role |
-| :--- | :--- | :--- | :--- |
-| **Bark & Timber** | **DEF (Defense)** | Bark Greaves, Ironwood Cuirass, Ancient Sylvan Plate | Armor & fortification (`+4 / +8 / +12`) |
-| **Foliage & Needles** | **DEX (Agility)** | Leaf Wraps, Briar Hood, Wind-Runner Mantle | Cloaks & wraps (`+4 / +8 / +12`) |
-| **Stones & Minerals** | **STR (Strength)** | Flint Dagger, Basalt Mace, Granite Greatsword | Weapons (`+4 / +8 / +12`) |
-| **Flowers & Berries** | **WIS (Wisdom)** | Dandelion Charm, Amber Amulet, Bloom-Rune Circlet | Raises Rare/Legendary Lens luck |
-| **Fungi, Moss & Lichen** | **END (Endurance)** | Lichen Sash, Mycelium Shield, Spore-Mother Aegis | Expands max Trail Variety Streak cap |
+The lens compares each photo with 15 kinds of natural find and 15 everyday things such as desks, mugs and people, using [MobileCLIP-S0](https://huggingface.co/Xenova/mobileclip_s0) through [Transformers.js](https://github.com/huggingface/transformers.js). It runs on WebGPU, or WebAssembly where that is missing.
 
-## Android Installation (Signed APK & PWA)
+* **It asks first.** The model is one download of 25 to 50 MB, from Hugging Face and jsDelivr. After that it works offline.
+* **It is optional.** Without it the lens asks what you found, and you name it, without the 15% recognition bonus.
+* **Photos stay on the device.** Only a small thumbnail is kept, in your browser's storage.
 
-* **Download Standalone APK (`v3.1.0`, `com.verdantknight.game`):** [verdant-knight.apk](https://github.com/tahaenasraoui-debug/Verdant-Knight/releases/download/v3.1.0/verdant-knight.apk) (or browse [GitHub Releases](https://github.com/tahaenasraoui-debug/Verdant-Knight/releases))
-* **Build Locally from Source:** Requires JDK + Android SDK platform 35 & build-tools (`android/build-apk.sh`):
+Checked on 33 lead photos from Wikipedia articles, using the WebAssembly version:
+
+| | With the model | v3.1's offline colour guess (removed) |
+| :--- | :---: | :---: |
+| Natural finds put in the right group | 21 of 24 | 8 of 24 |
+| Other objects turned away | 9 of 9 | 3 of 9 |
+
+This is a small set of clear photos, so expect more mistakes on a real trail. The model picks the group, such as "wild mushroom". The exact plate is a game roll within that group, so do not use it to identify plants or fungi, and never to decide what is safe to eat.
+
+## Run it
+
+There is nothing to build or install. Serve the folder over HTTP:
 
 ```bash
-bash android/build-apk.sh
-# Outputs signed dist/verdant-knight.apk
-```
-
-Native APK features powered by `MainActivity.java` (`VerdantBridge`): interactive WebView camera (`RESOURCE_VIDEO_CAPTURE`) permission grant, Focus Grove `FLAG_KEEP_SCREEN_ON` toggle, `focus_grove` Android notifications, and Deep Focus app-backgrounding alerts.
-
-You can also install **The Verdant Knight** as an offline-capable Progressive Web App (PWA):
-
-1. Open the [Live Web App](https://tahaenasraoui-debug.github.io/Verdant-Knight/) in Chrome or Firefox on Android while connected so the app shell (`sw.js`), icons, and MobileCLIP-S0 vision weights (~23 MB WebGPU / ~45 MB WASM) can cache locally (or trigger **Pre-Cache AI** inside Settings).
-2. Tap **Add to Home Screen** (or **Install App**) in your browser menu.
-3. Grant camera permissions when harvesting specimens; the color-heuristic lens and Forage Mode continue to work offline even without cached model weights.
-
-## Key Technical Features
-
-* **Stardew x Terraria 16-Bit Pixel RPG Interface:** Nine-slice carved honey-oak and dark cedar wooden borders (`styles.css`), square inventory/skill slots, live 60fps virtual-pixel Sanctuary Glade with clickable Hearth NPCs (`ALDEN`, `VEYRA`, `ORIN`), 5 custom `480x168` Biome Battle Arenas (`art/px-arena-*.png`), full-viewport seasonal **Living Forest** canvas (`pixel-world.js`), full-body `64x64` Hero sprites (`art/px-hero-*.png`), `64x64` NPC/Hero portraits (`art/px-portrait-*.png`, `art/px-npc-*.png`), chroma-keyed `64x64` Boss & Skirmish Mob sprites (`art/px-boss-*.png`, `art/px-mob-*.png`), and self-hosted pixel typography (`Pixelify Sans`, `Silkscreen`, `Plus Jakarta Sans` in `fonts/`).
-* **Modular 16-Bit Sprite, Atlas & Viewfinder Engines (`pixel-art.js`, `ui-map.js`, `ui-lens.js`):** Full-body `64x64` animated Hero canvas rendering with customizable Heraldry Pennant banners; crisp 16x16 pixel UI/charm/companion icons; 45 color and silhouette Herbarium plates; interactive SVG Parchment World Atlas + Pantheon of the Old Grove panels; live `getUserMedia` Field Lens Viewfinder with file fallback; and an offscreen `640x380` Walk Chronicle PNG postcard renderer.
-* **Client-Side Zero-Shot Vision Engine (`vision-prompts.js`):** Verifies specimens using Apple's **MobileCLIP-S0** vision encoder (`Xenova/mobileclip_s0`) paired with precomputed compact normalized `Int16` text embeddings (`vision-prompts.js`) loaded dynamically via **Transformers.js v3** and **WebGPU** (with WASM fallback and a texture-gated offline fallback that ignores flat/blank/untextured frames). Zero photos or telemetry leave the device.
-* **Procedural Web Audio Soundtrack & Focus Ambience (`audio-engine.js`):** Synthesizes scene-specific melodies (`title`, `sanctuary`, `focus`, `delve`, `battle`, Phase 2 rush), retro combat/discovery SFX, filtered Focus rain/hearth ambience, independent Music/SFX/Ambience toggles, and automatic background-tab suspension.
-* **Offline-First Shell & Persistence:** Service Worker (`sw.js`, `verdant-knight-shell-v9`) caching scripts, fonts, icons, and pixel sprites with network-first HTML navigation, plus validated `localStorage` saves, legacy `v1`/`v2` auto-normalization to `v3` (`pantheonBest`, `audioPrefs`, `seasonOverride`, `deepFocus`), oldest-thumbnail pruning on `QuotaExceededError`, and JSON Save Export/Import.
-
-## Quickstart & Local Setup
-
-Because the application uses ES modules, a Service Worker, and WebGPU via browser workers, serve it over HTTP rather than opening `file://`.
-
-```bash
-git clone https://github.com/tahaenasraoui-debug/Verdant-Knight.git
-cd Verdant-Knight
 python3 -m http.server 8000
 ```
 
-Open `http://localhost:8000` in your browser, then run local checks:
+Then open `http://localhost:8000`. The tests need only Node 22 or newer; the browser tests also need Chrome or Chromium, and are skipped locally if it is missing.
 
 ```bash
 node --test
-node --check sw.js
-node --check game-logic.js
-node --check rpg-lore.js
-node --check expedition-logic.js
-node --check pixel-art.js
-node --check pixel-world.js
-node --check audio-engine.js
-node --check ui-map.js
-node --check ui-lens.js
-node --check vision-prompts.js
 ```
 
-## Architecture & Stack
+To build the Android app you need a JDK, Android platform 35 and build-tools. The APK is written to `dist/`.
 
-* **Static App Shell:** Zero-build `index.html`, `styles.css`, `game-logic.js`, `rpg-lore.js`, `expedition-logic.js`, `pixel-art.js`, `pixel-world.js`, `audio-engine.js`, `ui-map.js`, `ui-lens.js`, `vision-prompts.js`, `manifest.json`, `sw.js`, `icons/`, `fonts/`, and `art/`
-* **Runtime & AI Pipeline:** [Transformers.js v3](https://github.com/huggingface/transformers.js) (`@huggingface/transformers`, loaded dynamically)
-* **Model Backbone:** `Xenova/mobileclip_s0` (vision encoder + precomputed `vision-prompts.js` embeddings)
-* **Graphics, Atlas & Audio:** Live 16-bit HTML5 Canvas engine (`pixel-world.js`, `pixel-art.js`), interactive SVG Map & Pantheon renderer (`ui-map.js`), live viewfinder (`ui-lens.js`), quantized pixel portraits, arenas & sprites (`art/`), and Web Audio API procedural soundtrack/SFX (`audio-engine.js`)
-* **Testing:** Node built-in test runner (`node --test`, zero external dependencies)
+```bash
+bash android/build-apk.sh
+```
+
+## How it is built
+
+Plain ES modules, Canvas and Web Audio, with no dependencies in the repository.
+
+| Path | What it holds |
+| :--- | :--- |
+| `src/game-logic.js`, `src/expedition-logic.js`, `src/rpg-lore.js` | Rules, saves, combat and story. No page access, so they are tested directly. |
+| `src/app.js`, `src/ui-map.js`, `src/ui-lens.js` | Screens and input |
+| `src/vision-engine.js`, `src/vision-prompts.js` | The photo model and its precomputed text embeddings |
+| `src/pixel-art.js`, `src/pixel-world.js`, `src/audio-engine.js` | Sprites, living scenes and music |
+| `sw.js` | Offline support. Each release is cached whole, and an update waits until you accept it. |
+| `tests/` | Rule tests, release checks, and `tests/e2e/`, which plays the game in Chrome |
+
+[`DESIGN.md`](DESIGN.md) covers the visual rules, [`docs/design/`](docs/design/systems-index.md) the systems, and [`v3.2-decisions.md`](docs/design/v3.2-decisions.md) why this version changed what it did.
+
+## Known limits
+
+* Saves live in one browser on one device. Use **Export Save** to move or back them up.
+* In the Android app, saving a file needs Android 10 or newer.
+* On Android, the Focus Grove alert only arrives while the system keeps the app alive.
+* The game trusts the player. Saves can be edited, and offline finds are named on your honour.
 
 ## Contributing
 
-Contributions, bug reports, and feature suggestions are welcome. For larger changes or new features, please open an issue first to discuss the approach before writing code.
-
-1. Fork the repository and create a branch from `main` (e.g., `git checkout -b fix/short-description` or `feat/short-description`).
-2. Keep pull requests focused on a single change and follow [`DESIGN.md`](DESIGN.md) plus the existing code style.
-3. Run the local checks before opening a PR:
-
-   ```bash
-   node --test
-   node --check sw.js
-   node --check game-logic.js
-   node --check rpg-lore.js
-   node --check expedition-logic.js
-   node --check pixel-art.js
-   node --check pixel-world.js
-   node --check audio-engine.js
-   node --check ui-map.js
-   node --check ui-lens.js
-   node --check vision-prompts.js
-   ```
-
-4. Open a Pull Request describing what changed and why (include screenshots or a GIF for UI changes, and link any related issue).
-
-Preserve the offline-first, zero-build static web architecture.
+Issues and pull requests are welcome. Please open an issue before a large change, keep each pull request to one thing, run `node --test`, and include a screenshot for visual changes. For a release, raise the version in `src/game-logic.js`, `sw.js` and `android/AndroidManifest.xml`; the tests check that they match.
 
 ## License
 
-This project is open-source and available under the [MIT License](LICENSE).
+[MIT](LICENSE)
